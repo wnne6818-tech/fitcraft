@@ -489,6 +489,55 @@
     .mobility-chip.stretch-chip {
       border-color: rgba(13, 148, 136, 0.35);
     }
+    .glossary-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background-color: var(--secondary);
+    }
+    .term-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--card-border);
+      background-color: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .term-chip:hover {
+      border-color: var(--primary);
+      background-color: var(--accent);
+      color: var(--link);
+    }
+    .term-help-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 1px 6px;
+      margin-left: 4px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--card-border);
+      background-color: var(--secondary);
+      color: var(--primary);
+      cursor: pointer;
+      vertical-align: middle;
+      transition: all 0.15s ease;
+    }
+    .term-help-btn:hover {
+      border-color: var(--primary);
+      background-color: var(--accent);
+    }
 
     /* Modal / Drawer */
     .modal-backdrop {
@@ -1747,6 +1796,313 @@
       EXERCISES.forEach(function (ex) {
         ex.video = EXERCISE_VIDEOS[ex.id] || null;
         EXERCISE_MAP[ex.id] = ex;
+      });
+
+      // =========================================================
+      // 3B. Fitness Glossary Knowledge Base (24 Core Terms)
+      // =========================================================
+      const GLOSSARY_CAT_LABELS = {
+        all: '全部名词',
+        intensity: '强度与指标',
+        technique: '动作与发力',
+        program: '分化与周期',
+        body: '增肌减脂与恢复'
+      };
+
+      const FITNESS_GLOSSARY = [
+        {
+          id: 'rpe',
+          term: 'RPE（自觉运动强度）',
+          abbr: 'RPE / RIR',
+          en: 'Rate of Perceived Exertion / Reps in Reserve',
+          category: 'intensity',
+          summary: '用 1–10 分主观评估“这组做完有多累”，健身房常用 6–10 分，直接对应还能再做几次（RIR）。',
+          detail: '科学力量训练常用 RPE-RIR 对照：RPE 10 = 力竭（0次余力）；RPE 9 = 还能勉强再做 1 次（RIR 1）；RPE 8 = 还能标准再做 2 次（RIR 2，增肌/减脂保肌最常用黄金区间）；RPE 7 = 还能做 3 次（适合热身过渡或恢复周）。',
+          inAppUsage: '在「方案推荐」课表和「训练打卡」每组输入框中，RPE 7.5–8.5 是主力推荐区间：既能保证足够机械张力，又不会过早透支神经系统。',
+          mistakes: '误区：每组都盲目做到 RPE 10 极限借力，容易导致动作变形、关节受伤且后续几组训练容量断崖式下降。',
+          related: ['failure_rir', 'one_rm', 'progressive_overload', 'volume']
+        },
+        {
+          id: 'one_rm',
+          term: '1RM 与预估 1RM（e1RM）',
+          abbr: '1RM / 预估1RM',
+          en: 'One-Repetition Maximum',
+          category: 'intensity',
+          summary: '用标准姿势最多只能完成 1 次的极限重量；预估 1RM 是用你平时做 5–12 次的重量反推出来的安全估算值。',
+          detail: '新手与日常训练没必要频繁硬冲真实 1RM（受伤风险高）。工作台采用运动科学经典的 Epley 与 Brzycki 双公式均值，根据每组完成的“重量 × 次数”实时推算预估 1RM（e1RM），用来量化力量是否真正增长。',
+          inAppUsage: '「训练打卡」每完成一组都会自动计算预估 1RM，并在下方绘制「动作力量进步曲线」；也可在「参数与热量」里的 1RM 推算器直接换算 65%–95% 配重。',
+          mistakes: '误区：为了刷高 1RM 用半程、弹胸或借力完成次数，导致预估数据虚高、失去参考价值。',
+          related: ['rpe', 'progressive_overload', 'volume', 'warmup_working_sets']
+        },
+        {
+          id: 'volume',
+          term: '训练容量（Volume）',
+          abbr: '训练容量',
+          en: 'Training Volume (Sets × Reps × Weight)',
+          category: 'intensity',
+          summary: '单次或每周完成的“总做功量”，常用「有效组数」或「重量 × 次数 × 组数 (kg)」衡量。',
+          detail: '循证运动研究表明，在单组接近力竭（RPE 7.5–9）的前提下，每个大肌群每周完成 10–20 个有效组是肌肥大的高性价比区间；新手每周 6–10 组即可显著进步。容量过低刺激不足，过高则会超出恢复上限。',
+          inAppUsage: '「动作百科」左侧肌群热力图按近 7 天有效组数着色（6–14 组为理想青色）；「训练打卡」顶部实时统计本次训练总吨位容量（kg）。',
+          mistakes: '误区：只看总吨位盲目堆“垃圾组”（极轻重量随便划水 20 次），真正有效的是 RPE ≥ 7 的高质量正式组。',
+          related: ['warmup_working_sets', 'progressive_overload', 'rpe', 'active_recovery']
+        },
+        {
+          id: 'failure_rir',
+          term: '力竭与保留次数（RIR）',
+          abbr: '力竭 / RIR',
+          en: 'Muscular Failure & Reps in Reserve',
+          category: 'intensity',
+          summary: '力竭指“用标准动作再也推不动下一次”；RIR 指这组停下时，口袋里还留了多少次标准余力。',
+          detail: '区分「技术力竭」（再做下一次就会明显代偿变形）与「绝对力竭」（完全起不来）。三大项等大重量自由复合动作通常做到技术力竭前 1–2 次（RIR 1–2）最安全高效；器械孤立动作（如侧平举、臂屈伸）的最后一组可适当逼近 RIR 0–1。',
+          inAppUsage: '在「训练打卡」中，如果某动作最后一组写着 RPE 8，意味着做到 RIR 2（感觉还能标准完成 2 次）即可收杆休息。',
+          mistakes: '误区：把“肌肉有点酸”当成力竭，实际还剩 5–6 次余力（RIR 5+），导致增肌刺激严重不足。',
+          related: ['rpe', 'compound_isolation', 'superset_dropset']
+        },
+        {
+          id: 'rest_interval',
+          term: '组间休息（Rest Interval）',
+          abbr: '组间休息',
+          en: 'Inter-set Rest Period',
+          category: 'intensity',
+          summary: '两组正式训练之间让心肺与局部 ATP 磷酸原能量恢复的时间，直接决定下一组的输出质量。',
+          detail: '最新运动科学证实，充足休息比盲目缩短休息更利于增肌与涨力量：深蹲、硬拉、卧推等大重量多关节复合动作建议休 2–3 分钟（120–180s）；中等复合动作 75–90s；小肌群孤立与核心动作 45–60s。',
+          inAppUsage: '「方案推荐」每行动作都标明了推荐组间休秒数；「训练打卡」勾选完成一组后，若开启「完成组自动计时」，将自动弹出倒计时并在结束时响铃+震动。',
+          mistakes: '误区：组间边休息边刷手机 6 分钟冷掉，或大重量深蹲只休 30 秒导致下一组重量骤降。',
+          related: ['compound_isolation', 'volume', 'superset_dropset']
+        },
+        {
+          id: 'warmup_working_sets',
+          term: '热身组与正式组',
+          abbr: '热身组 / 正式组',
+          en: 'Warm-up Sets vs Working Sets',
+          category: 'intensity',
+          summary: '热身组是用轻重量给关节润滑和找发力感，不计入课表组数；正式组才是达到目标强度的有效训练组。',
+          detail: '以 60kg 卧推正式组为例，推荐递增热身：空杆 20kg × 10次 → 40kg × 5次 → 50kg × 2–3次（全程轻松不力竭），再开始记录 60kg 的 3–4 组正式组。后续同肌群的第二个动作只需 1 组轻试探即可。',
+          inAppUsage: '「方案推荐」中标注的“3 组 × 8–10 次”均指正式组；在「训练打卡」里只记录正式组，能让容量与力量曲线统计更准确。',
+          mistakes: '误区：热身组一口气做 20 次做到力竭，把正式组所需的能量提前消耗光。',
+          related: ['warmup_stretch', 'volume', 'one_rm']
+        },
+        {
+          id: 'eccentric_concentric',
+          term: '离心收缩与向心收缩',
+          abbr: '离心 / 向心',
+          en: 'Eccentric & Concentric Contraction',
+          category: 'technique',
+          summary: '肌肉用力缩短发力叫“向心”（如卧推推起、弯举举起）；肌肉对抗重力缓慢拉长控制叫“离心”（如下放杠铃）。',
+          detail: '标准肌肥大节奏常记为「2-0-1-1」：离心慢放约 2–3 秒对抗重力（这是产生有效肌纤维微撕裂与保护关节的关键），底部不停顿或微停，向心干脆发力 1 秒推起/拉起。',
+          inAppUsage: '在「动作百科」点击任意动作查看详情时，离线动画支持切换 0.5x 慢放，并按「准备姿态 → 离心控制 → 顶峰停顿 → 向心发力」4 阶段高亮讲解。',
+          mistakes: '误区：向心猛甩上去、离心自由落体砸下来，既错失了一半增肌收益，又极易拉伤肌腱。',
+          related: ['peak_contraction', 'mind_muscle', 'doms']
+        },
+        {
+          id: 'peak_contraction',
+          term: '顶峰收缩（Peak Contraction）',
+          abbr: '顶峰收缩',
+          en: 'Peak Contraction',
+          category: 'technique',
+          summary: '在目标肌肉缩短到最紧的终点位置，主动刻意挤压停顿 0.5–1 秒，最大化募集肌纤维。',
+          detail: '顶峰收缩尤其适用于下拉、划船、夹胸、侧平举、绳索下压、臀桥等阻力在终点依然明显的动作；能显著增强目标肌群泵感与神经控制，减少手臂或惯性代偿。',
+          inAppUsage: '「动作百科」的背部、臀部与孤立动作步骤中常提示“顶峰挤压停顿 1 秒”，执行时切忌靠甩动借力。',
+          mistakes: '误区：重量选得太大，在顶点根本停不住，只能靠晃腰瞬间甩过最高点。',
+          related: ['eccentric_concentric', 'mind_muscle', 'compound_isolation']
+        },
+        {
+          id: 'compound_isolation',
+          term: '复合动作与孤立动作',
+          abbr: '复合 / 孤立动作',
+          en: 'Compound vs Isolation Exercises',
+          category: 'technique',
+          summary: '复合动作跨越多关节调动多个大肌群（如深蹲、卧推、划船）；孤立动作只动单一关节精准雕刻局部（如弯举、侧平举）。',
+          detail: '科学的单次课表排序原则是「先大肌群复合动作，后小肌群孤立动作」：在精力最充沛时先完成高神经需求的复合动作打地基、拉高总容量，再用孤立动作安全补足薄弱部位并追求泵感。',
+          inAppUsage: '「方案推荐」的每日动作列表已严格按「复合主项 → 辅助复合 → 孤立收尾」编排；如需在「训练打卡」自定义加动作，也建议遵循此顺序。',
+          mistakes: '误区：练胸前先做 6 组三头绳索下压把手臂练废，导致后面的卧推完全推不动。',
+          related: ['rest_interval', 'failure_rir', 'split_training']
+        },
+        {
+          id: 'hip_hinge',
+          term: '髋铰链（Hip Hinge）',
+          abbr: '髋铰链',
+          en: 'Hip Hinge Pattern',
+          category: 'technique',
+          summary: '保持脊柱中立笔直、以髋关节为折页向后推臀俯身的底层动作模式，是硬拉与练臀的核心。',
+          detail: '动作要领：双脚与髋同宽、微屈膝固定小腿角度，想象屁股去轻轻顶身后的墙壁，感受大腿后侧（腘绳肌）明显拉长紧绷，而不是弯腰低头去够地面。',
+          inAppUsage: '「方案推荐」下肢日与全身日 B 中的罗马尼亚硬拉、杠铃硬拉、壶铃摇摆都以髋铰链为核心，点开对应「动作百科」可看动态轨迹演示。',
+          mistakes: '误区：把硬拉做成“半深蹲”（膝盖过度前顶）或弓背弯腰，导致下背腰椎承受过大剪切力。',
+          related: ['core_bracing', 'eccentric_concentric', 'compound_isolation']
+        },
+        {
+          id: 'scapular_retraction',
+          term: '沉肩收胛（肩胛稳定）',
+          abbr: '沉肩收胛',
+          en: 'Scapular Depression & Retraction',
+          category: 'technique',
+          summary: '把肩膀主动远离耳朵（下沉）并让两侧肩胛骨适度向脊柱中线靠拢稳定，保护肩峰并让胸背真正发力。',
+          detail: '卧推时沉肩微收胛可稳固肩关节、防止肩前束代偿疼痛；高位下拉与划船时，发力起点应是“先下沉收紧肩胛骨，再屈肘向后带”，而不是用二头肌硬扯把手。',
+          inAppUsage: '「动作百科」所有胸推、拉背动作详解与「弹力带肩袖激活」热身中均重点强调此要领。',
+          mistakes: '误区：全程耸肩缩脖子（斜方肌上束代偿），练完背发现只有脖子酸、背阔肌毫无感觉。',
+          related: ['mind_muscle', 'warmup_stretch', 'peak_contraction']
+        },
+        {
+          id: 'core_bracing',
+          term: '核心刚性与瓦氏呼吸',
+          abbr: '核心刚性 / 瓦氏呼吸',
+          en: 'Core Bracing & Valsalva Maneuver',
+          category: 'technique',
+          summary: '用深吸气将腹腔 360° 撑紧如充气轮胎般护住腰椎，而不是单纯“吸肚子”。',
+          detail: '在深蹲、硬拉、推举等大重量负重时，向腹部与侧腰吸足一口气并收紧腹壁（想象有人要打你肚子），屏住腹压完成最吃力的下蹲与起身粘滞点，接近站直再顺畅呼气（即瓦氏呼吸）。注意：高血压人群应避免长时间闭气，改用稳定离心吸气、向心匀速呼气。',
+          inAppUsage: '「动作百科」每个动作详情均配有「呼吸节奏口诀」，练前可先浏览对应动作的呼吸提示。',
+          mistakes: '误区：大重量深蹲时把肚子往里憋瘪，导致腹内压丧失、腰椎失稳闪腰。',
+          related: ['hip_hinge', 'one_rm', 'compound_isolation']
+        },
+        {
+          id: 'warmup_stretch',
+          term: '动态热身与静态拉伸',
+          abbr: '动态热身 / 静态拉伸',
+          en: 'Dynamic Warm-up vs Static Stretching',
+          category: 'technique',
+          summary: '练前做「动态热身」升温激活关节，练后再做「静态拉伸」每部位保持 30 秒舒缓肌肉。',
+          detail: '运动科学研究表明：练前做长时间静态拉伸会短暂降低肌肉弹性与爆发力输出；正确流程是练前 5–8 分钟做动态关节活动（如最伟大拉伸、肩袖激活、髋踝灵活）+ 渐进热身组，练后花 5–10 分钟配合慢呼气进行静态拉伸与泡沫轴松解。',
+          inAppUsage: '「方案推荐」与「训练打卡」的每一天均已自动匹配对应的热身/拉伸详解标签，点击即可看 B站高赞视频并开启 30 秒震动倒计时。',
+          mistakes: '误区：一进健身房就对着栏杆压腿 5 分钟，或者练完直接拎包走人导致肌肉长期僵硬。',
+          related: ['warmup_working_sets', 'active_recovery', 'doms']
+        },
+        {
+          id: 'progressive_overload',
+          term: '渐进超负荷与双渐进规则',
+          abbr: '渐进超负荷',
+          en: 'Progressive Overload & Double Progression',
+          category: 'program',
+          summary: '肌肉增长的底层铁律：让身体随着时间不断面对“比上周略大一点点”的训练挑战。',
+          detail: '最适合大众实操的是「双渐进规则」：例如课表要求 3 组 × 8–12 次。你用 60kg 先从 8、8、8 次练起，逐周进步到 3 组都能标准完成 12 次后，下周加重 2.5kg 到 62.5kg，次数自然回落到 8–9 次，如此循环螺旋上升。除加重外，增加次数、改善动作控制也属于渐进。',
+          inAppUsage: '「方案推荐」每套方案顶部都给出了专属渐进超负荷规则；「训练打卡」自动显示「历史最佳」重量，方便你每次比上次多推 1 次或加重 1.25–2.5kg。',
+          mistakes: '误区：每次都为了“加重”牺牲动作幅度与标准度，或者半年一直用同一副哑铃重复相同次数毫无变化。',
+          related: ['one_rm', 'rpe', 'volume', 'split_training']
+        },
+        {
+          id: 'split_training',
+          term: '训练分化（全身 / 上下肢 / 推拉腿）',
+          abbr: '训练分化',
+          en: 'Training Splits (Full Body / UL / PPL)',
+          category: 'program',
+          summary: '按每周可练天数把全身肌群拆分到不同训练日的排课逻辑，让每个部位既练透又来得及恢复。',
+          detail: '常见三大科学分化：① 全身分化（每周 3 练）：每次练遍全身，新手建立神经募集最快；② 上下肢分化 UL（每周 4 练）：2 天上肢 + 2 天下肢，兼顾频率与恢复，上班族性价比最高；③ 推拉腿分化 PPL（每周 5–6 练）：推（胸肩三头）、拉（背二头）、腿臀独立成日，适合中高阶追求更高局部容量。',
+          inAppUsage: '在「方案推荐」选择你的每周可练天数与器械条件，系统会自动从 6 套经典分化方案中按匹配度排序推荐。',
+          mistakes: '误区：每周只能去 3 次健身房却硬套 6 天单肌群“五分化”，导致每个肌群隔一周才刺激一次、频率过低。',
+          related: ['progressive_overload', 'volume', 'active_recovery']
+        },
+        {
+          id: 'active_recovery',
+          term: '主动恢复与超量恢复',
+          abbr: '主动恢复 / 超量恢复',
+          en: 'Active Recovery & Supercompensation',
+          category: 'program',
+          summary: '肌肉不是在举铁时变大的，而是在训练后通过营养与睡眠修复并长得比之前更强（超量恢复）。',
+          detail: '休息日完全躺平不如「主动恢复」：进行 7000–10000 步轻松步行、拉伸或泡沫轴放松，能促进血液循环、加快代谢废物清除、减轻酸痛，同时不影响肌糖原与中枢神经恢复。',
+          inAppUsage: '「方案推荐」的休息日均标有主动恢复建议与泡沫轴指南；「今日看板」的步数与睡眠打卡可帮你守住 7.5 小时睡眠底线。',
+          mistakes: '误区：觉得练得越勤越好，连续 14 天不休息，结果越练越累、力量倒退（过度训练）。',
+          related: ['doms', 'warmup_stretch', 'split_training']
+        },
+        {
+          id: 'hiit_met',
+          term: 'HIIT、LISS 与 MET（代谢当量）',
+          abbr: 'HIIT / LISS / MET',
+          en: 'HIIT, LISS & Metabolic Equivalent',
+          category: 'program',
+          summary: 'HIIT 是高强度间歇有氧（省时燃脂）；LISS 是低强度稳态有氧（如爬坡快走，不掉肌易坚持）；MET 是衡量运动耗能强度的倍数单位。',
+          detail: '1 MET ≈ 静坐耗能（约 1 kcal/kg/小时）。爬坡快走约 5.5 MET、慢跑约 8.0 MET、HIIT 约 9.0 MET。增肌或力量训练为主的人群，更推荐在练后或休息日安排 LISS 爬坡快走（Zone 2 心率，能说话但微喘），几乎不干扰下肢力量恢复。',
+          inAppUsage: '「训练打卡」添加有氧记录时，系统已内置常见有氧的 MET 系数并自动结合你的体重换算真实消耗热量（kcal）。',
+          mistakes: '误区：减脂只靠每天拼命做 HIIT 不做力量训练，导致关节压力大、饥饿感暴增且容易掉肌肉。',
+          related: ['caloric_balance', 'active_recovery', 'recomp']
+        },
+        {
+          id: 'superset_dropset',
+          term: '超级组与递减组',
+          abbr: '超级组 / 递减组',
+          en: 'Superset & Drop Set',
+          category: 'program',
+          summary: '省时增效的进阶组法：超级组是连续做两个动作不休息；递减组是做到力竭后立刻减重继续做。',
+          detail: '推荐新手和上班族优先用「拮抗肌超级组」（如二头弯举 + 三头下压、哑铃划船 + 卧推），A 肌群发力时 B 肌群刚好休息，能在几乎不掉重量的前提下省下 30% 时间。递减组代谢压力极大，仅建议偶尔用于最后一个孤立动作收尾。',
+          inAppUsage: '赶时间时，可在「训练打卡」中交替勾选两个拮抗肌群的组次并共用一个休息计时器。',
+          mistakes: '误区：把深蹲和硬拉做成超级组，或者每个动作都做递减组导致过度疲劳。',
+          related: ['rest_interval', 'failure_rir', 'volume']
+        },
+        {
+          id: 'recomp',
+          term: '身体重组（Body Recomposition）',
+          abbr: '身体重组',
+          en: 'Body Recomposition',
+          category: 'body',
+          summary: '在体重变化不大的情况下，同时减少体脂、增加肌肉量，让视觉线条更紧致、腰围变细。',
+          detail: '新手、体脂偏高（男 16%–25% / 女 24%–33%）或停练回归人群最容易实现身体重组。核心配方：热量维持在 TDEE 附近或极小缺口（-100~-200 kcal）+ 高蛋白（1.8–2.2 g/kg）+ 持续渐进力量训练。',
+          inAppUsage: '在「参数与热量」和「方案推荐」选择「体态重组」，系统会自动给出微缺口高蛋白预算与保肌训练计划；关注「身体维度」腰围变化比单看体重更有意义。',
+          mistakes: '误区：重组期看到体重秤 2 周没掉就焦虑绝食，其实腰围已经细了 2cm、肌肉正在悄悄长出来。',
+          related: ['caloric_balance', 'bmr_tdee', 'progressive_overload']
+        },
+        {
+          id: 'caloric_balance',
+          term: '热量缺口与热量盈余',
+          abbr: '热量缺口 / 盈余',
+          en: 'Caloric Deficit & Surplus',
+          category: 'body',
+          summary: '吃进去的 < 消耗掉的 = 热量缺口（减脂）；吃进去的 > 消耗掉的 = 热量盈余（增肌）。',
+          detail: '每减少 1kg 纯脂肪大约需要累计制造 7700 kcal 热量缺口。科学减脂建议每日缺口控制在 300–500 kcal（每周稳降体重的 0.5%–1%）；干净增肌建议每日盈余 200–300 kcal，既提供合成肌肉的原料，又避免长出过多脂肪。',
+          inAppUsage: '「参数与热量」会依据你的目标自动计算每日缺口/盈余，并同步到「饮食账本」的智能饮食方案校准克重中。',
+          mistakes: '误区：减脂期每天只吃 800 kcal 节食，导致基础代谢下滑、暴食反弹和肌肉大量流失。',
+          related: ['bmr_tdee', 'recomp', 'carb_cycling']
+        },
+        {
+          id: 'bmr_tdee',
+          term: 'BMR（基础代谢）与 TDEE（总消耗）',
+          abbr: 'BMR / TDEE',
+          en: 'Basal Metabolic Rate & Total Daily Energy Expenditure',
+          category: 'body',
+          summary: 'BMR 是你躺着不动维持生命一天烧掉的热量；TDEE 是加上走路、上班、训练和消化食物后的全天总消耗。',
+          detail: '减脂时吃得不能低于 BMR 太多，否则容易引发激素紊乱与脱发疲倦；制定饮食计划应以 TDEE 为基准去加减 200–500 kcal。日常非运动消耗（NEAT，如多走路、站立）在 TDEE 中占比往往高于健身房那 1 小时。',
+          inAppUsage: '「参数与热量」支持 Mifflin-St Jeor 与 Katch-McArdle 双公式精准测算你的 BMR 与 TDEE，改完点应用即刻同步全站。',
+          mistakes: '误区：把 BMR 当成每日减脂上限来吃，吃得过少导致训练没力气、平台期提前到来。',
+          related: ['caloric_balance', 'recomp', 'hiit_met']
+        },
+        {
+          id: 'carb_cycling',
+          term: '碳水循环（Carb Cycling）',
+          abbr: '碳水循环',
+          en: 'Carbohydrate Cycling',
+          category: 'body',
+          summary: '在总热量可控的前提下，训练日多吃碳水供能、休息日减少碳水促燃脂的饮食进阶策略。',
+          detail: '保持全周蛋白质稳定，将碳水集中分配到高强度力量训练日（尤其是练腿日/背部日）前后，既能提升训练泵感与力量输出，又能在休息日通过低碳水稳定血糖与胰岛素水平，帮助突破减脂平台期。',
+          inAppUsage: '在「参数与热量」勾选「启用训练日高碳 / 休息日低碳循环」，「饮食账本」会自动区分训练日与休息日配额并重新校准推荐食谱克重。',
+          mistakes: '误区：在低碳日把主食清零（0 碳水）导致头晕情绪差，或在没有算清周总热量的情况下高碳日胡吃海喝。',
+          related: ['caloric_balance', 'bmr_tdee', 'recomp']
+        },
+        {
+          id: 'doms',
+          term: 'DOMS（延迟性肌肉酸痛）',
+          abbr: 'DOMS 肌肉酸痛',
+          en: 'Delayed Onset Muscle Soreness',
+          category: 'body',
+          summary: '练完 24–72 小时后出现的肌肉酸胀感，源于肌纤维微损伤与修复反应，并非“乳酸堆积”。',
+          detail: '乳酸在运动结束 1–2 小时内就会代谢清除；DOMS 多发生在尝试新动作、加大离心控制或停练复训后。重要结论：有没有酸痛≠训练有没有效果，随着身体适应，不酸痛依然可以持续增肌涨力量！',
+          inAppUsage: '若出现明显 DOMS，可在「动作百科」打开练后拉伸与泡沫轴放松详解，配合充足蛋白质与睡眠加速缓解。',
+          mistakes: '误区：每次训练非要练到第二天抬不起手才觉得有效，或酸痛剧烈时硬顶着继续高强度猛练同一肌群。',
+          related: ['eccentric_concentric', 'active_recovery', 'warmup_stretch']
+        },
+        {
+          id: 'mind_muscle',
+          term: '神经募集与念动一致',
+          abbr: '念动一致',
+          en: 'Mind-Muscle Connection',
+          category: 'body',
+          summary: '训练时把注意力专注在目标肌群的收缩与拉长上，让大脑更高效地“叫醒”对应肌纤维参与发力。',
+          detail: '肌电图研究显示，在中等重量（60%–75% 1RM）的孤立与上肢训练中，有意识感受目标肌肉发力（如划船时想象“用手肘往后顶”而非手掌拉）可显著提高目标肌群激活度。但在大重量冲击极限时，专注动作流畅与爆发力更有效。',
+          inAppUsage: '在「动作百科」看动作分步详解与常见避坑时，重点记住“哪块肌肉主导启动、避免哪些部位代偿”。',
+          mistakes: '误区：大重量深蹲时只顾着想臀部发力而忘记核心紧绷与轨迹平衡，反而降低整体安全性。',
+          related: ['scapular_retraction', 'peak_contraction', 'eccentric_concentric']
+        }
+      ];
+
+      const GLOSSARY_MAP = Object.create(null);
+      FITNESS_GLOSSARY.forEach(function (g) {
+        GLOSSARY_MAP[g.id] = g;
       });
 
       // =========================================================
@@ -3202,6 +3558,8 @@
         selectedPlanPreview: appState.activePlanId || 'ul_gym_4',
         selectedPlanDayIdx: getWeekdayIndex(getLocalDateStr()),
         exFilters: { muscle: 'all', equipment: 'all', difficulty: 'all', search: '' },
+        exViewMode: 'exercises',
+        glossaryFilters: { category: 'all', search: '' },
         nutritionDate: getLocalDateStr(),
         foodCategory: 'all',
         foodSearch: '',
@@ -3732,6 +4090,228 @@
               '</div>'
             : '') +
         '</div>';
+      }
+
+      function getExerciseRelatedTermIds(ex) {
+        if (!ex) return ['rpe', 'eccentric_concentric', 'compound_isolation'];
+        const ids = [];
+        const pushUnique = function (id) {
+          if (GLOSSARY_MAP[id] && ids.indexOf(id) === -1) ids.push(id);
+        };
+        if (ex.muscle === 'warmup' || ex.muscle === 'stretch') {
+          pushUnique('warmup_stretch');
+          pushUnique('active_recovery');
+          pushUnique('doms');
+          pushUnique('warmup_working_sets');
+          return ids.slice(0, 4);
+        }
+        if (ex.muscle === 'cardio') {
+          pushUnique('hiit_met');
+          pushUnique('caloric_balance');
+          pushUnique('active_recovery');
+          pushUnique('recomp');
+          return ids.slice(0, 4);
+        }
+        if (ex.pattern === 'hinge') {
+          pushUnique('hip_hinge');
+          pushUnique('core_bracing');
+          pushUnique('eccentric_concentric');
+          pushUnique('rpe');
+        } else if (ex.pattern === 'squat' || ex.pattern === 'lunge') {
+          pushUnique('core_bracing');
+          pushUnique('compound_isolation');
+          pushUnique('eccentric_concentric');
+          pushUnique('rpe');
+        } else if (ex.pattern === 'push' || ex.pattern === 'pull') {
+          pushUnique('scapular_retraction');
+          pushUnique('compound_isolation');
+          pushUnique('eccentric_concentric');
+          pushUnique('peak_contraction');
+        } else if (ex.pattern === 'isolation') {
+          pushUnique('peak_contraction');
+          pushUnique('mind_muscle');
+          pushUnique('eccentric_concentric');
+          pushUnique('failure_rir');
+        } else if (ex.pattern === 'core') {
+          pushUnique('core_bracing');
+          pushUnique('mind_muscle');
+          pushUnique('rest_interval');
+          pushUnique('rpe');
+        } else {
+          pushUnique('eccentric_concentric');
+          pushUnique('rpe');
+          pushUnique('compound_isolation');
+        }
+        return ids.slice(0, 4);
+      }
+
+      function getContextGlossaryTermIds(context, planObj, dayObj) {
+        const ids = [];
+        const pushUnique = function (id) {
+          if (GLOSSARY_MAP[id] && ids.indexOf(id) === -1) ids.push(id);
+        };
+        if (context === 'plans') {
+          pushUnique('progressive_overload');
+          pushUnique('split_training');
+          pushUnique('rpe');
+          pushUnique('rest_interval');
+          pushUnique('warmup_working_sets');
+          pushUnique('compound_isolation');
+          if (dayObj && dayObj.isRest) {
+            pushUnique('active_recovery');
+            pushUnique('warmup_stretch');
+          } else {
+            pushUnique('warmup_stretch');
+            if (planObj && /HIIT|燃脂|有氧/i.test((planObj.name || '') + (planObj.cardioStrategy || ''))) {
+              pushUnique('hiit_met');
+            }
+          }
+          return ids.slice(0, 7);
+        }
+        if (context === 'workout') {
+          pushUnique('rpe');
+          pushUnique('one_rm');
+          pushUnique('volume');
+          pushUnique('failure_rir');
+          pushUnique('rest_interval');
+          pushUnique('warmup_working_sets');
+          pushUnique('eccentric_concentric');
+          pushUnique('hiit_met');
+          return ids.slice(0, 8);
+        }
+        return ['rpe', 'one_rm', 'progressive_overload', 'eccentric_concentric'];
+      }
+
+      function renderContextGlossaryPanel(title, subtitle, termIds) {
+        const terms = (termIds || []).map(function (id) { return GLOSSARY_MAP[id]; }).filter(Boolean);
+        if (terms.length === 0) return '';
+        return '<div class="glossary-panel">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="badge badge-primary">' + escapeHtml(title || '健身名词速查') + '</span>' +
+              (subtitle ? '<span class="fs-12 text-muted">' + escapeHtml(subtitle) + '</span>' : '') +
+            '</div>' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-open-glossary-all="1">全部 ' + FITNESS_GLOSSARY.length + ' 个名词词典 ▸</button>' +
+          '</div>' +
+          '<div class="flex flex-wrap gap-1">' +
+            terms.map(function (g) {
+              return '<button type="button" class="term-chip" data-open-term="' + g.id + '">' + escapeHtml(g.abbr) + ' <span class="text-primary">?</span></button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+      }
+
+      function filterGlossaryTerms(filters) {
+        const gf = filters || { category: 'all', search: '' };
+        const q = (gf.search || '').trim().toLowerCase();
+        return FITNESS_GLOSSARY.filter(function (g) {
+          if (gf.category && gf.category !== 'all' && g.category !== gf.category) return false;
+          if (q) {
+            const hay = (g.term + ' ' + g.abbr + ' ' + g.en + ' ' + g.summary + ' ' + g.detail).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+      }
+
+      function openGlossaryModal(termId) {
+        const g = GLOSSARY_MAP[termId];
+        if (!g) return;
+        const relatedItems = (g.related || []).map(function (rid) { return GLOSSARY_MAP[rid]; }).filter(Boolean);
+        const rpeTableHtml = g.id === 'rpe'
+          ? '<div class="table-wrap mt-2"><table><thead><tr><th>RPE 分值</th><th>保留余力 (RIR)</th><th>体感描述与适用场景</th></tr></thead><tbody>' +
+              '<tr><td class="tabular fw-600">RPE 10</td><td class="tabular">0 次（力竭）</td><td>标准姿势再也起不来；仅孤立末组偶尔使用</td></tr>' +
+              '<tr><td class="tabular fw-600">RPE 9</td><td class="tabular">还能做 1 次</td><td>非常吃力；增肌/力量主项最后一组常用</td></tr>' +
+              '<tr><td class="tabular fw-600 text-primary">RPE 8</td><td class="tabular text-primary fw-600">还能做 2 次</td><td>黄金甜点区：高刺激且安全，适合绝大多数正式组</td></tr>' +
+              '<tr><td class="tabular fw-600">RPE 7</td><td class="tabular">还能做 3 次</td><td>明显发力但流畅；适合新手打基础、热身过渡与减载周</td></tr>' +
+            '</tbody></table></div>'
+          : '';
+
+        const html = '<div class="space-y-3">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="badge badge-primary">' + escapeHtml(GLOSSARY_CAT_LABELS[g.category] || '健身名词') + '</span>' +
+            '<span class="badge">' + escapeHtml(g.abbr) + '</span>' +
+            '<span class="fs-12 text-muted">' + escapeHtml(g.en) + '</span>' +
+          '</div>' +
+
+          '<div class="card" style="background:var(--secondary);padding:12px;">' +
+            '<div class="fs-12 fw-600 text-primary">一句话秒懂</div>' +
+            '<div class="fs-13 fw-600 mt-1" style="line-height:1.6;">' + escapeHtml(g.summary) + '</div>' +
+          '</div>' +
+
+          '<div class="card" style="padding:12px;">' +
+            '<div class="fs-13 fw-600">科学解释与执行标准</div>' +
+            '<div class="fs-13 text-muted mt-1" style="line-height:1.65;">' + escapeHtml(g.detail) + '</div>' +
+            rpeTableHtml +
+          '</div>' +
+
+          '<div class="card" style="padding:12px;border-color:var(--primary);">' +
+            '<div class="fs-13 fw-600 text-primary">在 FitCraft 工作台里怎么用</div>' +
+            '<div class="fs-13 mt-1" style="line-height:1.6;">' + escapeHtml(g.inAppUsage) + '</div>' +
+          '</div>' +
+
+          '<div class="card" style="padding:12px;background:var(--secondary);">' +
+            '<div class="fs-13 fw-600 text-warning">常见误区避坑</div>' +
+            '<div class="fs-13 text-muted mt-1" style="line-height:1.6;">' + escapeHtml(g.mistakes) + '</div>' +
+          '</div>' +
+
+          (relatedItems.length
+            ? '<div>' +
+                '<div class="fs-12 fw-600 text-muted mb-2">关联名词（点击继续查看）</div>' +
+                '<div class="flex flex-wrap gap-1">' +
+                  relatedItems.map(function (rg) {
+                    return '<button type="button" class="term-chip" data-open-term="' + rg.id + '">' + escapeHtml(rg.abbr) + ' ▸</button>';
+                  }).join('') +
+                '</div>' +
+              '</div>'
+            : '') +
+
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
+            '<button type="button" class="btn btn-sm btn-secondary" data-open-glossary-all="1">在弹窗中浏览全部 ' + FITNESS_GLOSSARY.length + ' 个名词</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" data-goto-glossary="1">前往「动作百科 · 名词词典」</button>' +
+          '</div>' +
+        '</div>';
+
+        openModal(g.term, '健身名词百科 · 同步服务于动作百科 / 方案推荐 / 训练打卡', html);
+      }
+
+      function renderGlossaryBrowserModalBody() {
+        const gf = uiState.glossaryFilters || { category: 'all', search: '' };
+        const matched = filterGlossaryTerms(gf);
+        return '<div class="space-y-3">' +
+          '<div class="card" style="padding:12px;background:var(--secondary);">' +
+            '<div class="form-group mb-2">' +
+              '<label class="form-label" for="modal-glossary-search">搜索健身名词（支持中英文/缩写，如 RPE、1RM、离心、分化、力竭）</label>' +
+              '<input id="modal-glossary-search" type="search" class="input" placeholder="输入关键词快速查找..." value="' + escapeHtml(gf.search || '') + '"/>' +
+            '</div>' +
+            '<div class="pill-row">' +
+              Object.keys(GLOSSARY_CAT_LABELS).map(function (ck) {
+                return '<button type="button" class="pill' + ((gf.category || 'all') === ck ? ' active' : '') + '" data-modal-glossary-cat="' + ck + '">' + GLOSSARY_CAT_LABELS[ck] + '</button>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div class="fs-12 text-muted">共匹配 <strong>' + matched.length + '</strong> 个核心健身名词（点击卡片查看完整详解与实战避坑）</div>' +
+          (matched.length === 0
+            ? '<div class="card text-muted fs-13" style="text-align:center;padding:24px;">未找到匹配名词，换个关键词或切换「全部名词」试试。</div>'
+            : '<div class="grid grid-2" style="gap:10px">' +
+                matched.map(function (g) {
+                  return '<div class="card" style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;">' +
+                    '<div>' +
+                      '<div class="flex items-center justify-between gap-2">' +
+                        '<span class="fw-600 fs-13">' + escapeHtml(g.term) + '</span>' +
+                        '<span class="badge">' + escapeHtml(GLOSSARY_CAT_LABELS[g.category] || '') + '</span>' +
+                      '</div>' +
+                      '<div class="fs-12 text-muted mt-1" style="line-height:1.5;">' + escapeHtml(g.summary) + '</div>' +
+                    '</div>' +
+                    '<div class="flex justify-end"><button type="button" class="btn btn-xs btn-secondary" data-open-term="' + g.id + '">查看详解 ▸</button></div>' +
+                  '</div>';
+                }).join('') +
+              '</div>') +
+        '</div>';
+      }
+
+      function openGlossaryBrowserModal() {
+        openModal('健身名词全能词典 (' + FITNESS_GLOSSARY.length + ' 项)', '无需离开当前训练或课表页面，随时速查专业术语', renderGlossaryBrowserModalBody());
       }
 
       function getWorkoutBestRecord(exerciseId) {
@@ -4565,6 +5145,7 @@
                 ex.mistakes.map(function (mk) { return '<li>' + escapeHtml(mk) + '</li>'; }).join('') +
               '</ul>' +
             '</div>' +
+            renderContextGlossaryPanel('关联健身名词', '点击即看通俗解释与避坑要点', getExerciseRelatedTermIds(ex)) +
             '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
               '<div class="flex flex-wrap gap-2">' +
                 (easierEx && easierEx.id !== ex.id ? '<button type="button" class="btn btn-sm btn-secondary" data-open-ex="' + easierEx.id + '">降阶/相关：' + escapeHtml(easierEx.name) + '</button>' : '') +
@@ -5242,13 +5823,17 @@
 
               '<div class="grid grid-2 mb-3" style="gap:10px">' +
                 '<div class="p-2" style="background:var(--secondary);padding:10px 12px;border-radius:8px;">' +
-                  '<div class="fs-12 fw-600">渐进超负荷规则</div>' +
+                  '<div class="fs-12 fw-600">渐进超负荷规则 <button type="button" class="term-help-btn" data-open-term="progressive_overload" title="查看渐进超负荷解释">?</button></div>' +
                   '<div class="fs-12 text-muted mt-1">' + escapeHtml(previewPlan.progressionRule) + '</div>' +
                 '</div>' +
                 '<div class="p-2" style="background:var(--secondary);padding:10px 12px;border-radius:8px;">' +
-                  '<div class="fs-12 fw-600">减脂/增肌有氧搭配策略</div>' +
+                  '<div class="fs-12 fw-600">减脂/增肌有氧搭配策略 <button type="button" class="term-help-btn" data-open-term="hiit_met" title="查看 HIIT/LISS 有氧解释">?</button></div>' +
                   '<div class="fs-12 text-muted mt-1">' + escapeHtml(previewPlan.cardioStrategy) + '</div>' +
                 '</div>' +
+              '</div>' +
+
+              '<div class="mb-3">' +
+                renderContextGlossaryPanel('本方案核心健身名词速查', '与「动作百科」实时同步，点击术语即看通俗解释', getContextGlossaryTermIds('plans', previewPlan, dayObj)) +
               '</div>' +
 
               // Mon-Sun Tabs
@@ -5275,7 +5860,7 @@
                 (dayObj.isRest
                   ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、点击上方拉伸/泡沫轴详解进行放松并保证优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
                   : '<div class="table-wrap mt-3" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
-                      '<table><thead><tr><th>动作名称</th><th>目标肌群</th><th>组数 × 次数</th><th>RPE</th><th>组间休</th><th>操作</th></tr></thead><tbody>' +
+                      '<table><thead><tr><th>动作名称</th><th>目标肌群</th><th>组数 × 次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th>组间休 <button type="button" class="term-help-btn" data-open-term="rest_interval" title="查看组间休息说明">?</button></th><th>操作</th></tr></thead><tbody>' +
                       (dayObj.exercises.length === 0
                         ? '<tr><td colspan="6" class="text-muted" style="text-align:center;">今日尚未添加动作，请在下方添加</td></tr>'
                         : dayObj.exercises.map(function (item, eIdx) {
@@ -5308,7 +5893,9 @@
 
       function renderExercises() {
         const weeklyVol = getWeeklyMuscleVolume();
+        const viewMode = uiState.exViewMode || 'exercises';
         const f = uiState.exFilters;
+        const gf = uiState.glossaryFilters || { category: 'all', search: '' };
         const filtered = EXERCISES.filter(function (ex) {
           if (f.muscle !== 'all' && ex.muscle !== f.muscle) return false;
           if (f.equipment !== 'all' && ex.equipment !== f.equipment) return false;
@@ -5319,9 +5906,100 @@
           }
           return true;
         });
+        const filteredTerms = filterGlossaryTerms(gf);
+
+        const modeBarHtml =
+          '<div class="card" style="padding:12px 16px;">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<button type="button" class="btn btn-sm ' + (viewMode === 'exercises' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="exercises">动作百科库 (' + EXERCISES.length + '个)</button>' +
+                '<button type="button" class="btn btn-sm ' + (viewMode === 'glossary' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="glossary">健身名词解释 (' + FITNESS_GLOSSARY.length + '项)</button>' +
+                '<span class="fs-12 text-muted">所有名词解释已同步联动至「方案推荐」与「训练打卡」</span>' +
+              '</div>' +
+              (viewMode === 'exercises'
+                ? '<div class="flex flex-wrap items-center gap-1">' +
+                    '<span class="fs-12 text-muted">高频速查：</span>' +
+                    ['rpe', 'one_rm', 'progressive_overload', 'eccentric_concentric', 'split_training'].map(function (tid) {
+                      const g = GLOSSARY_MAP[tid];
+                      return g ? '<button type="button" class="term-chip" data-open-term="' + g.id + '">' + escapeHtml(g.abbr) + ' <span class="text-primary">?</span></button>' : '';
+                    }).join('') +
+                  '</div>'
+                : '<span class="badge badge-primary">四大专题 · 零门槛通俗讲解 + 避坑</span>') +
+            '</div>' +
+          '</div>';
+
+        if (viewMode === 'glossary') {
+          return (
+            '<div class="space-y-4">' +
+              modeBarHtml +
+              '<div class="card">' +
+                '<div class="card-header">' +
+                  '<div>' +
+                    '<h3 class="card-title">健身专业名词通俗词典</h3>' +
+                    '<p class="card-sub">彻底搞懂 RPE、1RM、训练容量、离心向心、渐进超负荷、分化训练与增肌减脂核心术语，点击任意卡片查看完整用法与误区避坑</p>' +
+                  '</div>' +
+                  '<span class="badge tabular">已收录 ' + FITNESS_GLOSSARY.length + ' 项</span>' +
+                '</div>' +
+                '<div class="grid grid-2" style="gap:10px;align-items:end;">' +
+                  '<div class="form-group">' +
+                    '<label class="form-label" for="glossary-search">搜索健身名词（中英文 / 缩写 / 关键词）</label>' +
+                    '<input id="glossary-search" type="search" placeholder="如：RPE、1RM、离心、力竭、分化、TDEE、酸痛..." class="input" value="' + escapeHtml(gf.search || '') + '"/>' +
+                  '</div>' +
+                  '<div class="form-group">' +
+                    '<label class="form-label">按专题分类筛选</label>' +
+                    '<div class="pill-row">' +
+                      Object.keys(GLOSSARY_CAT_LABELS).map(function (ck) {
+                        const cnt = ck === 'all'
+                          ? FITNESS_GLOSSARY.length
+                          : FITNESS_GLOSSARY.filter(function (x) { return x.category === ck; }).length;
+                        return '<button type="button" class="pill' + ((gf.category || 'all') === ck ? ' active' : '') + '" data-glossary-cat="' + ck + '">' + GLOSSARY_CAT_LABELS[ck] + ' (' + cnt + ')</button>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="fs-12 text-muted mt-2">共匹配 <strong>' + filteredTerms.length + '</strong> 个名词 · 在「方案推荐」与「训练打卡」中点击任意 <span class="badge">术语 ?</span> 标签也可随时弹出对应解释</div>' +
+              '</div>' +
+
+              (filteredTerms.length === 0
+                ? '<div class="card text-muted fs-13" style="text-align:center;padding:28px;">没有找到匹配的健身名词，试试清空关键词或切换「全部名词」。</div>'
+                : '<div class="grid grid-2" style="gap:12px">' +
+                    filteredTerms.map(function (g) {
+                      return (
+                        '<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">' +
+                          '<div>' +
+                            '<div class="flex items-start justify-between gap-2">' +
+                              '<div>' +
+                                '<div class="fw-600" style="font-size:15px">' + escapeHtml(g.term) + '</div>' +
+                                '<div class="fs-12 text-muted">' + escapeHtml(g.en) + '</div>' +
+                              '</div>' +
+                              '<span class="badge badge-primary">' + escapeHtml(GLOSSARY_CAT_LABELS[g.category] || '') + '</span>' +
+                            '</div>' +
+                            '<div class="mt-2 p-2" style="background:var(--secondary);border-radius:8px;">' +
+                              '<div class="fs-12 fw-600 text-primary">一句话秒懂</div>' +
+                              '<div class="fs-13 mt-1" style="line-height:1.55;">' + escapeHtml(g.summary) + '</div>' +
+                            '</div>' +
+                            '<div class="fs-12 text-muted mt-2" style="line-height:1.55;"><strong>工作台应用：</strong>' + escapeHtml(g.inAppUsage) + '</div>' +
+                          '</div>' +
+                          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
+                            '<div class="flex flex-wrap gap-1">' +
+                              (g.related || []).slice(0, 2).map(function (rid) {
+                                const rg = GLOSSARY_MAP[rid];
+                                return rg ? '<button type="button" class="term-chip" data-open-term="' + rg.id + '">' + escapeHtml(rg.abbr) + '</button>' : '';
+                              }).join('') +
+                            '</div>' +
+                            '<button type="button" class="btn btn-xs btn-primary" data-open-term="' + g.id + '">查看详解与避坑 ▸</button>' +
+                          '</div>' +
+                        '</div>'
+                      );
+                    }).join('') +
+                  '</div>') +
+            '</div>'
+          );
+        }
 
         return (
           '<div class="space-y-4">' +
+            modeBarHtml +
             '<div class="split-sidebar">' +
               // Left: Interactive Muscle Map & Weekly Volume
               '<div class="card">' +
@@ -5435,6 +6113,9 @@
                 '</div>' +
               '</div>' +
               renderMobilityGuidePanel(todayPlan) +
+              '<div class="mt-3">' +
+                renderContextGlossaryPanel('训练打卡常用名词速查', '与「动作百科」实时同步，打卡前先搞懂 RPE、1RM 与训练容量', getContextGlossaryTermIds('workout', plan, todayPlan)) +
+              '</div>' +
             '</div>';
         } else {
           const doneSetsCount = aw.exercises.reduce(function (s, item) {
@@ -5462,7 +6143,7 @@
               '<div class="card-header">' +
                 '<div style="flex:1;min-width:200px">' +
                   '<input id="active-workout-title" type="text" class="input fw-600" value="' + escapeHtml(aw.title) + '" style="max-width:340px;"/>' +
-                  '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 已完成 ' + doneSetsCount + ' 组 · 总容量 ' + totalVol + ' kg · 估算消耗 ' + estKcal + ' kcal</div>' +
+                  '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 已完成 ' + doneSetsCount + ' 组 · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
                 '</div>' +
                 '<div class="flex flex-wrap items-center gap-2">' +
                   '<label class="flex items-center gap-1 fs-12" style="cursor:pointer;"><input id="chk-auto-timer" type="checkbox"' + (uiState.timer.autoStartOnSet ? ' checked' : '') + '/> 完成组自动计时</label>' +
@@ -5471,6 +6152,7 @@
                 '</div>' +
               '</div>' +
               '<div class="mb-3">' + renderMobilityGuidePanel(awMobilityCtx) + '</div>' +
+              '<div class="mb-3">' + renderContextGlossaryPanel('训练中名词速查', '点击弹窗随时查阅，不影响当前打卡进度', getContextGlossaryTermIds('workout', plan, todayPlan)) + '</div>' +
 
               '<div class="space-y-3">' +
                 (aw.exercises.length === 0
@@ -5493,7 +6175,7 @@
                             '</div>' +
                           '</div>' +
                           '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
-                            '<table><thead><tr><th>组</th><th>重量 (kg)</th><th>次数</th><th>RPE</th><th>预估1RM</th><th>完成</th><th></th></tr></thead><tbody>' +
+                            '<table><thead><tr><th>组</th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th>预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
                               item.sets.map(function (st, sIdx) {
                                 const e1rm = CalcEngine.estimate1RM(st.weight, st.reps).avg;
                                 return '<tr style="' + (st.done ? 'background:var(--accent);' : '') + '">' +
@@ -5531,7 +6213,7 @@
                   '</div>' +
                 '</div>' +
                 '<div class="card" style="padding:12px;">' +
-                  '<div class="fs-12 fw-600 mb-2">添加有氧记录（自动按体重估算消耗）</div>' +
+                  '<div class="fs-12 fw-600 mb-2">添加有氧记录（自动按体重估算消耗）<button type="button" class="term-help-btn" data-open-term="hiit_met" title="查看 MET 代谢当量与有氧说明">MET ?</button></div>' +
                   '<div class="flex flex-wrap gap-2">' +
                     '<select id="aw-cardio-type" class="select" style="flex:1;min-width:130px;">' +
                       '<option value="爬坡快走|5.5">爬坡快走 (MET 5.5)</option>' +
@@ -5561,7 +6243,7 @@
             '<div class="split-layout">' +
               '<div class="card">' +
                 '<div class="card-header">' +
-                  '<div><h3 class="card-title">动作力量进步曲线</h3><p class="card-sub">青色实线：预估 1RM · 蓝色虚线：最大完成重量</p></div>' +
+                  '<div><h3 class="card-title">动作力量进步曲线</h3><p class="card-sub">青色实线：预估 1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看预估 1RM 说明">?</button> · 蓝色虚线：最大完成重量</p></div>' +
                   '<select id="history-ex-select" class="select" style="max-width:210px;">' +
                     EXERCISES.filter(function (e) { return e.muscle !== 'cardio' && e.muscle !== 'warmup' && e.muscle !== 'stretch'; }).map(function (ex) {
                       return '<option value="' + ex.id + '"' + (uiState.historyExId === ex.id ? ' selected' : '') + '>' + escapeHtml(ex.name) + '</option>';
@@ -6319,6 +7001,38 @@
           closeModal();
           uiState.activeTab = 'workout';
           renderApp();
+          return;
+        }
+
+        // Fitness Glossary Actions (Synced across Exercises, Plans & Workout)
+        if (target.hasAttribute('data-open-term')) {
+          openGlossaryModal(target.getAttribute('data-open-term'));
+          return;
+        }
+        if (target.hasAttribute('data-open-glossary-all')) {
+          openGlossaryBrowserModal();
+          return;
+        }
+        if (target.hasAttribute('data-goto-glossary')) {
+          closeModal();
+          uiState.activeTab = 'exercises';
+          uiState.exViewMode = 'glossary';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-ex-view')) {
+          uiState.exViewMode = target.getAttribute('data-ex-view') || 'exercises';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-glossary-cat')) {
+          uiState.glossaryFilters.category = target.getAttribute('data-glossary-cat') || 'all';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-modal-glossary-cat')) {
+          uiState.glossaryFilters.category = target.getAttribute('data-modal-glossary-cat') || 'all';
+          document.getElementById('modal-body').innerHTML = renderGlossaryBrowserModalBody();
           return;
         }
 
@@ -7099,6 +7813,20 @@
           uiState.exFilters.search = t.value;
           renderApp();
           const el = document.getElementById('ex-search');
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          return;
+        }
+        if (t.id === 'glossary-search') {
+          uiState.glossaryFilters.search = t.value;
+          renderApp();
+          const el = document.getElementById('glossary-search');
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+          return;
+        }
+        if (t.id === 'modal-glossary-search') {
+          uiState.glossaryFilters.search = t.value;
+          document.getElementById('modal-body').innerHTML = renderGlossaryBrowserModalBody();
+          const el = document.getElementById('modal-glossary-search');
           if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
           return;
         }
