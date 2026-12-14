@@ -789,6 +789,25 @@
       0%, 100% { transform: scaleX(0.96) translate(0, 0); }
       45%, 65% { transform: scaleX(1.08) translate(10px, -3px); }
     }
+    .sync-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background-color: var(--muted-foreground);
+      flex-shrink: 0;
+    }
+    .sync-dot.ok { background-color: var(--success); }
+    .sync-dot.busy {
+      background-color: var(--warning);
+      animation: syncPulse 1s ease-in-out infinite;
+    }
+    .sync-dot.pending { background-color: var(--warning); }
+    .sync-dot.error { background-color: var(--error); }
+    @keyframes syncPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
   </style>
 </head>
 <body>
@@ -807,6 +826,10 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-sync" title="手机与电脑自动云端同步设置">
+            <span id="header-sync-dot" class="sync-dot"></span>
+            <span id="header-sync-text">云同步</span>
+          </button>
           <button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-timer" title="组间休息计时器">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg>
             <span id="header-timer-text" class="tabular">计时器</span>
@@ -3586,10 +3609,529 @@
         }
       };
 
-      function persistState() {
+      function persistState(opts) {
+        const options = opts || {};
+        if (!options.keepUpdatedAt) {
+          appState.updatedAt = Date.now();
+        }
         StorageAdapter.save(appState);
         updateTopNotices();
+        if (!options.skipCloudPush && typeof CloudSync !== 'undefined') {
+          CloudSync.schedulePush();
+        }
       }
+
+      // =========================================================
+      // 6B. Auto Cloud Sync Engine (GitHub Private Gist)
+      // =========================================================
+      const CLOUD_SYNC_KEY = 'fitcraft_cloud_sync_cfg_v1';
+      const CLOUD_SYNC_FILE = 'fitcraft-cloud-sync-v1.json';
+      const CLOUD_SYNC_DESC = 'FitCraft 增肌减脂工作台 · 手机与电脑私有云同步';
+      const CLOUD_TOKEN_SETUP_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=FitCraft%20Cloud%20Sync';
+
+      function formatSyncTime(ts) {
+        if (!ts) return '尚未同步';
+        const d = new Date(ts);
+        if (isNaN(d.getTime())) return '尚未同步';
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mi = String(d.getMinutes()).padStart(2, '0');
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        return mm + '-' + dd + ' ' + hh + ':' + mi + ':' + ss;
+      }
+
+      function encodeBase64Url(str) {
+        const bytes = unescape(encodeURIComponent(str));
+        return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeBase64Url(b64) {
+        let norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+        while (norm.length % 4) norm += '=';
+        return decodeURIComponent(escape(atob(norm)));
+      }
+
+      const CloudSync = (function () {
+        let cfg = loadCfg();
+        let status = cfg.enabled ? 'ok' : 'idle'; // idle | ok | busy | pending | error | offline
+        let lastError = '';
+        let dirty = false;
+        let pushTimer = null;
+        let lastCheckAt = 0;
+
+        function defaultCfg() {
+          return {
+            enabled: false,
+            token: '',
+            gistId: '',
+            autoSync: true,
+            ownerLogin: '',
+            lastSyncAt: 0,
+            lastRemoteUpdatedAt: 0
+          };
+        }
+
+        function loadCfg() {
+          try {
+            const raw = window.localStorage.getItem(CLOUD_SYNC_KEY);
+            if (!raw) return defaultCfg();
+            return Object.assign(defaultCfg(), JSON.parse(raw));
+          } catch (e) {
+            return defaultCfg();
+          }
+        }
+
+        function saveCfg() {
+          try {
+            window.localStorage.setItem(CLOUD_SYNC_KEY, JSON.stringify(cfg));
+          } catch (e) {}
+        }
+
+        function getConfig() {
+          return Object.assign({}, cfg);
+        }
+
+        function getRuntime() {
+          return {
+            status: status,
+            lastError: lastError,
+            dirty: dirty
+          };
+        }
+
+        function setStatus(nextStatus, errMsg) {
+          status = nextStatus;
+          if (errMsg !== undefined) lastError = errMsg;
+          updateStatusUI();
+        }
+
+        function updateStatusUI() {
+          const dot = document.getElementById('header-sync-dot');
+          const txt = document.getElementById('header-sync-text');
+          if (dot && txt) {
+            dot.className = 'sync-dot';
+            if (!cfg.enabled) {
+              txt.textContent = '云同步';
+            } else if (status === 'busy') {
+              dot.classList.add('busy');
+              txt.textContent = '同步中';
+            } else if (status === 'pending') {
+              dot.classList.add('pending');
+              txt.textContent = '待上传';
+            } else if (status === 'error') {
+              dot.classList.add('error');
+              txt.textContent = '同步异常';
+            } else if (status === 'offline') {
+              txt.textContent = '离线';
+            } else {
+              dot.classList.add('ok');
+              txt.textContent = '已同步';
+            }
+          }
+          const inlineBadge = document.getElementById('body-sync-status-line');
+          if (inlineBadge) {
+            inlineBadge.textContent = getStatusSummaryText();
+          }
+        }
+
+        function getStatusSummaryText() {
+          if (!cfg.enabled) return '未开启云端同步（当前仅本机保存）';
+          if (status === 'busy') return '正在与 GitHub 私有云端同步...';
+          if (status === 'pending') return '检测到本地新记录，即将自动上传...';
+          if (status === 'offline') return '当前处于离线状态，联网后将自动同步';
+          if (status === 'error') return '上次同步失败：' + (lastError || '请检查网络或 Token 权限');
+          return '已开启自动云同步 · 上次同步 ' + formatSyncTime(cfg.lastSyncAt) + (cfg.ownerLogin ? ' (@' + cfg.ownerLogin + ')' : '');
+        }
+
+        function apiHeaders(token) {
+          return {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + token,
+            'Content-Type': 'application/json'
+          };
+        }
+
+        async function ghFetch(path, options, tokenOverride) {
+          const tok = tokenOverride || cfg.token;
+          if (!tok) throw new Error('缺少 GitHub Token');
+          if (typeof fetch !== 'function') throw new Error('当前环境不支持网络请求');
+          const opts = Object.assign({ cache: 'no-store' }, options || {});
+          opts.headers = Object.assign(apiHeaders(tok), opts.headers || {});
+          const res = await fetch('https://api.github.com' + path, opts);
+          let data = null;
+          try {
+            data = await res.json();
+          } catch (e) {}
+          if (!res.ok) {
+            if (res.status === 401) throw new Error('Token 无效或已过期，请重新生成勾选 gist 权限的 Token');
+            if (res.status === 403) throw new Error('权限不足或触发速率限制，请确认 Token 已勾选 gist 权限');
+            if (res.status === 404) throw new Error('未找到对应的私有 Gist，请留空 Gist ID 让系统自动创建');
+            throw new Error((data && data.message) ? data.message : ('HTTP ' + res.status));
+          }
+          return data;
+        }
+
+        function buildUploadPayload() {
+          if (!appState.updatedAt) appState.updatedAt = Date.now();
+          return Object.assign({}, appState, {
+            _syncMeta: {
+              app: 'FitCraft',
+              schemaVersion: 1,
+              updatedAt: appState.updatedAt
+            }
+          });
+        }
+
+        function parseRemoteStateFromGist(gistObj) {
+          if (!gistObj || !gistObj.files) return null;
+          const fileObj = gistObj.files[CLOUD_SYNC_FILE] || gistObj.files[Object.keys(gistObj.files)[0]];
+          if (!fileObj || !fileObj.content) return null;
+          const parsed = JSON.parse(fileObj.content);
+          if (!parsed || typeof parsed !== 'object' || !parsed.profile) return null;
+          const metaTs = (parsed._syncMeta && Number(parsed._syncMeta.updatedAt)) || 0;
+          const gistTs = gistObj.updated_at ? Date.parse(gistObj.updated_at) : 0;
+          const remoteTs = Number(parsed.updatedAt) || metaTs || gistTs || 0;
+          delete parsed._syncMeta;
+          parsed.updatedAt = remoteTs;
+          return { state: parsed, updatedAt: remoteTs };
+        }
+
+        function applyRemoteState(remoteState) {
+          const blank = createBlankState();
+          const merged = Object.assign({}, blank, remoteState);
+          merged.profile = Object.assign({}, blank.profile, remoteState.profile || {});
+          merged.matcherPrefs = Object.assign({}, blank.matcherPrefs, remoteState.matcherPrefs || {});
+          merged.dietPrefs = Object.assign({}, blank.dietPrefs, remoteState.dietPrefs || {});
+          if (!Array.isArray(merged.workouts)) merged.workouts = [];
+          if (!Array.isArray(merged.bodyLogs)) merged.bodyLogs = [];
+          if (!Array.isArray(merged.customFoods)) merged.customFoods = [];
+          if (!merged.nutritionLogs || typeof merged.nutritionLogs !== 'object') merged.nutritionLogs = {};
+          if (!merged.habits || typeof merged.habits !== 'object') merged.habits = {};
+          appState = merged;
+          dirty = false;
+          persistState({ skipCloudPush: true, keepUpdatedAt: true });
+          applyTheme();
+          renderApp();
+        }
+
+        async function pushToGist(gistId, token) {
+          const payload = buildUploadPayload();
+          const files = {};
+          files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
+          const updated = await ghFetch('/gists/' + encodeURIComponent(gistId), {
+            method: 'PATCH',
+            body: JSON.stringify({ description: CLOUD_SYNC_DESC, files: files })
+          }, token);
+          dirty = false;
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = payload.updatedAt;
+          if (updated && updated.owner && updated.owner.login) cfg.ownerLogin = updated.owner.login;
+          saveCfg();
+          return updated;
+        }
+
+        async function createPrivateGist(token) {
+          const payload = buildUploadPayload();
+          const files = {};
+          files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
+          const created = await ghFetch('/gists', {
+            method: 'POST',
+            body: JSON.stringify({
+              description: CLOUD_SYNC_DESC,
+              public: false,
+              files: files
+            })
+          }, token);
+          dirty = false;
+          cfg.gistId = created.id;
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = payload.updatedAt;
+          if (created && created.owner && created.owner.login) cfg.ownerLogin = created.owner.login;
+          saveCfg();
+          return created;
+        }
+
+        function parsePairingInput(rawInput) {
+          const text = String(rawInput || '').trim();
+          if (!text) return { token: '', gistId: '' };
+          let encoded = '';
+          const hashIdx = text.indexOf('#sync=');
+          if (hashIdx !== -1) {
+            encoded = text.slice(hashIdx + 6).split(/[&#\s]/)[0];
+          } else if (text.indexOf('FITCRAFT_SYNC:') === 0) {
+            encoded = text.slice('FITCRAFT_SYNC:'.length).trim();
+          }
+          if (encoded) {
+            try {
+              const obj = JSON.parse(decodeBase64Url(encoded));
+              if (obj && obj.t) {
+                return { token: String(obj.t).trim(), gistId: String(obj.g || '').trim() };
+              }
+            } catch (e) {}
+          }
+          return { token: text, gistId: '' };
+        }
+
+        function buildPairingCode() {
+          if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
+          return 'FITCRAFT_SYNC:' + encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
+        }
+
+        function buildPairingUrl() {
+          if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
+          const encoded = encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
+          const base = (window.location && window.location.origin && window.location.origin !== 'null')
+            ? (window.location.origin + window.location.pathname)
+            : 'https://wnne6818-tech.github.io/fitcraft/';
+          return base + '#sync=' + encoded;
+        }
+
+        async function connect(rawTokenOrCode, optionalGistId) {
+          const parsed = parsePairingInput(rawTokenOrCode);
+          const token = parsed.token;
+          let gistId = String(optionalGistId || '').trim() || parsed.gistId;
+          if (!token) throw new Error('请输入 GitHub Token 或手机配对口令');
+
+          setStatus('busy', '');
+          try {
+            let existingGist = null;
+            if (gistId) {
+              existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
+            } else {
+              const list = await ghFetch('/gists?per_page=50', { method: 'GET' }, token);
+              const found = (list || []).find(function (item) {
+                return item && item.files && item.files[CLOUD_SYNC_FILE];
+              });
+              if (found) {
+                gistId = found.id;
+                existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
+              }
+            }
+
+            cfg.enabled = true;
+            cfg.token = token;
+            cfg.autoSync = true;
+
+            if (!existingGist) {
+              await createPrivateGist(token);
+              setStatus('ok', '');
+              return { action: 'created', gistId: cfg.gistId };
+            }
+
+            cfg.gistId = existingGist.id;
+            if (existingGist.owner && existingGist.owner.login) cfg.ownerLogin = existingGist.owner.login;
+            saveCfg();
+
+            const remote = parseRemoteStateFromGist(existingGist);
+            const localTs = Number(appState.updatedAt) || 0;
+            let action = 'synced';
+            if (remote && ((appState.isDemoMode && !remote.state.isDemoMode) || remote.updatedAt > localTs)) {
+              applyRemoteState(remote.state);
+              cfg.lastSyncAt = Date.now();
+              cfg.lastRemoteUpdatedAt = remote.updatedAt;
+              saveCfg();
+              action = 'pulled';
+            } else {
+              await pushToGist(cfg.gistId, token);
+              action = 'pushed';
+            }
+            setStatus('ok', '');
+            return { action: action, gistId: cfg.gistId };
+          } catch (err) {
+            setStatus('error', err.message || '连接失败');
+            throw err;
+          }
+        }
+
+        async function syncNow(direction, opts) {
+          const options = opts || {};
+          const dir = direction || 'auto';
+          if (!cfg.enabled || !cfg.token || !cfg.gistId) return { action: 'disabled' };
+          if (status === 'busy') return { action: 'busy' };
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            setStatus('offline', '网络已断开');
+            return { action: 'offline' };
+          }
+
+          if (pushTimer) {
+            clearTimeout(pushTimer);
+            pushTimer = null;
+          }
+          lastCheckAt = Date.now();
+          setStatus('busy', '');
+
+          try {
+            if (dir === 'push') {
+              await pushToGist(cfg.gistId, cfg.token);
+              setStatus('ok', '');
+              if (!options.silent) showToast('已将本机数据覆盖上传到云端');
+              return { action: 'pushed' };
+            }
+
+            const gistObj = await ghFetch('/gists/' + encodeURIComponent(cfg.gistId), { method: 'GET' }, cfg.token);
+            if (gistObj && gistObj.owner && gistObj.owner.login) cfg.ownerLogin = gistObj.owner.login;
+            const remote = parseRemoteStateFromGist(gistObj);
+
+            if (dir === 'pull') {
+              if (!remote) throw new Error('云端 Gist 中尚未保存有效的 FitCraft 数据');
+              applyRemoteState(remote.state);
+              cfg.lastSyncAt = Date.now();
+              cfg.lastRemoteUpdatedAt = remote.updatedAt;
+              saveCfg();
+              setStatus('ok', '');
+              if (!options.silent) showToast('已从云端拉取最新数据并刷新本机');
+              return { action: 'pulled' };
+            }
+
+            // Auto bidirectional sync
+            const localTs = Number(appState.updatedAt) || 0;
+            if (!remote) {
+              await pushToGist(cfg.gistId, cfg.token);
+              setStatus('ok', '');
+              if (!options.silent) showToast('已初始化云端同步数据');
+              return { action: 'pushed' };
+            }
+
+            const shouldPullDemo = appState.isDemoMode && !remote.state.isDemoMode;
+            const shouldPushRealOverDemo = !appState.isDemoMode && remote.state.isDemoMode;
+
+            if (shouldPullDemo || (!shouldPushRealOverDemo && remote.updatedAt > localTs + 1500)) {
+              applyRemoteState(remote.state);
+              cfg.lastSyncAt = Date.now();
+              cfg.lastRemoteUpdatedAt = remote.updatedAt;
+              saveCfg();
+              setStatus('ok', '');
+              if (options.fromPairing) showToast('手机云同步配对成功，已自动拉取云端最新记录！');
+              else if (!options.silent) showToast('已从云端自动拉取另一端的新数据');
+              return { action: 'pulled' };
+            }
+
+            if (shouldPushRealOverDemo || dirty || localTs > remote.updatedAt + 1500) {
+              await pushToGist(cfg.gistId, cfg.token);
+              setStatus('ok', '');
+              if (options.fromPairing) showToast('云同步配对成功，已同步本机数据到云端！');
+              else if (!options.silent) showToast('已同步最新记录到云端');
+              return { action: 'pushed' };
+            }
+
+            cfg.lastSyncAt = Date.now();
+            cfg.lastRemoteUpdatedAt = remote.updatedAt;
+            saveCfg();
+            setStatus('ok', '');
+            if (options.fromPairing) showToast('云同步配对成功，当前已是最新数据！');
+            else if (!options.silent) showToast('当前已是云端最新数据');
+            return { action: 'noop' };
+          } catch (err) {
+            setStatus('error', err.message || '同步失败');
+            if (!options.silent) showToast('云同步失败：' + (err.message || '请稍后重试'));
+            return { action: 'error', error: err.message };
+          }
+        }
+
+        function schedulePush() {
+          if (!cfg.enabled || !cfg.autoSync) return;
+          dirty = true;
+          setStatus('pending', '');
+          if (pushTimer) clearTimeout(pushTimer);
+          pushTimer = setTimeout(function () {
+            pushTimer = null;
+            syncNow('auto', { silent: true });
+          }, 2200);
+        }
+
+        function setAutoSync(flag) {
+          cfg.autoSync = !!flag;
+          saveCfg();
+          updateStatusUI();
+        }
+
+        function disconnect() {
+          if (pushTimer) {
+            clearTimeout(pushTimer);
+            pushTimer = null;
+          }
+          cfg = defaultCfg();
+          dirty = false;
+          saveCfg();
+          setStatus('idle', '');
+        }
+
+        function checkUrlPairingHash() {
+          try {
+            if (!window.location || !window.location.hash) return false;
+            const h = window.location.hash;
+            if (h.indexOf('#sync=') !== 0) return false;
+            const parsed = parsePairingInput(h);
+            if (window.history && typeof window.history.replaceState === 'function') {
+              window.history.replaceState(null, '', window.location.pathname + (window.location.search || ''));
+            }
+            if (!parsed.token || !parsed.gistId) return false;
+            cfg.enabled = true;
+            cfg.token = parsed.token;
+            cfg.gistId = parsed.gistId;
+            cfg.autoSync = true;
+            saveCfg();
+            updateStatusUI();
+            syncNow('auto', { fromPairing: true, silent: false });
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
+        function initAutoListeners() {
+          updateStatusUI();
+          const paired = checkUrlPairingHash();
+          if (!paired && cfg.enabled && cfg.autoSync) {
+            syncNow('auto', { silent: true });
+          }
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('online', function () {
+              if (cfg.enabled && cfg.autoSync) syncNow('auto', { silent: true });
+            });
+            window.addEventListener('offline', function () {
+              if (cfg.enabled) setStatus('offline', '当前离线');
+            });
+            window.addEventListener('focus', function () {
+              if (cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
+                syncNow('auto', { silent: true });
+              }
+            });
+          }
+          if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+            document.addEventListener('visibilitychange', function () {
+              if (document.visibilityState === 'visible' && cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
+                syncNow('auto', { silent: true });
+              }
+            });
+          }
+          if (typeof setInterval === 'function') {
+            setInterval(function () {
+              if (cfg.enabled && cfg.autoSync && status !== 'busy' && (!document.visibilityState || document.visibilityState === 'visible')) {
+                syncNow('auto', { silent: true });
+              }
+            }, 60000);
+          }
+        }
+
+        return {
+          getConfig: getConfig,
+          getRuntime: getRuntime,
+          getStatusSummaryText: getStatusSummaryText,
+          updateStatusUI: updateStatusUI,
+          parsePairingInput: parsePairingInput,
+          buildPairingCode: buildPairingCode,
+          buildPairingUrl: buildPairingUrl,
+          connect: connect,
+          syncNow: syncNow,
+          schedulePush: schedulePush,
+          setAutoSync: setAutoSync,
+          disconnect: disconnect,
+          checkUrlPairingHash: checkUrlPairingHash,
+          initAutoListeners: initAutoListeners
+        };
+      })();
 
       // =========================================================
       // 7. Helper Lookups & Business Logic
@@ -4312,6 +4854,139 @@
 
       function openGlossaryBrowserModal() {
         openModal('健身名词全能词典 (' + FITNESS_GLOSSARY.length + ' 项)', '无需离开当前训练或课表页面，随时速查专业术语', renderGlossaryBrowserModalBody());
+      }
+
+      function copyTextWithFeedback(text, successMsg) {
+        if (!text) return;
+        if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(function () {
+            showToast(successMsg || '已复制到剪贴板');
+          }).catch(function () {
+            fallbackCopyText(text, successMsg);
+          });
+        } else {
+          fallbackCopyText(text, successMsg);
+        }
+      }
+
+      function fallbackCopyText(text, successMsg) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast(successMsg || '已复制到剪贴板');
+        } catch (e) {
+          showToast('请手动长按选中下方文本框进行复制');
+        }
+      }
+
+      function renderCloudSyncModalBody() {
+        const cfg = CloudSync.getConfig();
+        const rt = CloudSync.getRuntime();
+        const pairingUrl = CloudSync.buildPairingUrl();
+        const pairingCode = CloudSync.buildPairingCode();
+
+        if (!cfg.enabled) {
+          return '<div class="space-y-3">' +
+            '<div class="card" style="background:var(--secondary);padding:12px;">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="badge badge-primary">0 费用 · 私有加密存储</span>' +
+                '<span class="fw-600 fs-13">手机 &amp; 电脑自动云端同步（基于你自己的 GitHub 私有 Gist）</span>' +
+              '</div>' +
+              '<div class="fs-12 text-muted mt-1" style="line-height:1.6;">开启后，你的训练打卡、饮食账本、体重维度与方案偏好将自动同步到你自己的 <strong>GitHub 私有 Gist</strong>（外人不可见，不经第三方服务器），且可在电脑端一键生成<strong>手机配对链接</strong>，手机点开即可秒配对同步。</div>' +
+            '</div>' +
+
+            '<div class="card" style="padding:12px;">' +
+              '<div class="fw-600 fs-13 mb-2">只需 2 步完成首次配置（约 30 秒）</div>' +
+              '<ol style="margin:0;padding-left:18px;line-height:1.8;" class="fs-12 text-muted">' +
+                '<li>点击下方按钮打开 GitHub 授权页（已自动仅勾选最低权限 <code>gist</code>），建议有效期选 <strong>No expiration</strong> 或 1 年，点击页面底部绿色 <strong>Generate token</strong> 并复制生成的 <code>ghp_...</code> 密钥；</li>' +
+                '<li>将密钥粘贴到下方输入框，点击「连接并开启自动云同步」即可（若另一台设备已配置好，也可直接粘贴它的「配对口令」）。</li>' +
+              '</ol>' +
+              '<div class="mt-2">' +
+                '<a href="' + CLOUD_TOKEN_SETUP_URL + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">第 1 步：一键打开 GitHub 生成 gist 专用 Token ↗</a>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card" style="padding:12px;">' +
+              '<div class="form-group mb-2">' +
+                '<label class="form-label" for="cloud-sync-token">第 2 步：粘贴 GitHub Token（或另一台设备的配对口令 / 配对链接）*</label>' +
+                '<input id="cloud-sync-token" type="password" autocomplete="off" placeholder="ghp_xxxxxxxxxxxx 或 FITCRAFT_SYNC:..." class="input"/>' +
+              '</div>' +
+              '<div class="form-group mb-3">' +
+                '<label class="form-label" for="cloud-sync-gist-id">已有私有 Gist ID（选填，留空自动查找或新建）</label>' +
+                '<input id="cloud-sync-gist-id" type="text" autocomplete="off" placeholder="留空即可：系统会自动识别你的云端档案，首次自动创建私有 Gist" class="input"/>' +
+              '</div>' +
+              (rt.lastError ? '<div class="fs-12 text-error mb-2">上次连接提示：' + escapeHtml(rt.lastError) + '</div>' : '') +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<span class="fs-12 text-muted">Token 仅保存在本机浏览器，不会写入 JSON 备份文件</span>' +
+                '<button type="button" class="btn btn-sm btn-primary" id="btn-cloud-connect"' + (rt.status === 'busy' ? ' disabled' : '') + '>' + (rt.status === 'busy' ? '正在连接...' : '连接并开启自动云同步') + '</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }
+
+        const statusBadgeClass = rt.status === 'error' ? 'badge-warning' : (rt.status === 'ok' ? 'badge-success' : 'badge-primary');
+        const statusLabel = rt.status === 'busy' ? '同步中...' : (rt.status === 'pending' ? '待自动上传' : (rt.status === 'error' ? '同步异常' : (rt.status === 'offline' ? '离线' : '已连接 · 正常')));
+
+        return '<div class="space-y-3">' +
+          '<div class="card" style="background:var(--secondary);padding:12px;">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<span class="badge ' + statusBadgeClass + '">' + statusLabel + '</span>' +
+                (cfg.ownerLogin ? '<span class="fw-600 fs-13">@' + escapeHtml(cfg.ownerLogin) + '</span>' : '') +
+                '<span class="fs-12 text-muted tabular">上次同步：' + formatSyncTime(cfg.lastSyncAt) + '</span>' +
+              '</div>' +
+              '<a href="https://gist.github.com/' + encodeURIComponent(cfg.gistId) + '" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary">查看私有 Gist ↗</a>' +
+            '</div>' +
+            '<div class="fs-12 text-muted mt-1 tabular">云端档案 ID：<code>' + escapeHtml(cfg.gistId) + '</code> · 文件：<code>' + CLOUD_SYNC_FILE + '</code></div>' +
+            (rt.lastError ? '<div class="fs-12 text-error mt-1">错误信息：' + escapeHtml(rt.lastError) + '</div>' : '') +
+          '</div>' +
+
+          '<div class="card" style="padding:12px;">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+              '<label class="flex items-center gap-2 fs-13 fw-600" style="cursor:pointer;">' +
+                '<input id="chk-cloud-autosync" type="checkbox"' + (cfg.autoSync ? ' checked' : '') + '/>' +
+                '<span>开启全自动同步（修改记录 2 秒后自动上传 · 切回页面自动拉取）</span>' +
+              '</label>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2 mt-2">' +
+              '<button type="button" class="btn btn-sm btn-primary" id="btn-cloud-sync-now"' + (rt.status === 'busy' ? ' disabled' : '') + '>' + (rt.status === 'busy' ? '同步中...' : '立即双向智能同步') + '</button>' +
+              '<button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-force-push"' + (rt.status === 'busy' ? ' disabled' : '') + '>以本机覆盖云端</button>' +
+              '<button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-force-pull"' + (rt.status === 'busy' ? ' disabled' : '') + '>从云端拉取覆盖本机</button>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="card" style="padding:12px;border-color:var(--primary);">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div>' +
+                '<div class="fw-600 fs-13 text-primary">手机一键配对（免手敲 Token，秒同步）</div>' +
+                '<div class="fs-12 text-muted mt-1">把下方「一键配对链接」通过微信文件传输助手发到手机，用手机浏览器（Safari / Chrome / Edge）打开即可自动绑定并拉取全部数据。</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2 mt-2">' +
+              '<button type="button" class="btn btn-sm btn-primary" id="btn-copy-pairing-url">复制手机一键配对链接</button>' +
+              '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-pairing-code">复制配对口令</button>' +
+            '</div>' +
+            '<div class="form-group mt-2">' +
+              '<label class="form-label" for="cloud-pairing-preview">手机配对链接预览（点开后会自动隐藏地址栏参数，请勿公开分享）</label>' +
+              '<input id="cloud-pairing-preview" type="text" readonly class="input input-sm tabular" value="' + escapeHtml(pairingUrl) + '" data-pairing-code="' + escapeHtml(pairingCode) + '"/>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
+            '<span class="fs-12 text-muted">断开仅清除本机凭据，不会删除云端或本机健身记录</span>' +
+            '<button type="button" class="btn btn-sm btn-danger" id="btn-cloud-disconnect">断开本机云同步</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function openCloudSyncModal() {
+        openModal('手机 & 电脑自动云端同步', '基于个人 GitHub 私有 Gist，实现多端实时自动同步与手机一键配对', renderCloudSyncModalBody());
       }
 
       function getWorkoutBestRecord(exerciseId) {
@@ -6621,14 +7296,25 @@
                 '</div>' +
               '</div>' +
 
-              // Right: Backup & Data Management
+              // Right: Cloud Sync & Backup Center
               '<div class="card">' +
                 '<div class="card-header">' +
-                  '<div><h3 class="card-title">数据备份与恢复中心</h3><p class="card-sub">所有记录存在你自己的设备里，不会上传任何外部服务器</p></div>' +
+                  '<div><h3 class="card-title">云端同步与数据备份中心</h3><p class="card-sub">支持手机 &amp; 电脑自动云端同步（私有 Gist），也支持本地 JSON/CSV 离线备份</p></div>' +
                 '</div>' +
-                '<div class="space-y-2">' +
+                '<div class="space-y-3">' +
+                  '<div class="p-2" style="background:var(--secondary);border:1px solid var(--card-border);border-radius:10px;padding:10px 12px;">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                      '<div class="fw-600 fs-13">手机 &amp; 电脑自动云同步（GitHub 私有 Gist）</div>' +
+                      '<span class="badge ' + (CloudSync.getConfig().enabled ? 'badge-success' : 'badge-primary') + '">' + (CloudSync.getConfig().enabled ? '已开启' : '未配置') + '</span>' +
+                    '</div>' +
+                    '<div class="fs-12 text-muted mt-1" id="body-sync-status-line">' + escapeHtml(CloudSync.getStatusSummaryText()) + '</div>' +
+                    '<div class="flex flex-wrap gap-2 mt-2">' +
+                      '<button type="button" class="btn btn-xs btn-primary" id="btn-open-cloud-sync-body">' + (CloudSync.getConfig().enabled ? '同步设置 / 手机一键配对' : '立即配置多端自动云同步') + '</button>' +
+                      (CloudSync.getConfig().enabled ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-body-sync-now">立即双向同步</button>' : '') +
+                    '</div>' +
+                  '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
-                    '<button type="button" class="btn btn-sm btn-primary" id="btn-export-json">导出完整 JSON 备份</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-json">导出完整 JSON 备份</button>' +
                     '<label class="btn btn-sm btn-secondary" style="cursor:pointer;">导入 JSON 恢复<input id="input-import-json" type="file" accept=".json,application/json" style="display:none;"/></label>' +
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
@@ -6916,6 +7602,72 @@
           appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
           applyTheme();
           persistState();
+          return;
+        }
+
+        // Cloud Sync Controls
+        if (target.id === 'btn-cloud-sync' || target.id === 'btn-open-cloud-sync-body') {
+          openCloudSyncModal();
+          return;
+        }
+        if (target.id === 'btn-body-sync-now') {
+          CloudSync.syncNow('auto', { silent: false }).then(function () {
+            if (uiState.activeTab === 'body') renderApp();
+          });
+          return;
+        }
+        if (target.id === 'btn-cloud-connect') {
+          const tokEl = document.getElementById('cloud-sync-token');
+          const gistEl = document.getElementById('cloud-sync-gist-id');
+          const rawToken = tokEl ? tokEl.value.trim() : '';
+          const rawGistId = gistEl ? gistEl.value.trim() : '';
+          if (!rawToken) {
+            showToast('请先粘贴 GitHub Token 或另一台设备的配对口令');
+            return;
+          }
+          target.disabled = true;
+          target.textContent = '正在连接云端...';
+          CloudSync.connect(rawToken, rawGistId).then(function (res) {
+            const msg = res.action === 'created'
+              ? '已创建私有云端档案并上传本机数据！现在可复制手机配对链接同步到手机。'
+              : (res.action === 'pulled'
+                ? '已连接云端档案并自动拉取最新记录！'
+                : '已连接云端档案并同步本机最新记录！');
+            showToast(msg);
+            document.getElementById('modal-body').innerHTML = renderCloudSyncModalBody();
+            if (uiState.activeTab === 'body') renderApp();
+          }).catch(function (err) {
+            showToast('连接失败：' + (err.message || '请检查 Token 权限与网络'));
+            document.getElementById('modal-body').innerHTML = renderCloudSyncModalBody();
+          });
+          return;
+        }
+        if (target.id === 'btn-cloud-sync-now' || target.id === 'btn-cloud-force-push' || target.id === 'btn-cloud-force-pull') {
+          const dir = target.id === 'btn-cloud-force-push' ? 'push' : (target.id === 'btn-cloud-force-pull' ? 'pull' : 'auto');
+          CloudSync.syncNow(dir, { silent: false }).then(function () {
+            const modalEl = document.getElementById('app-modal');
+            if (modalEl && !modalEl.classList.contains('hidden')) {
+              document.getElementById('modal-body').innerHTML = renderCloudSyncModalBody();
+            }
+            if (uiState.activeTab === 'body') renderApp();
+          });
+          return;
+        }
+        if (target.id === 'btn-copy-pairing-url') {
+          const url = CloudSync.buildPairingUrl();
+          copyTextWithFeedback(url, '已复制手机一键配对链接！发到手机浏览器打开即可自动同步');
+          return;
+        }
+        if (target.id === 'btn-copy-pairing-code') {
+          const code = CloudSync.buildPairingCode();
+          copyTextWithFeedback(code, '已复制配对口令！在手机「云同步」输入框粘贴即可绑定');
+          return;
+        }
+        if (target.id === 'btn-cloud-disconnect') {
+          CloudSync.disconnect();
+          showToast('已断开本机云同步（本机与云端数据均已保留）');
+          document.getElementById('modal-body').innerHTML = renderCloudSyncModalBody();
+          if (uiState.activeTab === 'body') renderApp();
           return;
         }
 
@@ -7784,6 +8536,11 @@
           uiState.selectedMeal = t.value;
           return;
         }
+        if (t.id === 'chk-cloud-autosync') {
+          CloudSync.setAutoSync(t.checked);
+          showToast(t.checked ? '已开启全自动双向云同步' : '已暂停自动云同步（仍可手动点击同步）');
+          return;
+        }
         // JSON Import
         if (t.id === 'input-import-json' && t.files && t.files[0]) {
           const reader = new FileReader();
@@ -7861,6 +8618,7 @@
       applyTheme();
       RestTimer.syncDOM();
       renderApp();
+      CloudSync.initAutoListeners();
     })();
   </script>
 </body>
