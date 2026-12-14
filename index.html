@@ -439,11 +439,55 @@
     }
     .rest-timer-bar.finished {
       border-color: var(--success);
-      animation: timerPulse 0.9s ease-in-out 3;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.22), 0 10px 25px rgba(15, 23, 42, 0.18);
+      animation: timerBuzz 0.55s ease-in-out 3;
     }
-    @keyframes timerPulse {
+    @keyframes timerBuzz {
       0%, 100% { transform: translateX(-50%) scale(1); }
-      50% { transform: translateX(-50%) scale(1.015); }
+      20% { transform: translateX(calc(-50% - 4px)) scale(1.012); }
+      40% { transform: translateX(calc(-50% + 4px)) scale(1.015); }
+      60% { transform: translateX(calc(-50% - 3px)) scale(1.012); }
+      80% { transform: translateX(calc(-50% + 3px)) scale(1.01); }
+    }
+    .mobility-panel {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background-color: var(--card);
+      border: 1px solid var(--card-border);
+      display: grid;
+      gap: 8px;
+    }
+    .mobility-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .mobility-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--card-border);
+      background-color: var(--secondary);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mobility-chip:hover {
+      border-color: var(--primary);
+      background-color: var(--accent);
+      color: var(--link);
+    }
+    .mobility-chip.warmup-chip {
+      border-color: rgba(217, 119, 6, 0.35);
+    }
+    .mobility-chip.stretch-chip {
+      border-color: rgba(13, 148, 136, 0.35);
     }
 
     /* Modal / Drawer */
@@ -652,6 +696,8 @@
     .anim-iso { animation-name: kfIso; }
     .anim-core { animation-name: kfCore; }
     .anim-cardio { animation-name: kfCardio; }
+    .anim-warmup { animation-name: kfWarmup; }
+    .anim-stretch { animation-name: kfStretch; }
     @keyframes kfPush {
       0%, 100% { transform: translate(0, 0); }
       45%, 55% { transform: translate(0, 26px); }
@@ -685,6 +731,14 @@
       33% { transform: translate(80px, -6px); }
       66% { transform: translate(160px, -16px); }
       100% { transform: translate(230px, -40px); }
+    }
+    @keyframes kfWarmup {
+      0%, 100% { transform: rotate(-18deg) translate(0, 0); }
+      50% { transform: rotate(22deg) translate(6px, -6px); }
+    }
+    @keyframes kfStretch {
+      0%, 100% { transform: scaleX(0.96) translate(0, 0); }
+      45%, 65% { transform: scaleX(1.08) translate(10px, -3px); }
     }
   </style>
 </head>
@@ -763,10 +817,11 @@
   <aside id="rest-timer-bar" class="rest-timer-bar hidden" aria-label="组间休息计时器">
     <div class="flex items-center gap-3">
       <div>
-        <div class="fs-12 text-muted">组间休息倒计时</div>
+        <div class="fs-12 text-muted" id="timer-mode-label">组间休息倒计时</div>
         <div id="timer-display" class="fs-24 fw-700 tabular text-primary">01:30</div>
       </div>
       <div class="flex flex-wrap gap-1">
+        <button type="button" class="btn btn-xs btn-secondary" data-timer-preset="30">30s</button>
         <button type="button" class="btn btn-xs btn-secondary" data-timer-preset="45">45s</button>
         <button type="button" class="btn btn-xs btn-secondary" data-timer-preset="60">60s</button>
         <button type="button" class="btn btn-xs btn-secondary" data-timer-preset="90">90s</button>
@@ -776,6 +831,7 @@
     <div class="flex flex-wrap items-center gap-1">
       <button type="button" class="btn btn-xs btn-secondary" data-timer-delta="-15">-15s</button>
       <button type="button" class="btn btn-xs btn-secondary" data-timer-delta="15">+15s</button>
+      <button type="button" class="btn btn-xs btn-secondary" id="btn-timer-vibrate" title="切换计时结束震动提醒">震动:开</button>
       <button type="button" class="btn btn-xs btn-primary" id="btn-timer-start-pause">开始</button>
       <button type="button" class="btn btn-xs btn-secondary" id="btn-timer-reset">重置</button>
       <button type="button" class="btn btn-xs btn-secondary" id="btn-timer-close" title="收起计时器">收起</button>
@@ -1004,7 +1060,7 @@
       };
 
       // =========================================================
-      // 3. Exercise Library (40 Exercises across 7 Categories)
+      // 3. Exercise Library (62 Exercises across 9 Categories)
       // =========================================================
       const MUSCLE_LABELS = {
         chest: '胸部',
@@ -1013,7 +1069,9 @@
         shoulders: '肩部',
         arms: '手臂',
         core: '核心',
-        cardio: '有氧体能'
+        cardio: '有氧体能',
+        warmup: '热身激活',
+        stretch: '练后拉伸'
       };
 
       const EQUIP_LABELS = {
@@ -1457,65 +1515,232 @@
           breathing: '鼻吸口呼自然顺畅',
           mistakes: ['迈大步脚跟重重砸地', '含胸低头看手机'],
           alternatives: { easier: 'brisk_walk_outdoor', harder: 'hiit_burpee_tabata' }
+        },
+
+        // WARMUP & ACTIVATION (8)
+        {
+          id: 'wu_dynamic_full', name: '全身动态热身操（开合跳+关节唤醒）', enName: 'Full-Body Dynamic Warm-Up',
+          muscle: 'warmup', secondaryMuscles: ['legs', 'shoulders', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 1, defaultReps: '5分钟', restSec: 30,
+          steps: ['先进行 60 秒原地小步跑或低冲击开合跳，让心率升至 100-120 次/分并微微发热', '依次做颈、肩、腕、髋、膝、踝六个大关节的柔和绕环，每个关节正反各 8-10 圈', '衔接 12 次高抬腿与 10 次体侧动态伸展，唤醒全身筋膜与神经肌肉募集', '最后做 10 次轻快徒手深蹲过渡，确保肌肉弹性与核心温度完全就绪'],
+          breathing: '全程保持轻快有节奏的鼻吸口呼，绝不憋气',
+          mistakes: ['力量训练前只做长时间静态拉筋（会短暂降低爆发力与肌力输出）', '跳过升温环节直接上大重量试举', '关节绕环速度过快甩动造成弹响'],
+          alternatives: { easier: 'wu_cat_cow', harder: 'wu_worlds_greatest' }
+        },
+        {
+          id: 'wu_shoulder_cuff', name: '肩袖外旋与肩关节绕环（推胸推肩必做）', enName: 'Shoulder Circles & Rotator Cuff Activation',
+          muscle: 'warmup', secondaryMuscles: ['shoulders', 'chest'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '15次/侧', restSec: 30,
+          steps: ['双脚站稳沉肩挺胸，双臂伸展由小到大做前后肩关节绕环各 12 次润滑关节囊', '大臂紧贴体侧、屈肘 90°（呈 L 字），保持手肘位置固定不外飘', '用肩后侧深层肩袖肌群发力，将前臂向外水平旋转展开至最大无痛幅度并停顿 1 秒', '再做 10 次“招财猫”肩外旋上举（W→Y 字），感受肩胛下沉与稳定'],
+          breathing: '向外旋转展开时呼气，控制收回时吸气',
+          mistakes: ['耸肩借上斜方肌发力导致颈肩发紧', '手肘离开身体两侧乱晃变成甩小臂', '卧推前不做肩袖激活导致肩峰撞击弹响'],
+          alternatives: { easier: 'wu_dynamic_full', harder: 'wu_scapular_band' }
+        },
+        {
+          id: 'wu_scapular_band', name: '弹力带肩袖激活与肩胛唤醒（练背/上肢）', enName: 'Band Pull-Apart & Scapular Activation',
+          muscle: 'warmup', secondaryMuscles: ['back', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '15次', restSec: 30,
+          steps: ['双手略宽于肩正握弹力带（居家可用毛巾替代）举至胸前与地面平行', '先下沉肩胛骨、收紧核心防肋骨外翻，保持手肘微屈固定', '发力将弹力带水平向两侧拉开至轻触上胸，感受肩胛骨向脊柱中央靠拢挤压 1 秒', '再配合 10 次弹力带绕肩过头与 12 次轻重量直臂下压，充分建立背部发力神经连接'],
+          breathing: '向两侧拉开挤压背部时呼气，慢速还原吸气',
+          mistakes: ['选过粗过重弹力带导致挺肚子折腰代偿', '拉完直接松手被弹力带弹回丢失控制', '只弯手肘忽略肩胛骨后缩下沉'],
+          alternatives: { easier: 'wu_shoulder_cuff', harder: 'face_pull' }
+        },
+        {
+          id: 'wu_worlds_greatest', name: '世界最伟大拉伸（动态开髋+胸椎旋转）', enName: "World's Greatest Stretch",
+          muscle: 'warmup', secondaryMuscles: ['legs', 'back', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '6次/侧', restSec: 30,
+          steps: ['向前迈出一大步进入深弓步，后腿尽量伸直、膝盖离地（新手可轻触垫面），双手撑于前脚内侧', '前侧同侧手肘缓慢向下贴近前脚脚踝内侧，停留 2 秒充分打开髋关节与腹股沟', '顺势将该侧手臂向天花板方向旋转展开，视线随指尖上移，感受胸椎旋转与胸肩打开', '手落回垫面，臀部向后推直前腿勾脚尖动态拉伸腘绳肌 2 秒，然后换边重复'],
+          breathing: '手肘下探吸气，转胸向天展开时深呼气',
+          mistakes: ['后腿膝盖松垮弯曲导致髋屈肌没拉开', '只抬手臂不旋转胸椎，腰椎跟着扭转', '动作匆忙每个相位停顿不足 1 秒'],
+          alternatives: { easier: 'wu_cat_cow', harder: 'wu_hip_ankle_mobility' }
+        },
+        {
+          id: 'wu_cat_cow', name: '猫牛式脊柱流动与胸椎灵活', enName: 'Cat-Cow & Thoracic Mobility',
+          muscle: 'warmup', secondaryMuscles: ['back', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '10-12次', restSec: 30,
+          steps: ['四足跪姿于瑜伽垫，双手在双肩正下方撑地、双膝在髋正下方与髋同宽', '吸气进入「牛式」：尾骨轻提、胸口向前上方打开、肩胛下沉远离耳朵，切忌猛压腰椎', '呼气进入「猫式」：尾骨内卷、肚脐向上贴向脊柱、双手推地将中上背逐节向上弓起，下巴轻收', '全程放慢至 4 秒一节律，感受胸椎与骨盆一节一节顺滑流动'],
+          breathing: '抬头开胸（牛式）深吸气，拱背收腹（猫式）慢呼气',
+          mistakes: ['把动作全集中在折腰塌腰，胸椎僵硬不动', '耸肩缩脖子导致颈椎挤压', '呼吸与脊柱起伏节奏相反'],
+          alternatives: { easier: 'wu_dynamic_full', harder: 'wu_worlds_greatest' }
+        },
+        {
+          id: 'wu_hip_ankle_mobility', name: '深蹲前髋踝关节动态激活（练腿必做）', enName: 'Squat Hip & Ankle Mobility Warm-Up',
+          muscle: 'warmup', secondaryMuscles: ['legs', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '10次/侧', restSec: 30,
+          steps: ['半跪姿踝背屈激活：前脚全掌踩实不抬脚跟，膝盖顺着第二三脚趾方向向前推压过脚尖停留 2 秒，每侧 10 次', '90/90 坐姿髋内外旋切换：双腿呈 90° 交替左右翻髋，保持上半身挺直疏通髋关节囊', '动态深蹲手肘顶膝（亚洲蹲激活）：下蹲到底用双肘轻推双膝外展并左右轻微转移重心 20 秒', '最后做 12 次控速空杆或徒手深蹲，确认膝盖轨迹顺畅、足弓三点踩稳'],
+          breathing: '前推或下蹲打开关节时慢呼气，回位时吸气',
+          mistakes: ['推踝时脚后跟抬起离开地面失去拉伸意义', '强行挤压疼痛关节而不控制幅度', '忽略踝关节灵活度导致深蹲时屁股眨眼或重心前倾'],
+          alternatives: { easier: 'wu_worlds_greatest', harder: 'wu_glute_activation' }
+        },
+        {
+          id: 'wu_glute_activation', name: '臀桥与动态箭步蹲激活（后链唤醒）', enName: 'Glute Bridge & Dynamic Lunge Activation',
+          muscle: 'warmup', secondaryMuscles: ['legs', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 2, defaultReps: '15次', restSec: 30,
+          steps: ['仰卧屈膝双脚与髋同宽，先轻微骨盆后倾收紧下腹，防止下背拱起', '脚跟发力推起髋部至肩-髋-膝一线，顶峰刻意夹紧臀大肌停顿 2 秒后慢落，完成 15 次', '起身衔接左右交替动态后撤弓步 10 次，同时双臂上举延伸拉长髋屈肌', '配合 10 次徒手髋铰链（早安式）预热腘绳肌，让硬拉/深蹲更快找到臀部发力感'],
+          breathing: '顶起夹臀呼气，下放吸气',
+          mistakes: ['臀桥顶得过高靠腰椎反弓代偿导致腰酸', '双脚离臀太远变成腘绳肌抢功抽筋', '做得太快没在顶峰建立臀肌神经募集'],
+          alternatives: { easier: 'wu_hip_ankle_mobility', harder: 'glute_bridge' }
+        },
+        {
+          id: 'wu_science_warmup', name: '力量训练科学热身流程（告别练前静拉）', enName: 'Evidence-Based Strength Warm-Up Protocol',
+          muscle: 'warmup', secondaryMuscles: ['chest', 'back', 'legs'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'warmup',
+          defaultSets: 1, defaultReps: '8分钟', restSec: 30,
+          steps: ['第 1 阶段（3分钟升温）：快走、功率车或划船机轻松热身，使体温微升、关节液分泌增加', '第 2 阶段（3分钟动态灵活）：针对当日主肌群做动态拉伸（推日做肩袖+开胸，腿日做髋踝+世界最伟大拉伸）', '第 3 阶段（2分钟渐进热身组）：首个复合大项从空杆/50%重量做 10-12 次 → 70%做 5 次 → 85%做 2 次，不做到力竭', '全程控制在 8-10 分钟内，精力充沛直接切入正式组'],
+          breathing: '热身组即开始练习正式组的腹式呼吸与核心绷紧节奏',
+          mistakes: ['把热身组做到力竭耗光正式组体能', '练前长时间静态拉伸超 60 秒导致肌肉张力下降', '热身超过 25 分钟喧宾夺主'],
+          alternatives: { easier: 'wu_dynamic_full', harder: 'wu_worlds_greatest' }
+        },
+
+        // POST-WORKOUT STRETCHING & RECOVERY (8)
+        {
+          id: 'st_chest_doorway', name: '门框/墙角胸大肌与胸小肌拉伸', enName: 'Doorway Pectoral & Anterior Shoulder Stretch',
+          muscle: 'stretch', secondaryMuscles: ['chest', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '30秒/侧', restSec: 30,
+          steps: ['站于门框、墙角或龙门架立柱旁，单侧大臂外展至略低于肩、屈肘 90° 将前臂紧贴立柱', '同侧脚向前微跨半步，沉肩收腹保持脊柱直立，缓慢将胸口向前并微向对侧转动', '当胸大肌外侧与锁骨下方出现清晰但舒适的牵拉感时保持 30 秒，伴随深长呼气', '将手肘略微上移至 120° 再保持 30 秒，可进一步深度松解胸小肌改善圆肩含胸'],
+          breathing: '缓慢鼻吸 4 秒，口呼 6 秒，每次呼气让胸口再放松前移 1-2 厘米',
+          mistakes: ['耸肩顶着墙面导致肩前关节囊挤压刺痛', '过度塌腰挺肚子代替胸肌延展', '强行猛拽拉到剧痛引发保护性肌紧张'],
+          alternatives: { easier: 'st_fullbody_cooldown', harder: 'st_tricep_shoulder' }
+        },
+        {
+          id: 'st_lat_back', name: '背阔肌与中上背深度拉伸（练背/久坐必做）', enName: 'Latissimus Dorsi & Upper Back Stretch',
+          muscle: 'stretch', secondaryMuscles: ['back', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '30秒/侧', restSec: 30,
+          steps: ['站姿单手高位抓住深蹲架立柱或门框（约额头上方高度），同侧腿微向后撤', '臀部向后并略向同侧顶出，身体顺势向下沉髋含胸，拉长从腋窝到腰侧的整条背阔肌', '保持 30 秒深呼吸，感受腋下与侧背充分展开；居家可改为跪姿婴儿式双手向斜前方爬行拉伸', '再双手十指交叉向前推出含胸拱背 25 秒，同步放松菱形肌与中上背紧张'],
+          breathing: '吸气感受肋骨向侧后方撑开，呼气时顺势沉肩向后坐加深拉伸',
+          mistakes: ['憋气耸肩导致斜方肌紧绷', '抓握点过低无法拉长背阔肌上段', '膝盖完全僵直锁死失去重心控制'],
+          alternatives: { easier: 'wu_cat_cow', harder: 'st_foam_roller' }
+        },
+        {
+          id: 'st_tricep_shoulder', name: '肱三头肌与肩后束静态拉伸', enName: 'Overhead Tricep & Rear Delt Stretch',
+          muscle: 'stretch', secondaryMuscles: ['arms', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '30秒/侧', restSec: 30,
+          steps: ['三头肌拉伸：单臂高举过头并屈肘让手掌轻落于上背肩胛骨间，另一手轻扶手肘向脑后下方温和牵引 30 秒', '保持肋骨下沉不顶腰、头颈中立不低头埋胸，感受大臂后侧长头被充分拉长', '肩后束拉伸：将一侧手臂伸直横过胸前，另一侧前臂勾住其大臂靠近胸口轻压 30 秒', '全程保持拉伸侧肩膀主动下沉远离耳朵，双侧交替各做 2 组'],
+          breathing: '保持均匀深呼吸，呼气时轻柔增加 5% 的牵拉感',
+          mistakes: ['拉三头时为了够到手肘拼命低头前伸颈椎', '拉肩后束时肩膀耸到耳根位置', '拉扯手腕关节而非牵引大臂'],
+          alternatives: { easier: 'st_chest_doorway', harder: 'st_fullbody_cooldown' }
+        },
+        {
+          id: 'st_quad_hipflexor', name: '股四头肌与髂腰肌跪姿/站姿拉伸', enName: 'Quadriceps & Hip Flexor Stretch',
+          muscle: 'stretch', secondaryMuscles: ['legs', 'core'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '30秒/侧', restSec: 30,
+          steps: ['站姿版：一手扶墙保持平衡，另一手向后抓住同侧脚背将脚跟轻拉向臀部，双膝尽量并拢垂直向下', '进阶沙发拉伸/半跪版：后膝垫软垫跪地，前腿呈 90° 弓步，先做骨盆微后倾并夹紧后侧臀肌', '保持骨盆后倾不动，重心缓慢向前下方平移，感受后腿大腿前侧与腹股沟（髂腰肌）强烈伸展', '每侧静待 30-40 秒，深蹲、腿举或跑步后做能显著缓解膝前压力与腰部紧绷'],
+          breathing: '吸气保持核心稳定，呼气时夹紧后侧臀部深化前侧拉伸',
+          mistakes: ['过度折腰塌腰代替骨盆后倾（导致腰疼且大腿前侧没感觉）', '抓脚时膝盖向外撇开', '拉伸时脚跟猛踹手掌用力过猛'],
+          alternatives: { easier: 'st_hamstring_glute', harder: 'st_foam_roller' }
+        },
+        {
+          id: 'st_hamstring_glute', name: '臀腿深度拉伸（腘绳肌+臀大肌+梨状肌）', enName: 'Hamstring, Glute & Piriformis Stretch',
+          muscle: 'stretch', secondaryMuscles: ['legs'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '35秒/侧', restSec: 30,
+          steps: ['腘绳肌拉伸：坐姿或站姿一腿前伸微屈膝并勾起脚尖，保持腰背绝对平直，以髋部为轴向前折叠倾身 35 秒', '臀大肌与梨状肌（仰卧 4 字拉伸）：仰卧屈膝，将右脚踝架在左膝上方，双手穿过腿缝抱住左大腿后侧拉向胸口', '保持尾骨与下背贴实垫面，右膝主动微微向外打开，感受右侧臀部深处酸爽延展 35 秒', '每侧完成 2 轮，是深蹲、硬拉及久坐人群的黄金放松组合'],
+          breathing: '呼气时身体顺势放松下沉或轻拉大腿，保持 5-6 个深长呼吸',
+          mistakes: ['拉腘绳肌时疯狂弓背弯腰低头去碰脚尖（拉的是腰韧带而非腿后侧）', '膝关节过度超伸反弓锁死', '4 字拉伸时强行抱腿导致尾椎高高卷离地面'],
+          alternatives: { easier: 'st_quad_hipflexor', harder: 'st_fullbody_cooldown' }
+        },
+        {
+          id: 'st_calf_release', name: '小腿腓肠肌与比目鱼肌双层拉伸', enName: 'Gastrocnemius & Soleus Calf Stretch',
+          muscle: 'stretch', secondaryMuscles: ['legs'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 2, defaultReps: '30秒/侧', restSec: 30,
+          steps: ['腓肠肌拉伸（直膝）：双手推墙呈前后弓步，后腿完全伸直、脚尖正朝前方、脚后跟死死踩实地面，重心前移保持 30 秒', '比目鱼肌拉伸（屈膝）：保持脚跟不离地，将后腿膝盖微微弯曲并向前下方沉压，拉伸感会下移至小腿深层与跟腱处，保持 30 秒', '进阶版可前脚掌踩于台阶边缘，缓慢下沉脚跟做更深幅度拉伸', '快走、跑步、跳绳及腿日后必做，有效缓解小腿发硬水肿与足底紧绷'],
+          breathing: '每次呼气让后脚跟更沉稳地扎向地面',
+          mistakes: ['后脚脚尖向外撇呈外八字（导致足弓塌陷拉伸偏位）', '为了前倾让后脚跟偷偷离地', '只拉直膝不拉屈膝漏掉深层比目鱼肌'],
+          alternatives: { easier: 'st_hamstring_glute', harder: 'st_foam_roller' }
+        },
+        {
+          id: 'st_fullbody_cooldown', name: '练后全身舒缓拉伸大合集（缓解DOMS酸痛）', enName: 'Post-Workout Full-Body Cooldown Stretch',
+          muscle: 'stretch', secondaryMuscles: ['chest', 'back', 'legs', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 1, defaultReps: '8-10分钟', restSec: 30,
+          steps: ['按“从上到下、先大肌群后小肌群”顺序依次拉伸：颈肩斜方肌 → 胸大肌/背阔肌 → 腰腹核心（眼镜蛇式）', '衔接下肢全链条：髋屈肌 → 股四头肌 → 腘绳肌 → 臀肌梨状肌 → 小腿双层拉伸', '每个部位静态保持 30 秒左右，牵拉感控制在 6-7 分（有明显酸爽但可正常微笑呼吸）', '最后仰卧深呼吸 30 秒让交感神经切换至副交感修复状态，加速乳酸代谢与次日恢复'],
+          breathing: '采用 4 秒吸气 + 6 秒慢呼气的副交感放松呼吸法',
+          mistakes: ['拉伸时上下弹震式拉扯易触发牵张反射拉伤肌纤维', '练完大汗淋漓立刻吹冷风坐下完全不收操', '屏住呼吸咬牙硬撑'],
+          alternatives: { easier: 'st_hamstring_glute', harder: 'st_foam_roller' }
+        },
+        {
+          id: 'st_foam_roller', name: '全身泡沫轴筋膜放松指南（恢复日/腿后）', enName: 'Full-Body Foam Rolling Myofascial Release',
+          muscle: 'stretch', secondaryMuscles: ['legs', 'back'], equipment: 'cardio_eq', difficulty: 'beginner', pattern: 'stretch',
+          defaultSets: 1, defaultReps: '60秒/部位', restSec: 30,
+          steps: ['选择硬度适中的 EVA 泡沫轴，按部位缓慢滚压：大腿前侧（股四头）、大腿外侧髂胫束周边、臀大肌/梨状肌、小腿及胸椎上背部', '滚压速度控制在每秒移动 2-3 厘米，发现特别酸痛的激痛点（扳机点）时停留静压 20-30 秒并配合深呼吸直至酸痛减半', '滚压上背时双手抱胸或托头打开肩胛，绝对不要直接重压下腰椎或膝关节骨突处', '滚压完成后再衔接静态拉伸，肌肉延展与消肿排酸效果加倍'],
+          breathing: '遇到酸痛点切勿憋气，深吸慢呼主动放松该处肌肉',
+          mistakes: ['像擀面杖一样飞速来回狂滚起不到松解作用', '直接用泡沫轴狠压腰椎或颈椎骨骼', '滚压到瘀青剧痛以为越痛越有效'],
+          alternatives: { easier: 'st_fullbody_cooldown', harder: 'st_hamstring_glute' }
         }
       ];
 
       const ALLOW_INLINE_YT_EMBED = true;
+      const ALLOW_INLINE_BILI_EMBED = true;
 
       const EXERCISE_VIDEOS = {
         // Chest (9)
-        barbell_bench_press: { ytId: 'vcBig73ojpE', ytTitle: 'How To Get A Huge Bench Press with Perfect Technique', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '沉肩起桥、45°肘角与J字形杠铃轨迹精讲', biliKeyword: '平板杠铃卧推 权威教学 Jeff Nippard 中文字幕' },
-        dumbbell_bench_press: { ytId: 'f0hOKO_eD-Q', ytTitle: 'Dumbbell Press Master Class', channel: 'Renaissance Periodization', credentials: '运动生理学博士 Dr. Mike Israetel', focus: '底部深度拉伸与顶峰稳定控制的哑铃推胸细节', biliKeyword: '哑铃卧推 权威教学 RP 中文字幕' },
-        incline_dumbbell_press: { ytId: '0f6-uCUKqgA', ytTitle: 'Incline Dumbbell Press BETTER | Targeting The Muscle Series', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '上斜角度选择、护肩肘位与上胸孤立发力', biliKeyword: '上斜哑铃卧推 教学 上胸 中文字幕' },
-        incline_barbell_press: { ytId: 'kQtx01Qz6s8', ytTitle: 'Incline Bench Press: A Simple Tutorial', channel: 'Strength Tutorial', credentials: '力量举与上肢推力动作精讲', focus: '上斜杠铃落点锁骨下方与稳定起杠技巧', biliKeyword: '上斜杠铃卧推 标准动作 教学' },
-        cable_chest_fly: { ytId: 'kEDraCFRgrI', ytTitle: 'RP Cable Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '恒定张力下弧线环抱夹胸与慢速离心拉伸', biliKeyword: '龙门架绳索夹胸 教学 中文字幕', biliBv: 'BV1sW411X7Rg' },
-        push_up: { ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '从物理治疗视角讲解肩胛韵律、核心防塌腰与阶梯进阶', biliKeyword: '标准俯卧撑 权威教学 E3 Rehab 动作纠错' },
-        incline_push_up: { ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups (含上斜降阶)', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '通过抬高双手高度安全建立标准推胸与核心稳定模式', biliKeyword: '上斜俯卧撑 新手教学 胸肌发力' },
-        pec_deck_fly: { ytId: 'O-OBCfyh9Fw', ytTitle: 'Pec Deck Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '座椅高度调节、沉肩与胸大肌全程拉伸技巧', biliKeyword: '蝴蝶机夹胸 标准动作 权威教学' },
-        weighted_dip: { ytId: 'yN6Q1UI_xkE', ytTitle: 'How To Do Dips For A Bigger Chest and Shoulders (Fix Mistakes!)', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '前倾角度控制、安全下放深度与护肩避坑指南', biliKeyword: '双杠臂屈伸 练胸 Jeff Nippard 中文字幕' },
+        barbell_bench_press: { biliBv: 'BV1y24y1k7YT', biliTitle: '5个步骤教你如何做一个标准的杠铃卧推', biliUp: 'UP健身', biliStats: 'B站高赞精讲', ytId: 'vcBig73ojpE', ytTitle: 'How To Get A Huge Bench Press with Perfect Technique', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '沉肩起桥、45°肘角与J字形杠铃轨迹精讲', biliKeyword: '平板杠铃卧推 标准教学 动作详解' },
+        dumbbell_bench_press: { biliBv: 'BV1LM411z7sS', biliTitle: '健身动作教程｜哑铃卧推｜练胸推荐！', biliUp: 'ALEX健身频道', biliStats: '7.4万+播 · 2491赞', ytId: 'f0hOKO_eD-Q', ytTitle: 'Dumbbell Press Master Class', channel: 'Renaissance Periodization', credentials: '运动生理学博士 Dr. Mike Israetel', focus: '底部深度拉伸与顶峰稳定控制的哑铃推胸细节', biliKeyword: '哑铃卧推 标准教学 练胸' },
+        incline_dumbbell_press: { ytId: '0f6-uCUKqgA', ytTitle: 'Incline Dumbbell Press BETTER | Targeting The Muscle Series', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '上斜角度选择、护肩肘位与上胸孤立发力', biliKeyword: '上斜哑铃卧推 教学 上胸' },
+        incline_barbell_press: { biliBv: 'BV1Vp4y1i7S4', biliTitle: '上斜杠铃卧推的基础教程，小白必看！', biliUp: 'B站高赞精选', biliStats: 'B站高赞教程', ytId: 'kQtx01Qz6s8', ytTitle: 'Incline Bench Press: A Simple Tutorial', channel: 'Strength Tutorial', credentials: '力量举与上肢推力动作精讲', focus: '上斜杠铃落点锁骨下方与稳定起杠技巧', biliKeyword: '上斜杠铃卧推 标准动作 教学' },
+        cable_chest_fly: { biliBv: 'BV1sW411X7Rg', biliTitle: '龙门架绳索夹胸动作详解', biliUp: 'B站高赞精选', biliStats: 'B站经典高赞', ytId: 'kEDraCFRgrI', ytTitle: 'RP Cable Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '恒定张力下弧线环抱夹胸与慢速离心拉伸', biliKeyword: '龙门架绳索夹胸 标准教学' },
+        push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（3种水平都安排！）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '从物理治疗视角讲解肩胛韵律、核心防塌腰与阶梯进阶', biliKeyword: '标准俯卧撑 教学 动作纠错' },
+        incline_push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（含新手上斜降阶）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups (含上斜降阶)', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '通过抬高双手高度安全建立标准推胸与核心稳定模式', biliKeyword: '上斜俯卧撑 新手教学 胸肌发力' },
+        pec_deck_fly: { ytId: 'O-OBCfyh9Fw', ytTitle: 'Pec Deck Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '座椅高度调节、沉肩与胸大肌全程拉伸技巧', biliKeyword: '蝴蝶机夹胸 标准动作 教学' },
+        weighted_dip: { ytId: 'yN6Q1UI_xkE', ytTitle: 'How To Do Dips For A Bigger Chest and Shoulders (Fix Mistakes!)', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '前倾角度控制、安全下放深度与护肩避坑指南', biliKeyword: '双杠臂屈伸 练胸 教学' },
         // Back (7)
-        lat_pulldown: { ytId: 'VXKfH6ciEBI', ytTitle: 'Improve Your Lat Pulldown For Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '先沉肩启动、肘部向下带动背阔肌的精准发力感', biliKeyword: '高位下拉 背阔肌发力 权威教学 中文字幕' },
-        pull_up: { ytId: 'Hdc7Mw6BIEE', ytTitle: 'The Best Way To Do Pull Ups For A Wide Back', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '握距选择、胸口找杠轨迹与避免手臂代偿的科学细节', biliKeyword: '引体向上 Jeff Nippard 权威教学 中文字幕' },
-        barbell_row: { ytId: '6FZHJGzMFEc', ytTitle: 'Barbell Bent Over Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '俯身髋铰链固定、拉向肚脐轨迹与中背部挤压', biliKeyword: '俯身杠铃划船 权威教学 背部厚度' },
-        single_arm_db_row: { ytId: 'k2kVniB5eQI', ytTitle: 'RP 1-Arm Dumbbell Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '弧线拉向髋部与单侧背阔肌充分延展技巧', biliKeyword: '单臂哑铃划船 背阔肌发力 权威教学' },
+        lat_pulldown: { biliBv: 'BV1aE41127xC', biliTitle: '【健身领域】：《从入门到高手》手把手教你高位下拉 | 新手教学', biliUp: 'FE健身干货百科书', biliStats: 'B站高赞精讲', ytId: 'VXKfH6ciEBI', ytTitle: 'Improve Your Lat Pulldown For Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '先沉肩启动、肘部向下带动背阔肌的精准发力感', biliKeyword: '高位下拉 背阔肌发力 教学' },
+        pull_up: { biliBv: 'BV1zY4y1f7gX', biliTitle: '4个步骤帮你完成更多的引体向上', biliUp: 'UP健身', biliStats: 'B站高赞教程', ytId: 'Hdc7Mw6BIEE', ytTitle: 'The Best Way To Do Pull Ups For A Wide Back', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '握距选择、胸口找杠轨迹与避免手臂代偿的科学细节', biliKeyword: '引体向上 标准教学 练背' },
+        barbell_row: { ytId: '6FZHJGzMFEc', ytTitle: 'Barbell Bent Over Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '俯身髋铰链固定、拉向肚脐轨迹与中背部挤压', biliKeyword: '俯身杠铃划船 教学 背部厚度' },
+        single_arm_db_row: { ytId: 'k2kVniB5eQI', ytTitle: 'RP 1-Arm Dumbbell Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '弧线拉向髋部与单侧背阔肌充分延展技巧', biliKeyword: '单臂哑铃划船 背阔肌发力 教学' },
         seated_cable_row: { ytId: '7o2oolbmzeI', ytTitle: 'How To: Seated Cable Low-Row || PERFECT FORM', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '挺胸不晃腰、肩胛后缩夹背的标准坐姿划船', biliKeyword: '坐姿绳索划船 标准动作 教学' },
-        face_pull: { ytId: 'ljgqer1ZpXg', ytTitle: 'STOP F*cking Up Face Pulls (PROPER FORM!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '杰夫大师经典面拉纠错：外旋优先、改善圆肩与保护肩袖', biliKeyword: '绳索面拉 杰夫 ATHLEAN-X 中文字幕' },
-        band_pulldown: { ytId: 'b_eislFFVhk', ytTitle: 'The ONLY 2 Exercises You Need For A Wide Back', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '居家弹力带与垂直下拉的背阔肌募集核心要点', biliKeyword: '居家弹力带下拉 练背 权威教学' },
+        face_pull: { ytId: 'ljgqer1ZpXg', ytTitle: 'STOP F*cking Up Face Pulls (PROPER FORM!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '杰夫大师经典面拉纠错：外旋优先、改善圆肩与保护肩袖', biliKeyword: '绳索面拉 杰夫 ATHLEAN-X 教学' },
+        band_pulldown: { biliBv: 'BV18z4y1S7S4', biliTitle: '帅soserious｜10分钟高效家庭背部训练（全程跟随）', biliUp: '帅soserious', biliStats: 'B站高赞居家练背', ytId: 'b_eislFFVhk', ytTitle: 'The ONLY 2 Exercises You Need For A Wide Back', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '居家弹力带与垂直下拉的背阔肌募集核心要点', biliKeyword: '居家弹力带下拉 练背 教学' },
         // Legs (10)
-        barbell_back_squat: { ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '从站距、足弓三点支撑到核心腹压的深蹲全景纠错', biliKeyword: '杠铃深蹲 杰夫 ATHLEAN-X 中文字幕' },
+        barbell_back_squat: { biliBv: 'BV1KJ411P7tM', biliTitle: '【Jeff】最佳的深蹲站距与动作解析', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞深蹲精讲', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '从站距、足弓三点支撑到核心腹压的深蹲全景纠错', biliKeyword: '杠铃深蹲 教学 护膝' },
         goblet_squat: { ytId: 'MeIiIdhvXT4', ytTitle: 'How To: Goblet Squat', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '前置负重自动矫正上半身姿态的新手最佳深蹲示范', biliKeyword: '高脚杯深蹲 哑铃深蹲 教学' },
-        bodyweight_squat: { ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '屈髋屈膝同步、膝盖顺脚尖打开的徒手深蹲要领', biliKeyword: '徒手深蹲 标准动作 防膝痛 教学' },
-        romanian_deadlift: { ytId: 'aHEg-DDo4fY', ytTitle: 'The Great Deadlift Showdown: SLDL vs RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '精准区分罗马尼亚硬拉屈髋轨迹，高效刺激臀腿后链', biliKeyword: '罗马尼亚硬拉 RDL 权威教学 中文字幕' },
-        db_romanian_deadlift: { ytId: 'cg1pBJrJc-w', ytTitle: 'Dumbbell RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '哑铃贴腿下放与臀部向后推墙的居家/健身房标准示范', biliKeyword: '哑铃罗马尼亚硬拉 练臀腿 教学' },
-        bulgarian_split_squat: { ytId: 'jNihW0WDIL4', ytTitle: 'Split Squat', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节', biliKeyword: '保加利亚分腿蹲 权威教学 练臀腿' },
+        bodyweight_squat: { biliBv: 'BV17qUhBuENp', biliTitle: '简洁易懂的完美深蹲指南', biliUp: 'B站高赞精选', biliStats: 'B站高赞教程', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '屈髋屈膝同步、膝盖顺脚尖打开的徒手深蹲要领', biliKeyword: '徒手深蹲 标准动作 防膝痛 教学' },
+        romanian_deadlift: { biliBv: 'BV1ku411T7N5', biliTitle: '如何学会做一个标准硬拉！', biliUp: '帅soserious', biliStats: '33.2万+播 · 高赞', ytId: 'aHEg-DDo4fY', ytTitle: 'The Great Deadlift Showdown: SLDL vs RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '精准区分罗马尼亚硬拉屈髋轨迹，高效刺激臀腿后链', biliKeyword: '罗马尼亚硬拉 RDL 标准教学' },
+        db_romanian_deadlift: { biliBv: 'BV19TYozSE4V', biliTitle: '练臀王牌动作，罗马尼亚硬拉细节详解', biliUp: 'Ariel_宇', biliStats: 'B站高赞细讲', ytId: 'cg1pBJrJc-w', ytTitle: 'Dumbbell RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '哑铃贴腿下放与臀部向后推墙的居家/健身房标准示范', biliKeyword: '哑铃罗马尼亚硬拉 练臀腿 教学' },
+        bulgarian_split_squat: { ytId: 'jNihW0WDIL4', ytTitle: 'Split Squat', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节', biliKeyword: '保加利亚分腿蹲 教学 练臀腿' },
         reverse_lunge: { ytId: 'n8q1hQMw4xE', ytTitle: 'How To: Barbell Reverse Lunge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '膝盖友好的向后撤步箭步蹲重心与垂直下蹲控制', biliKeyword: '向后箭步蹲 标准动作 教学' },
         leg_press: { ytId: 'K5n2vg3oZa4', ytTitle: 'How to PROPERLY Leg Press (FIX YOUR FORM NOW)', channel: 'Strength Form Guide', credentials: '下肢机械动作防伤专项精讲', focus: '脚位高低调节、不锁死膝盖与防下背卷起离开靠背', biliKeyword: '倒蹬机腿举 标准动作 护膝教学' },
-        glute_bridge: { ytId: '8bbE64NuDTU', ytTitle: 'How To: Glute Bridge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '骨盆后倾收肋、顶峰夹臀停顿且杜绝顶腰代偿', biliKeyword: '臀桥 臀冲 标准动作 不酸腰 教学' },
-        standing_calf_raise: { ytId: 'GwDETugnvY8', ytTitle: 'HOW TO ACTUALLY GROW STUBBORN CALVES', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '利用底部充分拉伸停顿打破小腿顽固增长瓶颈', biliKeyword: '站姿提踵 小腿训练 权威教学' },
+        glute_bridge: { biliBv: 'BV1kF411F7YG', biliTitle: '臀腿塑形王牌动作，臀桥教学。拒绝无效训练！', biliUp: 'B站高赞精选', biliStats: 'B站高赞臀桥教学', ytId: '8bbE64NuDTU', ytTitle: 'How To: Glute Bridge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '骨盆后倾收肋、顶峰夹臀停顿且杜绝顶腰代偿', biliKeyword: '臀桥 臀冲 标准动作 不酸腰 教学' },
+        standing_calf_raise: { ytId: 'GwDETugnvY8', ytTitle: 'HOW TO ACTUALLY GROW STUBBORN CALVES', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '利用底部充分拉伸停顿打破小腿顽固增长瓶颈', biliKeyword: '站姿提踵 小腿训练 教学' },
         // Shoulders (6)
-        ohp_barbell: { ytId: 'GGpArq725ls', ytTitle: 'Overhead Pressing Optimized For Muscle Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手腕中立、收紧臀腹防折腰的垂直推举全流程详解', biliKeyword: '站姿杠铃推举 权威教学 护腰护肩' },
-        db_shoulder_press: { ytId: 'HzIiNhHhhtA', ytTitle: 'Seated Dumbbell Shoulder Press', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '坐姿哑铃推肩 权威教学 中文字幕' },
+        ohp_barbell: { ytId: 'GGpArq725ls', ytTitle: 'Overhead Pressing Optimized For Muscle Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手腕中立、收紧臀腹防折腰的垂直推举全流程详解', biliKeyword: '站姿杠铃推举 教学 护腰护肩' },
+        db_shoulder_press: { ytId: 'HzIiNhHhhtA', ytTitle: 'Seated Dumbbell Shoulder Press', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '坐姿哑铃推肩 教学' },
         pike_push_up: { ytId: 'DG-NcMnfZ_0', ytTitle: 'Instant Pike Push-Up Fix (Do More Reps)', channel: 'FitnessFAQs', credentials: '物理治疗师 Daniel Vadnal · 权威徒手教练', focus: '头顶向前探出成三角形轨迹的居家推肩核心修正', biliKeyword: '派克俯卧撑 居家练肩 教学' },
-        db_lateral_raise: { ytId: 'OuG1smZTsQQ', ytTitle: 'Lateral Raise', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手肘微屈向两侧远端延伸，精准孤立三角肌中束', biliKeyword: '哑铃侧平举 不耸肩 权威教学' },
-        cable_lateral_raise: { ytId: 'ENsp0DEryrM', ytTitle: 'Which Raise is BEST for Bigger Shoulders (THIS ONE!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '绳索侧平举 杰夫 ATHLEAN-X 中文字幕' },
+        db_lateral_raise: { ytId: 'OuG1smZTsQQ', ytTitle: 'Lateral Raise', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手肘微屈向两侧远端延伸，精准孤立三角肌中束', biliKeyword: '哑铃侧平举 不耸肩 教学' },
+        cable_lateral_raise: { ytId: 'ENsp0DEryrM', ytTitle: 'Which Raise is BEST for Bigger Shoulders (THIS ONE!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '绳索侧平举 杰夫 教学' },
         reverse_db_fly: { ytId: 'cyihFNmsq-A', ytTitle: 'Reverse Fly', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '小重量向两侧划弧打开，精准激活薄弱肩后束', biliKeyword: '俯身哑铃飞鸟 肩后束 教学' },
         // Arms (4)
-        db_bicep_curl: { ytId: 'iixND1P2lik', ytTitle: 'Alternating Dumbbell Curl', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '固定大臂位置、底部完全伸展并伴随前臂旋后发力', biliKeyword: '哑铃二头弯举 权威教学 中文字幕' },
+        db_bicep_curl: { ytId: 'iixND1P2lik', ytTitle: 'Alternating Dumbbell Curl', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '固定大臂位置、底部完全伸展并伴随前臂旋后发力', biliKeyword: '哑铃二头弯举 教学' },
         hammer_curl: { ytId: '1Quc_tOv97I', ytTitle: 'Hammer Curl', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '对握中立位强化肱肌与前臂肱桡肌，增加手臂立体厚度', biliKeyword: '锤式弯举 肱肌 二头肌 教学' },
-        tricep_rope_pushdown: { ytId: 'REWv05om0ho', ytTitle: 'Stop Doing Tricep Pushdowns Like This!', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '锁定大臂贴身、底部适度分绳挤压三头肌外侧头', biliKeyword: '绳索下压 练三头 杰夫 ATHLEAN-X 中文字幕' },
-        db_overhead_tricep: { ytId: '2A77zKWdAN4', ytTitle: '11 Overhead Tricep Extension Mistakes', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '高举过头充分预拉三头肌长头，循证增肌效率最高动作之一', biliKeyword: '颈后臂屈伸 三头长头 权威教学' },
+        tricep_rope_pushdown: { ytId: 'REWv05om0ho', ytTitle: 'Stop Doing Tricep Pushdowns Like This!', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '锁定大臂贴身、底部适度分绳挤压三头肌外侧头', biliKeyword: '绳索下压 练三头 杰夫 教学' },
+        db_overhead_tricep: { ytId: '2A77zKWdAN4', ytTitle: '11 Overhead Tricep Extension Mistakes', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '高举过头充分预拉三头肌长头，循证增肌效率最高动作之一', biliKeyword: '颈后臂屈伸 三头长头 教学' },
         // Core (5)
-        plank_hold: { ytId: '4hHtTUop5JU', ytTitle: 'The Most EFFECTIVE Way to Get Abs', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '夹臀收肋骨盆微后倾的高张力平板支撑发力原理', biliKeyword: '平板支撑 标准动作 不腰疼 杰夫 中文字幕' },
-        hanging_leg_raise: { ytId: 'TqXwI1MWZks', ytTitle: 'Ab Exercises Ranked', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '卷起骨盆而非单纯抬腿，避免髂腰肌代偿高效练下腹', biliKeyword: '悬垂举腿 练腹肌 杰夫 ATHLEAN-X 中文字幕' },
-        dead_bug: { ytId: 'I9x8KzS_jKw', ytTitle: 'The Best 1-Minute Exercise For Faster Gains (Dead Bug)', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '下背紧贴地面呼吸抗伸展，建立深层腹横肌护腰能力', biliKeyword: '死虫式 核心稳定 权威教学 中文字幕' },
+        plank_hold: { biliBv: 'BV1MZ4y1p7SQ', biliTitle: '【Jeff】核心训练组合（2个动作练出平衡核心！）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞核心精讲', ytId: '4hHtTUop5JU', ytTitle: 'The Most EFFECTIVE Way to Get Abs', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '夹臀收肋骨盆微后倾的高张力平板支撑发力原理', biliKeyword: '平板支撑 标准动作 不腰疼 教学' },
+        hanging_leg_raise: { ytId: 'TqXwI1MWZks', ytTitle: 'Ab Exercises Ranked', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '卷起骨盆而非单纯抬腿，避免髂腰肌代偿高效练下腹', biliKeyword: '悬垂举腿 练腹肌 教学' },
+        dead_bug: { ytId: 'I9x8KzS_jKw', ytTitle: 'The Best 1-Minute Exercise For Faster Gains (Dead Bug)', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '下背紧贴地面呼吸抗伸展，建立深层腹横肌护腰能力', biliKeyword: '死虫式 核心稳定 教学' },
         crunch_bicycle: { ytId: 'eqg47ZuGZXQ', ytTitle: 'Strengthening the core: Bicycle Crunch', channel: 'UCLA Health Sports Performance', credentials: '加州大学洛杉矶分校医学中心运动表现团队', focus: '放慢节奏以肩找膝而非掰脖子，安全强化腹斜肌', biliKeyword: '空中蹬车 卷腹 标准动作 不伤颈椎' },
-        ab_wheel_rollout: { ytId: 'sI-MNJTbf7U', ytTitle: 'Home Abs Exercises - FIXED! Planks and Rollouts', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '猫背微弓锁定骨盆后倾，彻底杜绝健腹轮塌腰拉伤', biliKeyword: '跪姿健腹轮 标准动作 杰夫 中文字幕' },
+        ab_wheel_rollout: { ytId: 'sI-MNJTbf7U', ytTitle: 'Home Abs Exercises - FIXED! Planks and Rollouts', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '猫背微弓锁定骨盆后倾，彻底杜绝健腹轮塌腰拉伤', biliKeyword: '跪姿健腹轮 标准动作 教学' },
         // Cardio (5)
-        treadmill_incline_walk: { ytId: 'BL3vZdk61to', ytTitle: 'NEW Walking Method 2x Better Than Running?!', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '低冲击坡度快走（Zone 2）兼顾高效燃脂与保肌恢复', biliKeyword: '爬坡快走 减脂 科学原理 中文字幕' },
+        treadmill_incline_walk: { ytId: 'BL3vZdk61to', ytTitle: 'NEW Walking Method 2x Better Than Running?!', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '低冲击坡度快走（Zone 2）兼顾高效燃脂与保肌恢复', biliKeyword: '爬坡快走 减脂 科学原理' },
         stationary_bike: { ytId: 'LPaFN6uYv0c', ytTitle: 'Best VS Worst Fat Loss Exercises', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '对比各类减脂有氧效率，讲解功率车护膝稳态燃脂要点', biliKeyword: '动感单车 功率车 减脂 正确骑行姿势' },
-        rowing_machine: { ytId: 'gvM-WuRfbkY', ytTitle: 'Correct Rowing Technique for Beginners: Row Machine Basics', channel: 'Dark Horse Rowing', credentials: 'Concept2 划船机权威教学频道', focus: '核心口诀“腿-髋-手 / 手-髋-腿”发力顺序与阻尼系数设置', biliKeyword: '划船机 正确姿势 新手教学 全身燃脂' },
-        hiit_burpee_tabata: { ytId: 'Jzgqjb16Oek', ytTitle: 'The PERFECT 10 Minute HIIT Cardio Workout To Lose Fat', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '高效间歇冲刺配比与低冲击落地缓冲减脂动作示范', biliKeyword: '居家HIIT 科学燃脂 中文字幕' },
-        brisk_walk_outdoor: { ytId: 'Ir83IWRVTOw', ytTitle: 'HIIT OR LISS: Which Is Better For FAT LOSS?', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '深度对比低强度稳态有氧与HIIT，帮你制定可持续步数策略', biliKeyword: 'HIIT vs 稳态有氧 减脂 Jeff Nippard 中文字幕' }
+        rowing_machine: { ytId: 'gvM-WuRfbkY', ytTitle: 'Correct Rowing Technique for Beginners: Row Machine Basics', channel: 'Dark Horse Rowing', credentials: 'Concept2 划船机权威教学频道', focus: '核心口诀“腿-髋-手 / 手-髋-腿”发力顺序与阻尼系数设置', biliKeyword: '划船机 正确姿势 新手教学' },
+        hiit_burpee_tabata: { ytId: 'Jzgqjb16Oek', ytTitle: 'The PERFECT 10 Minute HIIT Cardio Workout To Lose Fat', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '高效间歇冲刺配比与低冲击落地缓冲减脂动作示范', biliKeyword: '居家HIIT 科学燃脂 跟练' },
+        brisk_walk_outdoor: { ytId: 'Ir83IWRVTOw', ytTitle: 'HIIT OR LISS: Which Is Better For FAT LOSS?', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '深度对比低强度稳态有氧与HIIT，帮你制定可持续步数策略', biliKeyword: '超慢跑 户外快走 减脂 教学' },
+        // Warmup & Activation (8) — Verified Bilibili Top-Liked Tutorials
+        wu_dynamic_full: { biliBv: 'BV1P4411p7cF', biliTitle: '【运动前热身】一整套专业运动员的动态拉伸，体育运动前热身必备！', biliUp: '运动康复陈老师', biliStats: 'B站高赞热身必看', channel: '运动康复陈老师', credentials: 'B站运动康复人气UP主', focus: '用专业运动员动态热身序列快速提升心率、滑润关节并预防拉伤', biliKeyword: '运动前热身 动态拉伸 跟练' },
+        wu_shoulder_cuff: { biliBv: 'BV1w4411p7hz', biliTitle: '【ZQ】如何正确热身？（练胸日，练肩日）｜避免训练受伤｜', biliUp: '蔡梓强', biliStats: 'B站高赞推日热身', channel: '蔡梓强', credentials: 'B站力量训练高赞UP主', focus: '卧推与推肩前必做的肩袖外旋、肩胛下沉与轻重量过渡流程', biliKeyword: '练胸热身 肩袖激活 避免肩痛' },
+        wu_scapular_band: { biliBv: 'BV1tt411z7fE', biliTitle: '四个弹力带动作加强肩袖肌群丨防止肩部受伤', biliUp: 'FitMen六六', biliStats: 'B站高赞肩袖强化', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '弹力带撕拉、外旋与肩胛控制四连招，高效预防肩峰撞击并激活上背', biliKeyword: '弹力带 肩袖激活 练背热身' },
+        wu_worlds_greatest: { biliBv: 'BV1sE411g7eU', biliTitle: '【一分钟健身】最伟大拉伸教学—超实用的全身拉伸动作', biliUp: 'MuscleUp街头健身', biliStats: 'B站高赞精讲', channel: 'MuscleUp街头健身', credentials: 'B站徒手与体能高赞UP主', focus: '1个复合动态动作同步打通髋屈肌、腹股沟、胸椎旋转与腘绳肌', biliKeyword: '最伟大拉伸 动作详解 教学' },
+        wu_cat_cow: { biliBv: 'BV1mE411B7YS', biliTitle: '瑜伽体式分享-猫牛式（灵活脊柱）', biliUp: 'B站瑜伽教学精选', biliStats: 'B站高赞脊柱唤醒', channel: 'B站瑜伽教学精选', credentials: 'RYT200 认证脊柱理疗教学', focus: '逐节唤醒胸椎与骨盆流动，配合呼吸解除久坐僵硬与下背压力', biliKeyword: '猫牛式 胸椎灵活度 教学' },
+        wu_hip_ankle_mobility: { biliBv: 'BV14J411d7HX', biliTitle: '【练腿热身指南】做好热身，男人更猛！', biliUp: 'Energy_周文', biliStats: 'B站高赞练腿热身', channel: 'Energy_周文', credentials: 'B站力量举/健美高赞UP主', focus: '深蹲硬拉前必做的髋关节开合、踝背屈与下肢神经募集热身流程', biliKeyword: '练腿热身 深蹲前热身 髋踝灵活' },
+        wu_glute_activation: { biliBv: 'BV1k2421A7r5', biliTitle: '冬日热身训练，四个主要动作进行激活，高效完成臀部训练', biliUp: 'Vanilla_3', biliStats: '4.2万+播 · 高赞收藏', channel: 'Vanilla_3', credentials: 'NSCA-CPT 美国体能协会认证私教', focus: '四个臀肌唤醒黄金动作，解决深蹲硬拉腿粗臀没感觉的痛点', biliKeyword: '臀部激活 臀桥 热身 教学' },
+        wu_science_warmup: { biliBv: 'BV11y4y1B7vV', biliTitle: '【不要再这样拉伸了!】如何科学有效的热身!', biliUp: '帅soserious', biliStats: 'B站百万级健身UP高赞', channel: '帅soserious', credentials: 'B站头部健身科普UP主', focus: '彻底讲清为何练前不做静拉，给出科学升温+动态拉伸+渐进热身组标准模板', biliKeyword: '帅soserious 科学有效热身' },
+        // Post-Workout Stretching & Recovery (8) — Verified Bilibili Top-Liked Tutorials
+        st_chest_doorway: { biliBv: 'BV1PA411T7Xy', biliTitle: '【改善体态/圆肩/头前伸】第一步：胸大肌/胸小肌的肌肉/肌筋膜释放', biliUp: 'lupin花下', biliStats: 'B站高赞体态放松', channel: 'lupin花下', credentials: 'B站运动康复与体态矫正UP主', focus: '分集拆解胸大肌与胸小肌被动拉伸与筋膜松解，练胸后与圆肩人群必做', biliKeyword: '胸大肌 胸小肌 拉伸 教学' },
+        st_lat_back: { biliBv: 'BV1iL411N7B5', biliTitle: '背部拉伸系列（背阔肌与中上背深度松解）', biliUp: 'B站背部拉伸高赞精选', biliStats: 'B站高赞练背放松', channel: 'B站背部拉伸高赞精选', credentials: 'B站健身康复高赞系列', focus: '针对背阔肌、大圆肌与菱形肌的多角度拉长松解，消除练背发紧与久坐酸痛', biliKeyword: '背阔肌拉伸 练背后拉伸 教学' },
+        st_tricep_shoulder: { biliBv: 'BV18E41197j8', biliTitle: '【Jeff】如何正确地拉伸三头（避免错误）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞纠错', channel: 'ATHLEAN-X (B站中字)', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '精准纠正三头肌长头拉伸时的折腰与耸肩错误，同步舒缓肩袖压力', biliKeyword: '肱三头肌拉伸 肩部拉伸 教学' },
+        st_quad_hipflexor: { biliBv: 'BV1Ma5izMEbF', biliTitle: '这块肌肉大家最熟悉，也最常拉伸；但…可能大部分人都做错了（股四头肌前表链拉伸）', biliUp: 'B站运动康复高赞', biliStats: 'B站高赞股四头纠错', channel: 'B站运动康复高赞', credentials: '运动康复前表链拉伸精讲', focus: '用骨盆后倾与夹臀锁定真正拉长股直肌与髂腰肌，缓解深蹲与跑步后膝前紧张', biliKeyword: '股四头肌 髂腰肌 拉伸 教学' },
+        st_hamstring_glute: { biliBv: 'BV1C4411U7Zy', biliTitle: '臀腿拉伸，改善腿型，让腿更美更直更长！【周六野Zoey】', biliUp: '周六野Zoey', biliStats: '184万+播 · 爆款高赞', channel: '周六野Zoey', credentials: '国际认证健身教练 & 瑜伽导师', focus: 'B站播放超184万的经典臀腿深度拉伸跟练，全面放松腘绳肌、臀大肌与梨状肌', biliKeyword: '周六野 臀腿拉伸 腘绳肌 梨状肌' },
+        st_calf_release: { biliBv: 'BV1v4411M7fY', biliTitle: '最详细的小腿拉伸和热身教学｜减缓疲劳、小腿肿胀、酸痛、避免运动损伤', biliUp: '一拳超人张正阳', biliStats: 'B站高赞小腿精讲', channel: '一拳超人张正阳', credentials: 'B站健身与体能教学UP主', focus: '区分直膝腓肠肌与屈膝比目鱼肌双层拉伸，跑走与练腿后快速排酸消肿', biliKeyword: '小腿拉伸 腓肠肌 比目鱼肌 教学' },
+        st_fullbody_cooldown: { biliBv: 'BV1c5411L7KV', biliTitle: '全身拉伸大合集，总有适合你的动作，一目了然日常必备。', biliUp: '飞特那斯', biliStats: '57.2万+播 · 高赞收藏', channel: '飞特那斯', credentials: 'B站拉伸大合集高赞UP主', focus: '含全身拉伸、上身拉伸与下身拉伸多套分集，练后直接按需跟练缓解延迟性酸痛', biliKeyword: '全身拉伸 运动后拉伸 跟练' },
+        st_foam_roller: { biliBv: 'BV1Cb411w7RV', biliTitle: '泡沫轴使用指南丨教你放松全身肌肉', biliUp: 'FitMen六六', biliStats: 'B站高赞泡沫轴指南', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '从大腿前后侧、臀部、小腿到上背的全套泡沫轴筋膜放松手法与避坑要点', biliKeyword: '泡沫轴 全身放松 筋膜 教学' }
       };
 
       const EXERCISE_MAP = Object.create(null);
@@ -2733,6 +2958,8 @@
           totalSec: 90,
           remainSec: 90,
           autoStartOnSet: true,
+          vibrateEnabled: true,
+          modeLabel: '组间休息倒计时',
           intervalId: null,
           finished: false
         }
@@ -2842,7 +3069,7 @@
       function getWeeklyMuscleVolume() {
         const today = getLocalDateStr();
         const cutoff = addDaysStr(today, -6);
-        const counts = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0, cardio: 0 };
+        const counts = { chest: 0, back: 0, legs: 0, shoulders: 0, arms: 0, core: 0, cardio: 0, warmup: 0, stretch: 0 };
         (appState.workouts || []).forEach(function (w) {
           if (w.date < cutoff || w.date > today) return;
           (w.exercises || []).forEach(function (item) {
@@ -2857,6 +3084,98 @@
           });
         });
         return counts;
+      }
+
+      function getDayMobilityGuides(dayObj) {
+        if (!dayObj) return { warmups: ['wu_dynamic_full', 'wu_worlds_greatest'], stretches: ['st_fullbody_cooldown'] };
+        const warmups = [];
+        const stretches = [];
+        const addUnique = function (arr, id) {
+          if (EXERCISE_MAP[id] && arr.indexOf(id) === -1) arr.push(id);
+        };
+        const textW = String(dayObj.warmup || '') + ' ' + String(dayObj.title || '');
+        const textS = String(dayObj.stretch || '') + ' ' + String(dayObj.title || '');
+        const muscles = new Set();
+        (dayObj.exercises || []).forEach(function (item) {
+          const ex = EXERCISE_MAP[item.exerciseId];
+          if (ex) muscles.add(ex.muscle);
+        });
+
+        if (!dayObj.isRest) {
+          if (/肩|推|卧推|胸|上肢/.test(textW) || muscles.has('chest') || muscles.has('shoulders')) {
+            addUnique(warmups, 'wu_shoulder_cuff');
+          }
+          if (/背|拉|面拉|弹力带|悬垂/.test(textW) || muscles.has('back')) {
+            addUnique(warmups, 'wu_scapular_band');
+          }
+          if (/深蹲|髋|踝|腿|下肢/.test(textW) || muscles.has('legs')) {
+            addUnique(warmups, 'wu_hip_ankle_mobility');
+          }
+          if (/臀桥|弓步|后链|硬拉/.test(textW)) {
+            addUnique(warmups, 'wu_glute_activation');
+          }
+          if (/猫牛|核心|死虫/.test(textW)) {
+            addUnique(warmups, 'wu_cat_cow');
+          }
+          if (/开合跳|高抬腿|快走|跑步|全身|热身/.test(textW) || warmups.length === 0) {
+            addUnique(warmups, 'wu_dynamic_full');
+          }
+          if (warmups.length < 3) {
+            addUnique(warmups, muscles.has('legs') ? 'wu_worlds_greatest' : 'wu_science_warmup');
+          }
+        } else {
+          if (/胸椎|猫牛/.test(textS)) addUnique(warmups, 'wu_cat_cow');
+        }
+
+        if (/胸|上肢|推日/.test(textS) || muscles.has('chest')) addUnique(stretches, 'st_chest_doorway');
+        if (/背|拉日|上肢/.test(textS) || muscles.has('back')) addUnique(stretches, 'st_lat_back');
+        if (/肩|手臂|三头|二头|推日/.test(textS) || muscles.has('arms') || muscles.has('shoulders')) addUnique(stretches, 'st_tricep_shoulder');
+        if (/股四|大腿前|屈髋|髋屈|下肢|腿/.test(textS) || muscles.has('legs')) addUnique(stretches, 'st_quad_hipflexor');
+        if (/腘绳|臀|梨状|下肢|腿/.test(textS) || muscles.has('legs')) addUnique(stretches, 'st_hamstring_glute');
+        if (/小腿|快走|慢跑|有氧/.test(textS) || muscles.has('cardio')) addUnique(stretches, 'st_calf_release');
+        if (/泡沫轴/.test(textS)) addUnique(stretches, 'st_foam_roller');
+        if (/胸椎/.test(textS)) addUnique(stretches, 'wu_cat_cow');
+        if (/全身|放松|自由|拉伸/.test(textS) || stretches.length === 0) addUnique(stretches, 'st_fullbody_cooldown');
+        if (dayObj.isRest && stretches.length < 2) addUnique(stretches, 'st_foam_roller');
+
+        return {
+          warmups: warmups.slice(0, 4),
+          stretches: stretches.slice(0, 4)
+        };
+      }
+
+      function renderMobilityGuidePanel(dayObj) {
+        const guides = getDayMobilityGuides(dayObj);
+        const hasWarmup = guides.warmups.length > 0;
+        const hasStretch = guides.stretches.length > 0;
+        if (!hasWarmup && !hasStretch) return '';
+        return '<div class="mobility-panel">' +
+          (hasWarmup
+            ? '<div class="mobility-row">' +
+                '<span class="badge badge-warning">练前热身详解</span>' +
+                (dayObj && dayObj.warmup && dayObj.warmup !== '无' ? '<span class="fs-12 text-muted">' + escapeHtml(dayObj.warmup) + '</span>' : '') +
+              '</div>' +
+              '<div class="mobility-row">' +
+                guides.warmups.map(function (id) {
+                  const ex = EXERCISE_MAP[id];
+                  return ex ? '<button type="button" class="mobility-chip warmup-chip" data-open-ex="' + ex.id + '">' + escapeHtml(ex.name) + ' ▸</button>' : '';
+                }).join('') +
+              '</div>'
+            : '') +
+          (hasStretch
+            ? '<div class="mobility-row" style="' + (hasWarmup ? 'padding-top:6px;border-top:1px dashed var(--card-border);' : '') + '">' +
+                '<span class="badge badge-primary">练后拉伸详解</span>' +
+                (dayObj && dayObj.stretch ? '<span class="fs-12 text-muted">' + escapeHtml(dayObj.stretch) + '</span>' : '') +
+              '</div>' +
+              '<div class="mobility-row">' +
+                guides.stretches.map(function (id) {
+                  const ex = EXERCISE_MAP[id];
+                  return ex ? '<button type="button" class="mobility-chip stretch-chip" data-open-ex="' + ex.id + '">' + escapeHtml(ex.name) + ' ▸</button>' : '';
+                }).join('') +
+                '<button type="button" class="btn btn-xs btn-secondary" data-start-mobility-timer="30" data-mobility-label="拉伸保持倒计时">30s 拉伸计时</button>' +
+              '</div>'
+            : '') +
+        '</div>';
       }
 
       function getWorkoutBestRecord(exerciseId) {
@@ -3269,6 +3588,29 @@
             '</g>' +
             '<line x1="150" y1="70" x2="150" y2="94" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowHead)"/>' +
             '<text x="160" y="144" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">头肩髋踝成一线 · 肚脐内收保持均匀呼吸</text>';
+        } else if (pattern === 'warmup') {
+          body = '<circle cx="160" cy="40" r="11" fill="var(--foreground)"/>' +
+            '<line x1="160" y1="53" x2="160" y2="104" stroke="var(--foreground)" stroke-width="7" stroke-linecap="round"/>' +
+            '<line x1="160" y1="104" x2="140" y2="124" stroke="var(--muted-foreground)" stroke-width="6" stroke-linecap="round"/>' +
+            '<line x1="160" y1="104" x2="180" y2="124" stroke="var(--muted-foreground)" stroke-width="6" stroke-linecap="round"/>' +
+            '<g class="anim-el anim-warmup">' +
+              '<line x1="112" y1="68" x2="208" y2="68" stroke="var(--warning)" stroke-width="6" stroke-linecap="round"/>' +
+              '<circle cx="112" cy="68" r="6" fill="var(--warning)"/>' +
+              '<circle cx="208" cy="68" r="6" fill="var(--warning)"/>' +
+            '</g>' +
+            '<path d="M98,86 A32,32 0 0,1 114,44" fill="none" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowHead)"/>' +
+            '<path d="M222,44 A32,32 0 0,1 206,86" fill="none" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowHead)"/>' +
+            '<text x="160" y="146" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">动态由小到大活动关节 · 微微出汗切勿力竭</text>';
+        } else if (pattern === 'stretch') {
+          body = '<line x1="40" y1="122" x2="280" y2="122" stroke="var(--border)" stroke-width="3"/>' +
+            '<circle cx="106" cy="78" r="10" fill="var(--foreground)"/>' +
+            '<g class="anim-el anim-stretch">' +
+              '<path d="M116,84 Q165,70 218,96" fill="none" stroke="var(--primary)" stroke-width="7" stroke-linecap="round"/>' +
+              '<line x1="114" y1="88" x2="72" y2="118" stroke="var(--chart-2)" stroke-width="6" stroke-linecap="round"/>' +
+              '<line x1="218" y1="96" x2="256" y2="118" stroke="var(--chart-2)" stroke-width="6" stroke-linecap="round"/>' +
+            '</g>' +
+            '<line x1="138" y1="54" x2="188" y2="54" stroke="var(--primary)" stroke-width="2.5" marker-end="url(#arrowHead)"/>' +
+            '<text x="160" y="146" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">慢呼气静态延展 30 秒 · 轻微酸爽切忌弹震硬拉</text>';
         } else {
           // cardio
           body = '<path d="M45,98 Q85,48 125,92 T205,82 T275,58" fill="none" stroke="var(--primary)" stroke-width="3.5" stroke-linecap="round"/>' +
@@ -3282,7 +3624,11 @@
       }
 
       function renderExerciseMotionPlayer(ex) {
-        const phases = ['① 准备姿态', '② 离心控制', '③ 顶峰停顿', '④ 向心发力'];
+        const phases = ex.pattern === 'warmup'
+          ? ['① 起始升温', '② 关节展开', '③ 动态激活', '④ 衔接过渡']
+          : (ex.pattern === 'stretch'
+            ? ['① 进入体式', '② 缓慢延展', '③ 深呼吸保持', '④ 轻柔还原']
+            : ['① 准备姿态', '② 离心控制', '③ 顶峰停顿', '④ 向心发力']);
         return '<div class="motion-player">' +
           '<div class="motion-stage" id="motion-demo-stage">' +
             renderExerciseDiagramSvg(ex.pattern) +
@@ -3290,7 +3636,7 @@
           '<div class="motion-toolbar">' +
             '<div class="flex items-center gap-2">' +
               '<span class="badge badge-primary">离线动态轨迹演示</span>' +
-              '<span class="fs-12 text-muted">点击慢放仔细观察发力方向</span>' +
+              '<span class="fs-12 text-muted">' + (ex.pattern === 'stretch' ? '配合深呼吸静态保持30秒' : '点击慢放仔细观察动作节奏') + '</span>' +
             '</div>' +
             '<div class="flex flex-wrap gap-1">' +
               '<button type="button" class="btn btn-xs btn-secondary" id="btn-motion-toggle">暂停</button>' +
@@ -3407,28 +3753,65 @@
       }
 
       // =========================================================
-      // 9. Rest Timer & Web Audio Beep
+      // 9. Rest Timer, Web Audio Beep & Vibration Alert
       // =========================================================
-      function playTimerChime() {
+      let sharedTimerAudioCtx = null;
+
+      function unlockTimerAudio() {
         try {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) return;
-          const ctx = new AudioCtx();
+          if (!AudioCtx) return null;
+          if (!sharedTimerAudioCtx || sharedTimerAudioCtx.state === 'closed') {
+            sharedTimerAudioCtx = new AudioCtx();
+          }
+          if (sharedTimerAudioCtx.state === 'suspended') {
+            sharedTimerAudioCtx.resume().catch(function () {});
+          }
+          return sharedTimerAudioCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playTimerChime() {
+        try {
+          const ctx = unlockTimerAudio();
+          if (!ctx) return;
+          const now = ctx.currentTime;
           const playTone = function (freq, startOffset, dur) {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
             osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
-            gain.gain.setValueAtTime(0.14, ctx.currentTime + startOffset);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startOffset + dur);
+            osc.frequency.setValueAtTime(freq, now + startOffset);
+            gain.gain.setValueAtTime(0.18, now + startOffset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + dur);
             osc.connect(gain);
             gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + startOffset);
-            osc.stop(ctx.currentTime + startOffset + dur);
+            osc.start(now + startOffset);
+            osc.stop(now + startOffset + dur);
           };
           playTone(880, 0, 0.16);
-          playTone(1174.66, 0.18, 0.24);
+          playTone(1174.66, 0.18, 0.18);
+          playTone(1318.51, 0.38, 0.28);
         } catch (e) { /* Ignore audio errors if blocked */ }
+      }
+
+      function triggerTimerVibration(pattern) {
+        try {
+          if (!uiState.timer.vibrateEnabled) return false;
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            return navigator.vibrate(pattern || [240, 120, 240, 120, 360]);
+          }
+        } catch (e) { /* Ignore vibration errors if unsupported */ }
+        return false;
+      }
+
+      function stopTimerVibration() {
+        try {
+          if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+            navigator.vibrate(0);
+          }
+        } catch (e) { /* Ignore */ }
       }
 
       function formatMMSS(sec) {
@@ -3442,24 +3825,36 @@
         syncDOM() {
           const bar = document.getElementById('rest-timer-bar');
           const disp = document.getElementById('timer-display');
+          const modeLabel = document.getElementById('timer-mode-label');
           const headerTxt = document.getElementById('header-timer-text');
           const startBtn = document.getElementById('btn-timer-start-pause');
+          const vibBtn = document.getElementById('btn-timer-vibrate');
           if (uiState.timer.visible) bar.classList.remove('hidden');
           else bar.classList.add('hidden');
           if (uiState.timer.finished) bar.classList.add('finished');
           else bar.classList.remove('finished');
           const formatted = formatMMSS(uiState.timer.remainSec);
           disp.textContent = formatted;
+          if (modeLabel) modeLabel.textContent = uiState.timer.modeLabel || '组间休息倒计时';
           headerTxt.textContent = uiState.timer.running ? formatted : '计时器';
           startBtn.textContent = uiState.timer.running ? '暂停' : (uiState.timer.remainSec === 0 ? '重来' : '开始');
+          if (vibBtn) {
+            vibBtn.textContent = uiState.timer.vibrateEnabled ? '震动:开' : '震动:关';
+            vibBtn.classList.toggle('btn-primary', !!uiState.timer.vibrateEnabled);
+            vibBtn.classList.toggle('btn-secondary', !uiState.timer.vibrateEnabled);
+          }
         },
-        start(seconds) {
+        start(seconds, label) {
+          unlockTimerAudio();
+          stopTimerVibration();
           if (typeof seconds === 'number' && seconds > 0) {
             uiState.timer.totalSec = seconds;
             uiState.timer.remainSec = seconds;
           } else if (uiState.timer.remainSec <= 0) {
             uiState.timer.remainSec = uiState.timer.totalSec;
           }
+          if (label) uiState.timer.modeLabel = label;
+          else if (typeof seconds === 'number') uiState.timer.modeLabel = '组间休息倒计时';
           uiState.timer.visible = true;
           uiState.timer.finished = false;
           if (uiState.timer.intervalId) clearInterval(uiState.timer.intervalId);
@@ -3473,13 +3868,18 @@
               clearInterval(uiState.timer.intervalId);
               uiState.timer.intervalId = null;
               playTimerChime();
-              showToast('休息结束！准备下一组动作');
+              triggerTimerVibration([240, 120, 240, 120, 360]);
+              const doneMsg = (uiState.timer.modeLabel && uiState.timer.modeLabel.indexOf('拉伸') !== -1)
+                ? '拉伸/热身计时结束！可换边或进入下一动作'
+                : '休息结束！准备下一组动作';
+              showToast(doneMsg);
             }
             RestTimer.syncDOM();
           }, 1000);
           this.syncDOM();
         },
         pause() {
+          stopTimerVibration();
           uiState.timer.running = false;
           if (uiState.timer.intervalId) {
             clearInterval(uiState.timer.intervalId);
@@ -3530,36 +3930,53 @@
       function openExerciseModal(exerciseId) {
         const ex = EXERCISE_MAP[exerciseId];
         if (!ex) return;
+        const isMobility = ex.muscle === 'warmup' || ex.muscle === 'stretch';
         const best = getWorkoutBestRecord(exerciseId);
         const easierEx = ex.alternatives && EXERCISE_MAP[ex.alternatives.easier];
         const harderEx = ex.alternatives && EXERCISE_MAP[ex.alternatives.harder];
         const vid = ex.video || {};
+        const biliSearchUrl = 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(vid.biliKeyword || (ex.name + ' 标准教学')) + '&order=stow';
         const biliUrl = vid.biliBv
           ? ('https://www.bilibili.com/video/' + vid.biliBv)
-          : ('https://search.bilibili.com/all?keyword=' + encodeURIComponent(vid.biliKeyword || (ex.name + ' 权威教学')));
+          : biliSearchUrl;
         const ytUrl = vid.ytId ? ('https://www.youtube.com/watch?v=' + vid.ytId) : '';
+        const hasAnyVideo = !!(vid.biliBv || vid.ytId || vid.biliKeyword);
 
-        const videoSectionHtml = vid.ytId ? (
+        const videoSectionHtml = hasAnyVideo ? (
           '<div class="video-card space-y-2">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div class="flex flex-wrap items-center gap-2">' +
-                '<span class="badge badge-primary">权威真人教学视频</span>' +
-                '<span class="fw-600 fs-13">' + escapeHtml(vid.channel) + '</span>' +
-                '<span class="badge">' + escapeHtml(vid.credentials) + '</span>' +
+                '<span class="badge badge-primary">' + (vid.biliBv ? 'B站高赞优质教学' : 'B站优选高赞检索') + '</span>' +
+                '<span class="fw-600 fs-13">' + escapeHtml(vid.biliUp || vid.channel || '哔哩哔哩精选') + '</span>' +
+                (vid.biliStats
+                  ? '<span class="badge badge-success">' + escapeHtml(vid.biliStats) + '</span>'
+                  : (vid.credentials ? '<span class="badge">' + escapeHtml(vid.credentials) + '</span>' : '')) +
               '</div>' +
             '</div>' +
-            '<div class="fs-13 fw-600">' + escapeHtml(vid.ytTitle) + '</div>' +
-            '<div class="fs-12 text-muted">精讲重点：' + escapeHtml(vid.focus) + '</div>' +
+            '<div class="fs-13 fw-600">' + escapeHtml(vid.biliTitle || vid.ytTitle || (ex.name + ' · B站高赞动作精讲')) + '</div>' +
+            (vid.focus ? '<div class="fs-12 text-muted">精讲重点：' + escapeHtml(vid.focus) + '</div>' : '') +
             '<div class="flex flex-wrap gap-2 pt-1">' +
-              '<a href="' + ytUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">YouTube 权威原片直达</a>' +
-              '<a href="' + biliUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">B站中文精讲直达</a>' +
-              (ALLOW_INLINE_YT_EMBED
+              '<a href="' + biliUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">' + (vid.biliBv ? 'B站高赞原片直达' : 'B站高赞教学直达') + '</a>' +
+              (vid.biliBv && ALLOW_INLINE_BILI_EMBED
+                ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-bili-embed" data-bili-bv="' + escapeHtml(vid.biliBv) + '" data-bili-title="' + escapeHtml(vid.biliTitle || ex.name) + '">页内展开播放 (B站)</button>'
+                : '') +
+              (vid.biliBv
+                ? '<a href="' + biliSearchUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">B站更多高赞</a>'
+                : '') +
+              (ytUrl
+                ? '<a href="' + ytUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">YouTube 原片参考</a>'
+                : '') +
+              (!vid.biliBv && vid.ytId && ALLOW_INLINE_YT_EMBED
                 ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-yt-embed" data-yt-id="' + vid.ytId + '" data-yt-title="' + escapeHtml(ex.name) + '">页内展开播放 (YouTube)</button>'
                 : '') +
             '</div>' +
-            (ALLOW_INLINE_YT_EMBED ? '<div id="yt-embed-slot" class="mt-2 hidden"></div>' : '') +
+            '<div id="video-embed-slot" class="mt-2 hidden"></div>' +
           '</div>'
         ) : '';
+
+        const modalSubtitle = isMobility
+          ? (ex.enName + ' · ' + (ex.muscle === 'warmup' ? '练前动态激活详解' : '练后深度拉伸详解') + ' & B站高赞教学')
+          : (ex.enName + ' · 动作轨迹动画与B站优先视频教学');
 
         const html =
           '<div class="space-y-3">' +
@@ -3568,12 +3985,14 @@
               '<span class="badge">' + EQUIP_LABELS[ex.equipment] + '</span>' +
               '<span class="badge">' + DIFF_LABELS[ex.difficulty] + '</span>' +
               '<span class="badge tabular">建议 ' + ex.defaultSets + '组 × ' + ex.defaultReps + '</span>' +
-              '<span class="badge tabular">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
+              (isMobility
+                ? '<span class="badge badge-success">' + (ex.muscle === 'warmup' ? '适用：练前升温防伤' : '适用：练后排酸舒缓') + '</span>'
+                : '<span class="badge tabular">历史最佳：' + escapeHtml(best.bestText) + '</span>') +
             '</div>' +
             renderExerciseMotionPlayer(ex) +
             videoSectionHtml +
             '<div>' +
-              '<h4 class="fw-600 mb-2">标准动作分步指导</h4>' +
+              '<h4 class="fw-600 mb-2">标准动作分步详解</h4>' +
               '<ol style="margin:0;padding-left:18px;" class="space-y-1 fs-13">' +
                 ex.steps.map(function (st, idx) {
                   return '<li class="step-item' + (idx === 0 ? ' step-highlight' : '') + '" data-step-idx="' + idx + '">' + escapeHtml(st) + '</li>';
@@ -3592,13 +4011,18 @@
             '</div>' +
             '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
               '<div class="flex flex-wrap gap-2">' +
-                (easierEx && easierEx.id !== ex.id ? '<button type="button" class="btn btn-sm btn-secondary" data-open-ex="' + easierEx.id + '">降阶替代：' + escapeHtml(easierEx.name) + '</button>' : '') +
-                (harderEx && harderEx.id !== ex.id ? '<button type="button" class="btn btn-sm btn-secondary" data-open-ex="' + harderEx.id + '">进阶升级：' + escapeHtml(harderEx.name) + '</button>' : '') +
+                (easierEx && easierEx.id !== ex.id ? '<button type="button" class="btn btn-sm btn-secondary" data-open-ex="' + easierEx.id + '">降阶/相关：' + escapeHtml(easierEx.name) + '</button>' : '') +
+                (harderEx && harderEx.id !== ex.id ? '<button type="button" class="btn btn-sm btn-secondary" data-open-ex="' + harderEx.id + '">进阶/搭配：' + escapeHtml(harderEx.name) + '</button>' : '') +
               '</div>' +
-              '<button type="button" class="btn btn-sm btn-primary" data-add-ex-workout="' + ex.id + '">加入今日训练</button>' +
+              '<div class="flex flex-wrap gap-2">' +
+                (isMobility
+                  ? '<button type="button" class="btn btn-sm btn-secondary" data-start-mobility-timer="' + (ex.restSec || 30) + '" data-mobility-label="' + escapeHtml(ex.muscle === 'stretch' ? '拉伸保持倒计时' : '热身激活倒计时') + '">开始 ' + (ex.restSec || 30) + 's 计时（铃声+震动）</button>'
+                  : '') +
+                '<button type="button" class="btn btn-sm btn-primary" data-add-ex-workout="' + ex.id + '">加入今日训练</button>' +
+              '</div>' +
             '</div>' +
           '</div>';
-        openModal(ex.name, ex.enName + ' · 动作轨迹动画与权威视频教学', html);
+        openModal(ex.name, modalSubtitle, html);
       }
 
       function renderMealTemplatesModalBody() {
@@ -4157,17 +4581,18 @@
                 '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
                   '<div>' +
                     '<div class="fw-600" style="font-size:15px">' + dayObj.dayName + '：' + escapeHtml(dayObj.title) + '</div>' +
-                    '<div class="fs-12 text-muted mt-1">热身：' + escapeHtml(dayObj.warmup) + ' · 有氧建议：' + escapeHtml(dayObj.cardioTip) + '</div>' +
+                    '<div class="fs-12 text-muted mt-1">有氧建议：' + escapeHtml(dayObj.cardioTip) + ' · 点击下方热身/拉伸标签可查看详解与B站高赞视频</div>' +
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
                     '<button type="button" class="btn btn-xs btn-secondary" data-toggle-plan-rest="' + previewPlan.id + ':' + selectedDayIdx + '">' + (dayObj.isRest ? '改设为训练日' : '改设为休息日') + '</button>' +
                     (!dayObj.isRest ? '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>' : '') +
                   '</div>' +
                 '</div>' +
+                renderMobilityGuidePanel(dayObj) +
 
                 (dayObj.isRest
-                  ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、拉伸和优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
-                  : '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
+                  ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、点击上方拉伸/泡沫轴详解进行放松并保证优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
+                  : '<div class="table-wrap mt-3" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
                       '<table><thead><tr><th>动作名称</th><th>目标肌群</th><th>组数 × 次数</th><th>RPE</th><th>组间休</th><th>操作</th></tr></thead><tbody>' +
                       (dayObj.exercises.length === 0
                         ? '<tr><td colspan="6" class="text-muted" style="text-align:center;">今日尚未添加动作，请在下方添加</td></tr>'
@@ -4232,8 +4657,12 @@
                 '<div class="grid grid-2 mt-3" style="gap:6px">' +
                   Object.keys(MUSCLE_LABELS).map(function (mKey) {
                     const active = f.muscle === mKey;
+                    const isMob = mKey === 'warmup' || mKey === 'stretch';
+                    const rightTxt = isMob
+                      ? (EXERCISES.filter(function (x) { return x.muscle === mKey; }).length + '动作')
+                      : ((weeklyVol[mKey] || 0) + '组');
                     return '<button type="button" class="pill' + (active ? ' active' : '') + '" data-muscle-pick="' + mKey + '" style="display:flex;justify-content:space-between;">' +
-                      '<span>' + MUSCLE_LABELS[mKey] + '</span><span class="tabular">' + weeklyVol[mKey] + '组</span></button>';
+                      '<span>' + MUSCLE_LABELS[mKey] + '</span><span class="tabular">' + rightTxt + '</span></button>';
                   }).join('') +
                 '</div>' +
               '</div>' +
@@ -4242,7 +4671,7 @@
               '<div class="space-y-3">' +
                 '<div class="card">' +
                   '<div class="grid grid-3" style="gap:10px">' +
-                    '<div class="form-group"><label class="form-label" for="ex-search">搜索动作（中/英文）</label><input id="ex-search" type="search" placeholder="如：卧推、深蹲、Squat..." class="input" value="' + escapeHtml(f.search) + '"/></div>' +
+                    '<div class="form-group"><label class="form-label" for="ex-search">搜索动作（中/英文）</label><input id="ex-search" type="search" placeholder="如：热身、拉伸、卧推、深蹲..." class="input" value="' + escapeHtml(f.search) + '"/></div>' +
                     '<div class="form-group"><label class="form-label" for="ex-equip">器械筛选</label>' +
                       '<select id="ex-equip" class="select">' +
                         '<option value="all">全部器械</option>' +
@@ -4258,12 +4687,15 @@
                         }).join('') +
                       '</select></div>' +
                   '</div>' +
-                  '<div class="fs-12 text-muted mt-2">共匹配 <strong>' + filtered.length + '</strong> 个标准动作（每个动作均含<strong>离线动态轨迹动画 + 权威视频教学</strong>）</div>' +
+                  '<div class="fs-12 text-muted mt-2">共匹配 <strong>' + filtered.length + '</strong> 个动作（含<strong>练前热身与练后拉伸详解</strong>，优先精选<strong>哔哩哔哩高赞优质教学</strong>）</div>' +
                 '</div>' +
 
                 '<div class="grid grid-2" style="gap:12px">' +
                   filtered.map(function (ex) {
-                    const ch = (ex.video && ex.video.channel) ? ex.video.channel : '权威教学';
+                    const vid = ex.video || {};
+                    const vidBadge = vid.biliBv
+                      ? ('B站高赞 · ' + (vid.biliUp || vid.channel || '精选'))
+                      : ('B站优选 · ' + (vid.channel || '高赞教学'));
                     return (
                       '<div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:10px;">' +
                         '<div>' +
@@ -4275,12 +4707,12 @@
                             '<span class="badge">' + EQUIP_LABELS[ex.equipment] + '</span>' +
                             '<span class="badge">' + DIFF_LABELS[ex.difficulty] + '</span>' +
                             '<span class="badge tabular">' + ex.defaultSets + '×' + ex.defaultReps + '</span>' +
-                            '<span class="badge badge-primary">视频教学 · ' + escapeHtml(ch) + '</span>' +
+                            '<span class="badge badge-primary">' + escapeHtml(vidBadge) + '</span>' +
                           '</div>' +
                           '<div class="fs-12 text-muted mt-2">' + escapeHtml(ex.steps[0]) + '</div>' +
                         '</div>' +
                         '<div class="flex justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
-                          '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + ex.id + '">动态图解与视频教学</button>' +
+                          '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + ex.id + '">动作详解与B站视频</button>' +
                           '<button type="button" class="btn btn-xs btn-primary" data-add-ex-workout="' + ex.id + '">+ 加入训练</button>' +
                         '</div>' +
                       '</div>'
@@ -4316,10 +4748,11 @@
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge">自由模式</div>' +
                   '<div class="fw-600 mt-2" style="font-size:15px">自由编排力量 / 有氧训练</div>' +
-                  '<div class="fs-12 text-muted mt-1">随时从动作库挑选任意动作，支持自重、哑铃、杠铃与有氧消耗计算</div>' +
+                  '<div class="fs-12 text-muted mt-1">随时从动作库挑选任意动作，支持自重、哑铃、杠铃、热身拉伸与有氧消耗计算</div>' +
                   '<div class="mt-3"><button type="button" class="btn btn-sm btn-secondary" id="btn-start-blank-workout">+ 创建空白训练</button></div>' +
                 '</div>' +
               '</div>' +
+              renderMobilityGuidePanel(todayPlan) +
             '</div>';
         } else {
           const doneSetsCount = aw.exercises.reduce(function (s, item) {
@@ -4334,6 +4767,13 @@
           const strengthKcal = Math.round(doneSetsCount * 11 + totalVol * 0.015);
           const estKcal = strengthKcal + cardioKcal;
           const elapsedMin = Math.max(1, Math.round((Date.now() - (aw.startedAt || Date.now())) / 60000));
+          const awMobilityCtx = {
+            title: aw.title,
+            isRest: false,
+            warmup: aw.warmup || todayPlan.warmup,
+            stretch: aw.stretch || todayPlan.stretch,
+            exercises: aw.exercises
+          };
 
           activeSectionHtml =
             '<div class="card">' +
@@ -4348,6 +4788,7 @@
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-finish-workout">完成并保存训练</button>' +
                 '</div>' +
               '</div>' +
+              '<div class="mb-3">' + renderMobilityGuidePanel(awMobilityCtx) + '</div>' +
 
               '<div class="space-y-3">' +
                 (aw.exercises.length === 0
@@ -4397,7 +4838,7 @@
               // Add exercise & cardio controls
               '<div class="grid grid-2 mt-3" style="gap:12px">' +
                 '<div class="card" style="padding:12px;">' +
-                  '<div class="fs-12 fw-600 mb-2">添加力量/功能动作</div>' +
+                  '<div class="fs-12 fw-600 mb-2">添加力量/热身拉伸动作</div>' +
                   '<div class="flex gap-2">' +
                     '<select id="aw-add-ex-select" class="select">' +
                       EXERCISES.filter(function (e) { return e.muscle !== 'cardio'; }).map(function (ex) {
@@ -4440,7 +4881,7 @@
                 '<div class="card-header">' +
                   '<div><h3 class="card-title">动作力量进步曲线</h3><p class="card-sub">青色实线：预估 1RM · 蓝色虚线：最大完成重量</p></div>' +
                   '<select id="history-ex-select" class="select" style="max-width:210px;">' +
-                    EXERCISES.filter(function (e) { return e.muscle !== 'cardio'; }).map(function (ex) {
+                    EXERCISES.filter(function (e) { return e.muscle !== 'cardio' && e.muscle !== 'warmup' && e.muscle !== 'stretch'; }).map(function (ex) {
                       return '<option value="' + ex.id + '"' + (uiState.historyExId === ex.id ? ' selected' : '') + '>' + escapeHtml(ex.name) + '</option>';
                     }).join('') +
                   '</select>' +
@@ -4899,6 +5340,8 @@
           id: 'w_' + Date.now(),
           date: getLocalDateStr(),
           title: day.title,
+          warmup: day.warmup || '',
+          stretch: day.stretch || '',
           startedAt: Date.now(),
           exercises: exercises,
           cardio: []
@@ -5004,7 +5447,20 @@
           return;
         }
         if (target.id === 'btn-timer-close') {
+          stopTimerVibration();
           uiState.timer.visible = false;
+          RestTimer.syncDOM();
+          return;
+        }
+        if (target.id === 'btn-timer-vibrate') {
+          uiState.timer.vibrateEnabled = !uiState.timer.vibrateEnabled;
+          if (uiState.timer.vibrateEnabled) {
+            triggerTimerVibration(60);
+            showToast('已开启计时结束震动提醒（需设备支持震动）');
+          } else {
+            stopTimerVibration();
+            showToast('已关闭计时结束震动提醒');
+          }
           RestTimer.syncDOM();
           return;
         }
@@ -5027,6 +5483,13 @@
         }
         if (target.hasAttribute('data-start-rest')) {
           RestTimer.start(Number(target.getAttribute('data-start-rest')) || 90);
+          return;
+        }
+        if (target.hasAttribute('data-start-mobility-timer')) {
+          const sec = Number(target.getAttribute('data-start-mobility-timer')) || 30;
+          const label = target.getAttribute('data-mobility-label') || '拉伸/热身倒计时';
+          RestTimer.start(sec, label);
+          showToast('已开启 ' + sec + ' 秒' + label + '（结束自动铃声+震动）');
           return;
         }
 
@@ -5443,9 +5906,30 @@
           }
           return;
         }
+        if (target.id === 'btn-toggle-bili-embed') {
+          if (!ALLOW_INLINE_BILI_EMBED) return;
+          const slot = document.getElementById('video-embed-slot');
+          if (!slot) return;
+          if (!slot.classList.contains('hidden')) {
+            slot.innerHTML = '';
+            slot.classList.add('hidden');
+            target.textContent = '页内展开播放 (B站)';
+          } else {
+            const bvid = target.getAttribute('data-bili-bv');
+            const bTitle = target.getAttribute('data-bili-title') || 'B站高赞动作教学视频';
+            slot.innerHTML =
+              '<div class="yt-embed-wrap">' +
+                '<iframe src="https://player.bilibili.com/player.html?bvid=' + encodeURIComponent(bvid) + '&page=1&high_quality=1&danmaku=0&autoplay=0" title="' + escapeHtml(bTitle) + '" scrolling="no" frameborder="no" framespacing="0" allowfullscreen="true" referrerpolicy="no-referrer"></iframe>' +
+              '</div>' +
+              '<div class="fs-12 text-muted mt-1">若移动端内嵌播放器清晰度受限，可直接点击上方「B站高赞原片直达」跳转 B站 App 观看高清原片。</div>';
+            slot.classList.remove('hidden');
+            target.textContent = '收起B站播放器';
+          }
+          return;
+        }
         if (target.id === 'btn-toggle-yt-embed') {
           if (!ALLOW_INLINE_YT_EMBED) return;
-          const slot = document.getElementById('yt-embed-slot');
+          const slot = document.getElementById('video-embed-slot');
           if (!slot) return;
           if (!slot.classList.contains('hidden')) {
             slot.innerHTML = '';
@@ -5458,7 +5942,7 @@
               '<div class="yt-embed-wrap">' +
                 '<iframe src="https://www.youtube-nocookie.com/embed/' + encodeURIComponent(ytId) + '?rel=0" title="' + escapeHtml(ytTitle) + '" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>' +
               '</div>' +
-              '<div class="fs-12 text-muted mt-1">若所在网络无法加载 YouTube 播放器，请直接点击上方「B站中文精讲直达」观看中文解说版。</div>';
+              '<div class="fs-12 text-muted mt-1">若所在网络无法加载 YouTube 播放器，请直接点击上方「B站高赞教学直达」观看中文高赞教程。</div>';
             slot.classList.remove('hidden');
             target.textContent = '收起页内播放器';
           }
