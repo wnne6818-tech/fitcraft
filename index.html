@@ -1827,6 +1827,115 @@
           breathing: '举起呼气，慢放吸气',
           mistakes: ['甩腰借力后仰把杠铃荡起来', '手肘大幅向后撤或过度前顶', '只做上半程不充分拉长二头肌'],
           alternatives: { easier: 'cable_bicep_curl', harder: 'db_bicep_curl' }
+        },
+        // 凯圣王 & 谭成义 招牌专项动作 (12)
+        {
+          id: 'incline_skull_crusher', name: '15°上斜仰卧臂屈伸（碎颅者 · 谭成义）', enName: '15° Incline Skull Crusher',
+          muscle: 'arms', secondaryMuscles: [], equipment: 'dumbbell', difficulty: 'intermediate', pattern: 'isolation',
+          defaultSets: 4, defaultReps: '12-15', restSec: 75,
+          steps: ['将哑铃凳调至 15° 微上斜，仰卧稳定肩胛，使肱三头肌长头获得更大拉长张力', '从肩屈位起始，哑铃或曲杆停在额头偏上方而非正上方，保持全程持续受力', '全程保持肘部轻微外旋对抗感，手腕竖直握紧绝不垂腕（防肘关节压痛）', '控速下放拉伸三头长头，推起至将直未直即回放，不必完全锁死肘部'],
+          breathing: '下放吸气，推起呼气',
+          mistakes: ['手腕向后下垂塌腕导致肘部刺痛', '垂直正上方举起顶部失去力臂张力', '大臂随下放来回晃动借力'],
+          alternatives: { easier: 'tricep_rope_pushdown', harder: 'db_overhead_tricep' }
+        },
+        {
+          id: 'cable_y_lateral_raise', name: '龙门架外旋 Y 字侧平举（谭成义收尾）', enName: 'External-Rotation Cable Y-Raise',
+          muscle: 'shoulders', secondaryMuscles: ['back'], equipment: 'cable', difficulty: 'intermediate', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '10+歇5s+10', restSec: 60,
+          steps: ['龙门架钢线调至胸口平齐高度，双手交叉抓握绳端，全程保持肩外旋姿态', '启动前先用三角肌预绷紧对抗负荷，再顺肩胛面斜上方呈 Y 字平举展开', '举至手臂与躯干肩胛面平齐即停，避免过度向后甩失去有效阻力', '离心慢放回位始终维持外旋张力；按谭式节奏 10 次 + 歇 5 秒 + 10 次至力竭'],
+          breathing: '外展呼气，控制回放吸气',
+          mistakes: ['未做预拉直接靠惯性把钢线甩起', '向后拉过肩胛面导致斜方肌代偿', '放回时彻底卸力让配重片相撞'],
+          alternatives: { easier: 'cable_lateral_raise', harder: 'face_pull' }
+        },
+        {
+          id: 'single_arm_cable_pulldown', name: '单手钢线高位下拉（谭成义拉日首选）', enName: 'Single-Arm Cable Lat Pulldown',
+          muscle: 'back', secondaryMuscles: ['arms'], equipment: 'cable', difficulty: 'intermediate', pattern: 'pull_vertical',
+          defaultSets: 4, defaultReps: '12/12/10/10', restSec: 90,
+          steps: ['单手抓握 D 形把手采取对握（掌心相对、手腕带勾不塌），另一手按住同侧膝盖稳住胸椎', '躯干仅微后仰坐稳、双脚踩实，切忌大幅后仰变成划船', '严格遵循谭式启动顺序：肩胛先下沉内收，再带动手肘垂直向下拉向腰侧，手只做钩子', '回放时全程对抗拉至手臂完全伸直、背阔肌充分拉长后立即启动下一次'],
+          breathing: '下拉呼气，慢放拉伸吸气',
+          mistakes: ['未沉肩直接用手臂二头硬拉', '身体过度后仰或侧歪借力', '上方不放到底导致有效行程缩水一半'],
+          alternatives: { easier: 'lat_pulldown', harder: 'pull_up' }
+        },
+        {
+          id: 'neutral_grip_pulldown', name: '双侧对握高位下拉（谭成义宽度深度）', enName: 'Neutral-Grip Lat Pulldown',
+          muscle: 'back', secondaryMuscles: ['arms'], equipment: 'cable', difficulty: 'beginner', pattern: 'pull_vertical',
+          defaultSets: 4, defaultReps: '8-12', restSec: 90,
+          steps: ['选用对握宽把（偏外侧宽度）或窄对握把（偏内侧深度），卡紧大腿垫稳住骨盆', '保持降肋收腹、核心收紧，躯干微后仰但不要过度挺胸反弓腰椎', '肩胛下压启动，将肘部顺躯干两侧向下向内夹紧至胸口下方', '控制回放拉长背阔肌即可启动下一次，不让肩关节完全脱位失控'],
+          breathing: '下拉呼气，回放吸气',
+          mistakes: ['过度挺胸导致腰椎超伸代偿', '耸肩缩脖拉下拉把', '靠身体大幅前后摆动荡起配重'],
+          alternatives: { easier: 'lat_pulldown', harder: 'single_arm_cable_pulldown' }
+        },
+        {
+          id: 'single_arm_machine_row', name: '单手器械划船（谭成义 10+5 休息暂停）', enName: 'Single-Arm Machine Row',
+          muscle: 'back', secondaryMuscles: ['arms'], equipment: 'machine', difficulty: 'intermediate', pattern: 'pull_horizontal',
+          defaultSets: 4, defaultReps: '12（第4组10+5）', restSec: 80,
+          steps: ['单手握持固定器械划船把手，另一手稳固扶住胸垫或机架，核心收紧防躯干旋转', '发力启动时先把肩膀往下推（压肩沉胛），沿背阔肌纤维走向把肘部向髋部方向拉回', '回放顺序是先让背阔肌充分向前拉长再伸直手臂，避免纯手臂空行程', '宁轻勿重不借力旋转；前 3 组留 2 次余量，第 4 组可做 10 次力竭 + 歇 5 秒 + 5 次'],
+          breathing: '后拉呼气，拉长回放吸气',
+          mistakes: ['选重过大导致扭腰甩背借力', '耸肩发力使下背阔肌完全没参与', '回放未先拉长背阔导致行程过短'],
+          alternatives: { easier: 'chest_supported_row_machine', harder: 'single_arm_db_row' }
+        },
+        {
+          id: 'flared_elbow_row', name: '坐姿开肘划船（正握上背与后束 · 谭成义）', enName: 'Flared-Elbow Pronated Seated Row',
+          muscle: 'back', secondaryMuscles: ['shoulders'], equipment: 'cable', difficulty: 'intermediate', pattern: 'pull_horizontal',
+          defaultSets: 4, defaultReps: '12-15', restSec: 75,
+          steps: ['使用宽正握长杆或马格南/T杠/海豹划船器械，正握平衡前面反手/对握的肩胛受力', '大臂外展约 60-75°（开肘）水平向胸口上方后拉，躯干保持中立或按弱项微调前倾/后仰', '这个动作不追大重量，专注肩胛骨水平后缩挤压菱形肌、中下斜方与三角肌后束的质感', '顶峰停顿 1 秒感受上背充血，随后慢速控制还原'],
+          breathing: '后拉挤压呼气，回放吸气',
+          mistakes: ['贪图大重量变成晃腰借力', '手肘夹死变回下背阔划船', '耸肩让上斜方肌接管全部张力'],
+          alternatives: { easier: 'face_pull', harder: 'barbell_row' }
+        },
+        {
+          id: 'underhand_lat_pulldown', name: '反手高位下拉（凯圣王背日核心）', enName: 'Underhand-Grip Lat Pulldown',
+          muscle: 'back', secondaryMuscles: ['arms'], equipment: 'cable', difficulty: 'beginner', pattern: 'pull_vertical',
+          defaultSets: 4, defaultReps: '12', restSec: 90,
+          steps: ['双手与肩同宽或略窄反握（掌心朝向自己）长杆，双腿稳固卡在护垫下方', '沉肩收腹、躯干微微后倾约 10-15°，让大臂自然贴近身体前侧', '肩胛下沉启动，肘部顺躯干前下方向肋骨与下胸位置拉下，充分挤压背阔肌下沿', '控制 2 秒慢放至手臂伸直拉长背阔，全程避免二头肌甩动代偿'],
+          breathing: '下拉呼气，上放吸气',
+          mistakes: ['手腕过度反折或完全靠小臂猛拉', '下放只放一半没有拉长背阔肌', '身体大幅后倒把下拉做成仰卧划船'],
+          alternatives: { easier: 'lat_pulldown', harder: 'pull_up' }
+        },
+        {
+          id: 'wall_supported_db_row', name: '靠墙哑铃划船（凯圣王防借力划船）', enName: 'Wall-Supported Dumbbell Row',
+          muscle: 'back', secondaryMuscles: ['arms'], equipment: 'dumbbell', difficulty: 'intermediate', pattern: 'pull_horizontal',
+          defaultSets: 2, defaultReps: '15', restSec: 60,
+          steps: ['背向墙壁或支撑柱站立微屈髋俯身，将臀部轻靠墙面（或单手撑墙/凳）彻底锁死骨盆与躯干', '核心收紧保持脊柱中立，单手或双手持中轻重量哑铃自然下垂拉长背阔', '保持躯干纹丝不动，沉肩后将手肘沿弧线向后上方拉至髋侧挤压背肌', '慢速下放对抗重力，彻底杜绝摇腰甩背，用高次数榨干背部细节'],
+          breathing: '拉起呼气，慢放吸气',
+          mistakes: ['离开墙面借惯性挺腰甩哑铃', '哑铃垂直上提导致二头与斜方代偿', '动作过快失去顶峰收缩'],
+          alternatives: { easier: 'chest_supported_row_machine', harder: 'single_arm_db_row' }
+        },
+        {
+          id: 'scapular_push_up', name: '肩胛俯卧撑（凯圣王胸日护肩前锯肌）', enName: 'Scapular Push-Up',
+          muscle: 'chest', secondaryMuscles: ['core', 'shoulders'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '15-20（力竭）', restSec: 45,
+          steps: ['双手撑地呈标准俯卧撑平板支撑姿态，全程锁死手肘不弯曲、核心夹臀防塌腰', '吸气时让胸口垂直微落，两侧肩胛骨平稳向脊柱中线靠拢后缩', '呼气时用力将双手推离地面，把上背推圆使肩胛骨充分前引外展，激活前锯肌', '在最高点停顿 1 秒感受肋侧前锯肌收紧，作为卧推后的肩胛功能强化收尾'],
+          breathing: '后缩下沉吸气，前引推高呼气',
+          mistakes: ['弯曲手肘做成半程普通俯卧撑', '塌腰顶臀靠腰椎上下晃动代替肩胛滑动', '耸肩缩脖导致上斜方肌紧张'],
+          alternatives: { easier: 'incline_push_up', harder: 'push_up' }
+        },
+        {
+          id: 'single_leg_rdl', name: '单腿罗马尼亚硬拉（凯圣王/谭成义腿日开场）', enName: 'Single-Leg Romanian Deadlift',
+          muscle: 'legs', secondaryMuscles: ['core'], equipment: 'dumbbell', difficulty: 'intermediate', pattern: 'hinge',
+          defaultSets: 3, defaultReps: '12/侧', restSec: 60,
+          steps: ['单脚全脚掌踩实、脚趾抓地建立足弓，支撑腿微屈膝，对侧手或双手持轻中哑铃', '以髋关节为轴缓慢前倾（躯干与后腿呈一条直线），绝不弯腰拱背去够地面', '谭式关键点：抬起的后腿必须主动微内收，防止骨盆外翻与躯干旋转卸压', '屈髋到腘绳肌紧绷上限即停（动作质量优先于幅度），臀部发力稳稳站起'],
+          breathing: '前倾吸气，蹬地站起呼气',
+          mistakes: ['后腿向外撇导致骨盆翻转、腰椎受压', '为摸地面强行弓背弯腰', '支撑脚晃动塌足弓'],
+          alternatives: { easier: 'db_romanian_deadlift', harder: 'romanian_deadlift' }
+        },
+        {
+          id: 'barbell_front_squat', name: '杠铃颈前深蹲（谭成义股四主导主项）', enName: 'Barbell Front Squat',
+          muscle: 'legs', secondaryMuscles: ['core'], equipment: 'barbell', difficulty: 'advanced', pattern: 'squat',
+          defaultSets: 4, defaultReps: '8-10', restSec: 120,
+          steps: ['将杠铃稳放于锁骨与三角肌前束凹槽处，肘部尽可能高抬（可用举重握或交叉抱肩握）', '负荷前置强迫上身更直立，大幅降低下背剪切力，将刺激高度集中于股四头肌', '深吸腹压，屈髋屈膝同步下蹲至少至大腿平行地面，保持骨盆中立不出现“屁股眨眼”', '脚掌三点发力垂直蹬起，全程维持高肘不塌胸；腕/胸椎受限者可用高脚杯深蹲无缝替代'],
+          breathing: '顶端深吸屏息下蹲，站起过半呼气',
+          mistakes: ['手肘下垂导致杠铃前滚、上背圆背', '下蹲过深引发骨盆后倾翻转', '膝盖内扣或脚跟离地'],
+          alternatives: { easier: 'goblet_squat', harder: 'barbell_back_squat' }
+        },
+        {
+          id: 'back_extension_45', name: '山羊挺身 / 45°罗马椅背伸（谭成义腿日收尾）', enName: '45° Back Extension',
+          muscle: 'legs', secondaryMuscles: ['back'], equipment: 'bodyweight', difficulty: 'beginner', pattern: 'hinge',
+          defaultSets: 3, defaultReps: '15-20', restSec: 60,
+          steps: ['调整罗马椅软垫高度，使髂前上棘刚好位于垫子边缘，为髋关节充分折叠留出空间', '全程保持脊柱中立微收下巴，以髋关节为转动轴缓慢俯身向下拉长臀部与腘绳肌', '启动时主动夹紧臀大肌与大腿后侧将躯干拉回与下肢成一直线，切忌靠腰椎过度反弓后仰', '作为大重量腿日收尾，用自重或轻抱片高次数补充后侧链耐力并温和减压腰椎'],
+          breathing: '下放吸气，夹臀抬起呼气',
+          mistakes: ['垫子过高卡住腹部变成弯腰屈脊柱', '顶部过度反弓后仰挤压腰椎小关节', '靠惯性上下弹振而非臀腘收缩'],
+          alternatives: { easier: 'glute_bridge', harder: 'romanian_deadlift' }
         }
       ];
 
@@ -1837,43 +1946,43 @@
         // Chest (9)
         barbell_bench_press: { biliBv: 'BV1y24y1k7YT', biliTitle: '5个步骤教你如何做一个标准的杠铃卧推', biliUp: 'UP健身', biliStats: 'B站高赞精讲', ytId: 'vcBig73ojpE', ytTitle: 'How To Get A Huge Bench Press with Perfect Technique', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '沉肩起桥、45°肘角与J字形杠铃轨迹精讲', biliKeyword: '平板杠铃卧推 标准教学 动作详解' },
         dumbbell_bench_press: { biliBv: 'BV1LM411z7sS', biliTitle: '健身动作教程｜哑铃卧推｜练胸推荐！', biliUp: 'ALEX健身频道', biliStats: '7.4万+播 · 2491赞', ytId: 'f0hOKO_eD-Q', ytTitle: 'Dumbbell Press Master Class', channel: 'Renaissance Periodization', credentials: '运动生理学博士 Dr. Mike Israetel', focus: '底部深度拉伸与顶峰稳定控制的哑铃推胸细节', biliKeyword: '哑铃卧推 标准教学 练胸' },
-        incline_dumbbell_press: { ytId: '0f6-uCUKqgA', ytTitle: 'Incline Dumbbell Press BETTER | Targeting The Muscle Series', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '上斜角度选择、护肩肘位与上胸孤立发力', biliKeyword: '上斜哑铃卧推 教学 上胸' },
+        incline_dumbbell_press: { ytId: '0f6-uCUKqgA', ytTitle: 'Incline Dumbbell Press BETTER | Targeting The Muscle Series', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '上斜角度选择、护肩肘位与上胸孤立发力', biliKeyword: '上斜哑铃卧推 谭成义 手腕内扣 教学' },
         incline_barbell_press: { biliBv: 'BV1Vp4y1i7S4', biliTitle: '上斜杠铃卧推的基础教程，小白必看！', biliUp: 'B站高赞精选', biliStats: 'B站高赞教程', ytId: 'kQtx01Qz6s8', ytTitle: 'Incline Bench Press: A Simple Tutorial', channel: 'Strength Tutorial', credentials: '力量举与上肢推力动作精讲', focus: '上斜杠铃落点锁骨下方与稳定起杠技巧', biliKeyword: '上斜杠铃卧推 标准动作 教学' },
         cable_chest_fly: { biliBv: 'BV1sW411X7Rg', biliTitle: '龙门架绳索夹胸动作详解', biliUp: 'B站高赞精选', biliStats: 'B站经典高赞', ytId: 'kEDraCFRgrI', ytTitle: 'RP Cable Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '恒定张力下弧线环抱夹胸与慢速离心拉伸', biliKeyword: '龙门架绳索夹胸 标准教学' },
         push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（3种水平都安排！）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '从物理治疗视角讲解肩胛韵律、核心防塌腰与阶梯进阶', biliKeyword: '标准俯卧撑 教学 动作纠错' },
         incline_push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（含新手上斜降阶）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups (含上斜降阶)', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '通过抬高双手高度安全建立标准推胸与核心稳定模式', biliKeyword: '上斜俯卧撑 新手教学 胸肌发力' },
-        pec_deck_fly: { ytId: 'O-OBCfyh9Fw', ytTitle: 'Pec Deck Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '座椅高度调节、沉肩与胸大肌全程拉伸技巧', biliKeyword: '蝴蝶机夹胸 标准动作 教学' },
-        weighted_dip: { ytId: 'yN6Q1UI_xkE', ytTitle: 'How To Do Dips For A Bigger Chest and Shoulders (Fix Mistakes!)', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '前倾角度控制、安全下放深度与护肩避坑指南', biliKeyword: '双杠臂屈伸 练胸 教学' },
+        pec_deck_fly: { ytId: 'O-OBCfyh9Fw', ytTitle: 'Pec Deck Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '座椅高度调节、沉肩与胸大肌全程拉伸技巧', biliKeyword: '蝴蝶机夹胸 凯圣王 标准动作 教学' },
+        weighted_dip: { ytId: 'yN6Q1UI_xkE', ytTitle: 'How To Do Dips For A Bigger Chest and Shoulders (Fix Mistakes!)', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '前倾角度控制、安全下放深度与护肩避坑指南', biliKeyword: '双杠臂屈伸 谭成义 下胸 教学' },
         // Back (7)
         lat_pulldown: { biliBv: 'BV1aE41127xC', biliTitle: '【健身领域】：《从入门到高手》手把手教你高位下拉 | 新手教学', biliUp: 'FE健身干货百科书', biliStats: 'B站高赞精讲', ytId: 'VXKfH6ciEBI', ytTitle: 'Improve Your Lat Pulldown For Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '先沉肩启动、肘部向下带动背阔肌的精准发力感', biliKeyword: '高位下拉 背阔肌发力 教学' },
         pull_up: { biliBv: 'BV1zY4y1f7gX', biliTitle: '4个步骤帮你完成更多的引体向上', biliUp: 'UP健身', biliStats: 'B站高赞教程', ytId: 'Hdc7Mw6BIEE', ytTitle: 'The Best Way To Do Pull Ups For A Wide Back', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '握距选择、胸口找杠轨迹与避免手臂代偿的科学细节', biliKeyword: '引体向上 标准教学 练背' },
         barbell_row: { ytId: '6FZHJGzMFEc', ytTitle: 'Barbell Bent Over Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '俯身髋铰链固定、拉向肚脐轨迹与中背部挤压', biliKeyword: '俯身杠铃划船 教学 背部厚度' },
         single_arm_db_row: { ytId: 'k2kVniB5eQI', ytTitle: 'RP 1-Arm Dumbbell Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '弧线拉向髋部与单侧背阔肌充分延展技巧', biliKeyword: '单臂哑铃划船 背阔肌发力 教学' },
-        seated_cable_row: { ytId: '7o2oolbmzeI', ytTitle: 'How To: Seated Cable Low-Row || PERFECT FORM', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '挺胸不晃腰、肩胛后缩夹背的标准坐姿划船', biliKeyword: '坐姿绳索划船 标准动作 教学' },
+        seated_cable_row: { ytId: '7o2oolbmzeI', ytTitle: 'How To: Seated Cable Low-Row || PERFECT FORM', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '挺胸不晃腰、肩胛后缩夹背的标准坐姿划船', biliKeyword: '坐姿绳索划船 谭成义 标准动作 教学' },
         face_pull: { ytId: 'ljgqer1ZpXg', ytTitle: 'STOP F*cking Up Face Pulls (PROPER FORM!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '杰夫大师经典面拉纠错：外旋优先、改善圆肩与保护肩袖', biliKeyword: '绳索面拉 杰夫 ATHLEAN-X 教学' },
         band_pulldown: { biliBv: 'BV18z4y1S7S4', biliTitle: '帅soserious｜10分钟高效家庭背部训练（全程跟随）', biliUp: '帅soserious', biliStats: 'B站高赞居家练背', ytId: 'b_eislFFVhk', ytTitle: 'The ONLY 2 Exercises You Need For A Wide Back', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '居家弹力带与垂直下拉的背阔肌募集核心要点', biliKeyword: '居家弹力带下拉 练背 教学' },
         // Legs (10)
-        barbell_back_squat: { biliBv: 'BV1KJ411P7tM', biliTitle: '【Jeff】最佳的深蹲站距与动作解析', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞深蹲精讲', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '从站距、足弓三点支撑到核心腹压的深蹲全景纠错', biliKeyword: '杠铃深蹲 教学 护膝' },
+        barbell_back_squat: { biliBv: 'BV1KJ411P7tM', biliTitle: '【Jeff】最佳的深蹲站距与动作解析', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞深蹲精讲', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '从站距、足弓三点支撑到核心腹压的深蹲全景纠错', biliKeyword: '杠铃深蹲 凯圣王 教学 护膝' },
         goblet_squat: { ytId: 'MeIiIdhvXT4', ytTitle: 'How To: Goblet Squat', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '前置负重自动矫正上半身姿态的新手最佳深蹲示范', biliKeyword: '高脚杯深蹲 哑铃深蹲 教学' },
         bodyweight_squat: { biliBv: 'BV17qUhBuENp', biliTitle: '简洁易懂的完美深蹲指南', biliUp: 'B站高赞精选', biliStats: 'B站高赞教程', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '屈髋屈膝同步、膝盖顺脚尖打开的徒手深蹲要领', biliKeyword: '徒手深蹲 标准动作 防膝痛 教学' },
-        romanian_deadlift: { biliBv: 'BV1ku411T7N5', biliTitle: '如何学会做一个标准硬拉！', biliUp: '帅soserious', biliStats: '33.2万+播 · 高赞', ytId: 'aHEg-DDo4fY', ytTitle: 'The Great Deadlift Showdown: SLDL vs RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '精准区分罗马尼亚硬拉屈髋轨迹，高效刺激臀腿后链', biliKeyword: '罗马尼亚硬拉 RDL 标准教学' },
+        romanian_deadlift: { biliBv: 'BV1ku411T7N5', biliTitle: '如何学会做一个标准硬拉！', biliUp: '帅soserious', biliStats: '33.2万+播 · 高赞', ytId: 'aHEg-DDo4fY', ytTitle: 'The Great Deadlift Showdown: SLDL vs RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '精准区分罗马尼亚硬拉屈髋轨迹，高效刺激臀腿后链', biliKeyword: '罗马尼亚硬拉 谭成义 RDL 标准教学' },
         db_romanian_deadlift: { biliBv: 'BV19TYozSE4V', biliTitle: '练臀王牌动作，罗马尼亚硬拉细节详解', biliUp: 'Ariel_宇', biliStats: 'B站高赞细讲', ytId: 'cg1pBJrJc-w', ytTitle: 'Dumbbell RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '哑铃贴腿下放与臀部向后推墙的居家/健身房标准示范', biliKeyword: '哑铃罗马尼亚硬拉 练臀腿 教学' },
-        bulgarian_split_squat: { ytId: 'jNihW0WDIL4', ytTitle: 'Split Squat', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节', biliKeyword: '保加利亚分腿蹲 教学 练臀腿' },
+        bulgarian_split_squat: { ytId: 'jNihW0WDIL4', ytTitle: 'Split Squat', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节', biliKeyword: '保加利亚分腿蹲 谭成义 凯圣王 教学' },
         reverse_lunge: { ytId: 'n8q1hQMw4xE', ytTitle: 'How To: Barbell Reverse Lunge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '膝盖友好的向后撤步箭步蹲重心与垂直下蹲控制', biliKeyword: '向后箭步蹲 标准动作 教学' },
         leg_press: { ytId: 'K5n2vg3oZa4', ytTitle: 'How to PROPERLY Leg Press (FIX YOUR FORM NOW)', channel: 'Strength Form Guide', credentials: '下肢机械动作防伤专项精讲', focus: '脚位高低调节、不锁死膝盖与防下背卷起离开靠背', biliKeyword: '倒蹬机腿举 标准动作 护膝教学' },
         glute_bridge: { biliBv: 'BV1kF411F7YG', biliTitle: '臀腿塑形王牌动作，臀桥教学。拒绝无效训练！', biliUp: 'B站高赞精选', biliStats: 'B站高赞臀桥教学', ytId: '8bbE64NuDTU', ytTitle: 'How To: Glute Bridge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '骨盆后倾收肋、顶峰夹臀停顿且杜绝顶腰代偿', biliKeyword: '臀桥 臀冲 标准动作 不酸腰 教学' },
         standing_calf_raise: { ytId: 'GwDETugnvY8', ytTitle: 'HOW TO ACTUALLY GROW STUBBORN CALVES', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '利用底部充分拉伸停顿打破小腿顽固增长瓶颈', biliKeyword: '站姿提踵 小腿训练 教学' },
         // Shoulders (6)
         ohp_barbell: { ytId: 'GGpArq725ls', ytTitle: 'Overhead Pressing Optimized For Muscle Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手腕中立、收紧臀腹防折腰的垂直推举全流程详解', biliKeyword: '站姿杠铃推举 教学 护腰护肩' },
-        db_shoulder_press: { ytId: 'HzIiNhHhhtA', ytTitle: 'Seated Dumbbell Shoulder Press', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '坐姿哑铃推肩 教学' },
+        db_shoulder_press: { ytId: 'HzIiNhHhhtA', ytTitle: 'Seated Dumbbell Shoulder Press', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '坐姿哑铃推肩 凯圣王 教学' },
         pike_push_up: { ytId: 'DG-NcMnfZ_0', ytTitle: 'Instant Pike Push-Up Fix (Do More Reps)', channel: 'FitnessFAQs', credentials: '物理治疗师 Daniel Vadnal · 权威徒手教练', focus: '头顶向前探出成三角形轨迹的居家推肩核心修正', biliKeyword: '派克俯卧撑 居家练肩 教学' },
         db_lateral_raise: { ytId: 'OuG1smZTsQQ', ytTitle: 'Lateral Raise', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手肘微屈向两侧远端延伸，精准孤立三角肌中束', biliKeyword: '哑铃侧平举 不耸肩 教学' },
-        cable_lateral_raise: { ytId: 'ENsp0DEryrM', ytTitle: 'Which Raise is BEST for Bigger Shoulders (THIS ONE!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '绳索侧平举 杰夫 教学' },
+        cable_lateral_raise: { ytId: 'ENsp0DEryrM', ytTitle: 'Which Raise is BEST for Bigger Shoulders (THIS ONE!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '绳索侧平举 单手侧平举 凯圣王 教学' },
         reverse_db_fly: { ytId: 'cyihFNmsq-A', ytTitle: 'Reverse Fly', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '小重量向两侧划弧打开，精准激活薄弱肩后束', biliKeyword: '俯身哑铃飞鸟 肩后束 教学' },
         // Arms (4)
         db_bicep_curl: { ytId: 'iixND1P2lik', ytTitle: 'Alternating Dumbbell Curl', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '固定大臂位置、底部完全伸展并伴随前臂旋后发力', biliKeyword: '哑铃二头弯举 教学' },
         hammer_curl: { ytId: '1Quc_tOv97I', ytTitle: 'Hammer Curl', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '对握中立位强化肱肌与前臂肱桡肌，增加手臂立体厚度', biliKeyword: '锤式弯举 肱肌 二头肌 教学' },
-        tricep_rope_pushdown: { ytId: 'REWv05om0ho', ytTitle: 'Stop Doing Tricep Pushdowns Like This!', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '锁定大臂贴身、底部适度分绳挤压三头肌外侧头', biliKeyword: '绳索下压 练三头 杰夫 教学' },
+        tricep_rope_pushdown: { ytId: 'REWv05om0ho', ytTitle: 'Stop Doing Tricep Pushdowns Like This!', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '锁定大臂贴身、底部适度分绳挤压三头肌外侧头', biliKeyword: '龙门架直杆下压 绳索下压 练三头 教学' },
         db_overhead_tricep: { ytId: '2A77zKWdAN4', ytTitle: '11 Overhead Tricep Extension Mistakes', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '高举过头充分预拉三头肌长头，循证增肌效率最高动作之一', biliKeyword: '颈后臂屈伸 三头长头 教学' },
         // Core (5)
         plank_hold: { biliBv: 'BV1MZ4y1p7SQ', biliTitle: '【Jeff】核心训练组合（2个动作练出平衡核心！）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞核心精讲', ytId: '4hHtTUop5JU', ytTitle: 'The Most EFFECTIVE Way to Get Abs', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '夹臀收肋骨盆微后倾的高张力平板支撑发力原理', biliKeyword: '平板支撑 标准动作 不腰疼 教学' },
@@ -1912,10 +2021,23 @@
         hack_squat_machine: { channel: 'B站高赞器械教学', credentials: '下肢固定器械精讲', focus: '站距与踏板脚位决定股四头刺激，全程防屁股眨眼', biliKeyword: '哈克深蹲机 标准动作 练腿 教学' },
         leg_extension_machine: { channel: 'B站高赞器械教学', credentials: '股四头肌孤立器械精讲', focus: '膝轴心对齐、顶峰停顿 1 秒与慢放护膝技巧', biliKeyword: '坐姿腿屈伸 股四头肌 标准动作 教学' },
         seated_leg_curl_machine: { channel: 'B站高赞器械教学', credentials: '腘绳肌孤立器械精讲', focus: '大腿压垫锁死骨盆、全幅度勾腿防代偿', biliKeyword: '坐姿腿弯举 俯卧腿弯举 腘绳肌 教学' },
-        cable_bicep_curl: { channel: 'B站高赞器械教学', credentials: '龙门架手臂恒定张力精讲', focus: '大臂贴身与底部拉长位恒定张力发力演示', biliKeyword: '龙门架 绳索弯举 二头肌 教学' },
-        cable_crunch: { channel: 'B站高赞器械教学', credentials: '龙门架负重练腹精讲', focus: '区分“脊柱卷曲”与“直背磕头”的核心诀窍', biliKeyword: '跪姿绳索卷腹 龙门架 练腹肌 教学' },
-        barbell_deadlift: { channel: 'B站高赞三大项精讲', credentials: '力量举与综合力量教学', focus: '杠铃贴胫骨、拉紧空隙与腹压锁死腰椎完整步骤', biliKeyword: '传统硬拉 杠铃硬拉 标准动作 教学' },
-        ez_bar_curl: { channel: 'B站高赞自由重量教学', credentials: '经典手臂自由重量精讲', focus: '曲杆护腕握距、防甩腰借力与顶峰挤压示范', biliKeyword: '曲杆弯举 杠铃二头弯举 标准动作 教学' }
+        cable_bicep_curl: { channel: '凯圣王 × 谭成义 B站三分化精讲', credentials: '自然健美冠军谭成义 & 凯圣王联合示范', focus: '大臂微前倾固定、底部微屈维持恒定张力与竖腕勾起技巧', biliKeyword: '凯圣王 谭成义 钢线二头弯举 教学' },
+        cable_crunch: { channel: '凯圣王 B站三分化核心精讲', credentials: '凯圣王经典腹肌动作教学', focus: '区分“脊柱卷曲”与“直背磕头”的核心诀窍', biliKeyword: '凯圣王 龙门架 跪姿绳索卷腹 教学' },
+        barbell_deadlift: { channel: '凯圣王 B站力量基础精讲', credentials: '三大项力量训练标准教学', focus: '杠铃贴胫骨、拉紧空隙与腹压锁死腰椎完整步骤', biliKeyword: '凯圣王 传统硬拉 杠铃硬拉 教学' },
+        ez_bar_curl: { channel: 'B站高赞自由重量教学', credentials: '经典手臂自由重量精讲', focus: '曲杆护腕握距、防甩腰借力与顶峰挤压示范', biliKeyword: '曲杆弯举 杠铃二头弯举 凯圣王 教学' },
+        // 凯圣王 & 谭成义 招牌专项动作 (12)
+        incline_skull_crusher: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 推日 15°仰卧臂屈伸精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '15°微上斜凳拉满三头长头、肘外旋对抗与竖腕防肘痛要点', biliKeyword: '谭成义 凯圣王 仰卧臂屈伸 碎颅者 教学' },
+        cable_y_lateral_raise: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 外旋 Y 字侧平举精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '胸口高度外旋预拉、肩胛面停止与 10+歇5秒+10 力竭节奏', biliKeyword: '谭成义 凯圣王 Y字侧平举 外旋 教学' },
+        single_arm_cable_pulldown: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 单手钢线下拉精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '单侧行程多15%-20%、按膝稳胸椎与肩胛先下沉再动肘精髓', biliKeyword: '谭成义 凯圣王 单手钢线下拉 练背 教学' },
+        neutral_grip_pulldown: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 对握高位下拉精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '宽/窄对握选把思路与降肋收腹防反弓腰椎核心控制', biliKeyword: '谭成义 对握高位下拉 练背 教学' },
+        single_arm_machine_row: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 单手器械划船精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '先压肩再后拉、先拉长背阔再动手与第4组 10+5 休息暂停法则', biliKeyword: '谭成义 凯圣王 单手器械划船 练背 教学' },
+        flared_elbow_row: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 正握开肘划船精讲', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '正握开肘平衡肩胛受力，轻重量专注上背与肩后束挤压质感', biliKeyword: '谭成义 开肘划船 上背 教学' },
+        underhand_lat_pulldown: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王三分化系列 · 反手高位下拉教学', biliUp: '凯圣王', biliStats: 'B站高赞三分化教学', channel: '凯圣王', credentials: 'B站头部科学健身与运动营养UP主', focus: '与肩同宽反握贴身下拉，深度募集背阔肌下沿并减少肩部不适', biliKeyword: '凯圣王 反手高位下拉 练背 教学' },
+        wall_supported_db_row: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王三分化系列 · 靠墙哑铃划船防借力教学', biliUp: '凯圣王', biliStats: 'B站高赞三分化教学', channel: '凯圣王', credentials: 'B站头部科学健身与运动营养UP主', focus: '靠墙固定骨盆彻底杜绝摇腰甩背，用高次数精准孤立背阔肌', biliKeyword: '凯圣王 靠墙哑铃划船 练背 教学' },
+        scapular_push_up: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王三分化系列 · 肩胛俯卧撑强化前锯肌教学', biliUp: '凯圣王', biliStats: 'B站高赞三分化教学', channel: '凯圣王', credentials: 'B站头部科学健身与运动营养UP主', focus: '直臂锁定肩胛前引后缩，强化前锯肌与肩胛稳定性预防卧推肩痛', biliKeyword: '凯圣王 肩胛俯卧撑 前锯肌 护肩 教学' },
+        single_leg_rdl: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 腿日单腿硬拉教学', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '腿日开场先用单侧唤醒髋稳定，后腿主动内收防止躯干旋转', biliKeyword: '谭成义 凯圣王 单腿硬拉 练腿 教学' },
+        barbell_front_squat: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 颈前深蹲与高脚杯退阶', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '负荷前置强迫躯干直立、大幅减压下背并精准轰炸股四头肌', biliKeyword: '谭成义 凯圣王 颈前深蹲 练腿 教学' },
+        back_extension_45: { biliBv: 'BV1hjUVYJE8X', biliTitle: '凯圣王×谭成义三分化系列 · 山羊挺身腿日收尾', biliUp: '凯圣王 / 谭成义', biliStats: 'B站千万级三分化系列', channel: '凯圣王 × 谭成义', credentials: 'B站头部科学健身UP主 × 自然健美双冠军', focus: '髂前上棘卡垫沿、以髋为轴臀腘拉起，收尾补耐力兼温和放松腰椎', biliKeyword: '谭成义 山羊挺身 罗马椅 臀腿 教学' }
       };
 
       const EXERCISE_MAP = Object.create(null);
@@ -2784,6 +2906,318 @@
               ]
             },
             { dayName: '周日', title: '完全休息日', isRest: true, warmup: '无', cardioTip: '充足睡眠 ≥ 8 小时', stretch: '轻松伸展', exercises: [] }
+          ]
+        },
+        {
+          id: 'ks_tcy_ppl_6',
+          name: '凯圣王 × 谭成义 · 联名神仙三分化（推/拉/腿 15动作）',
+          subtitle: '练三休一 · 6练/周 · 单侧排雷+RPE 8 控疲劳+双渐进超负荷 · 增肌/重组王牌',
+          creatorTag: 'B站 凯圣王 × 谭成义 联名复刻',
+          creatorKey: 'ks_tcy',
+          sourceUrl: 'https://www.bilibili.com/video/BV1hjUVYJE8X/',
+          sourceLabel: '去B站看 凯圣王×谭成义 三分化原系列 ↗',
+          daysPerWeek: 6,
+          equipLabel: '商业健身房（自由重量+钢线/单侧器械）',
+          match: { goals: ['lean_bulk', 'fast_bulk', 'recomp', 'std_cut'], levels: ['intermediate', 'advanced'], days: [5, 6], equip: ['gym', 'gym_free'] },
+          rationale: '复刻 B 站播放破千万的「凯圣王 × 谭成义联合三分化」：采用推/拉/腿/休循环，每部位每周高效刺激 2 次、单次 15–19 组有效容量。推日注重手腕内扣与下胸轨迹，拉日采用单侧钢线/器械拉开 15–20% 额外行程，腿日先用单腿动作唤醒髋稳定再进双侧负重，兼顾自然健美纬度与关节长寿。',
+          progressionRule: '谭式双渐进法则：同一重量先把各组目标次数全部做满（如 6/6/6/5/5 → 6/6/6/6/6），达标后再加重 2.5kg；日常主组严守 RPE 8（留 2 次余量），仅在指定末尾组用 10+歇5秒+5/10 冲击力竭。',
+          cardioStrategy: '增肌/重组期每日维持 7000–9000 步即可；减脂期在推/拉日练后加 15–20 分钟爬坡快走（Zone 2），避免高冲击有氧干扰腿日恢复。',
+          coachPrinciples: [
+            { title: '1. RPE 8 原则（不每组榨干）', text: '把大部分有效组控制在 RPE 8（留 2 次余量），只留 1–2 组末尾冲击力竭，避免神经与关节过早透支，长期周有效容量反而更高。' },
+            { title: '2. 5 分钟热身三步曲', text: '每次开练前必做：弹力带绕肩 30 次 → 空杆动作找轨迹 20 次 → 目标肌群轻重量激活组 15 次，跳过这 5 分钟往往要用伤痛加倍偿还。' },
+            { title: '3. 单侧动作排雷价值', text: '拉日与腿日均以单侧开场（单手钢线下拉、单手划船、单腿硬拉、保加利亚蹲），暴露双侧发力掩盖的代偿并延长背阔/臀腿有效行程。' },
+            { title: '4. 先满次数再加 2.5kg', text: '不盲目每节课硬加杠铃片；先用标准离心与顶峰控制把该重量所有组次数打满，再稳步加重 2.5kg，三个月稳步突破平台。' }
+          ],
+          days: [
+            {
+              dayName: '周一', title: '推日 A（胸 + 肩中/后束 + 三头）', isRest: false,
+              warmup: '弹力带绕肩30次 + 空杆卧推20次 + 轻重量胸激活15次',
+              cardioTip: '减脂期可加 15 分钟爬坡快走',
+              stretch: '胸大肌门框拉伸 + 三头长头拉伸',
+              exercises: [
+                { exerciseId: 'barbell_bench_press', sets: 4, reps: '15热身→12-10-8', rpe: 8, restSec: 90, note: '谭式C型蹬法+高压锅微吐气；下放2秒推起1秒，不力竭' },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '12', rpe: 8, restSec: 90, note: '45°凳角；谭式精髓「手腕微微内扣」，顶端提前1-2cm回放维持张力' },
+                { exerciseId: 'weighted_dip', sets: 4, reps: '12（可力竭）', rpe: 9.5, restSec: 90, note: '腿在前髋在后微后倾主打下胸；推要收紧、放可少放不贪全幅度' },
+                { exerciseId: 'incline_skull_crusher', sets: 4, reps: '12-15', rpe: 8.5, restSec: 75, note: '15°微上斜拉满三头长头；肘部外旋对抗，竖腕握紧绝不垂腕' },
+                { exerciseId: 'cable_y_lateral_raise', sets: 3, reps: '10+歇5s+10', rpe: 9.5, restSec: 60, note: '钢线齐胸全程外旋预拉启动，至肩胛面即停，双侧做完算1组' }
+              ]
+            },
+            {
+              dayName: '周二', title: '拉日 A（背阔宽度/厚度 + 后束 + 二头）', isRest: false,
+              warmup: '弹力带肩袖外旋与绕肩30次 + 轻重量下拉激活15次',
+              cardioTip: '步数达标即可，保护次日腿训精力',
+              stretch: '背阔肌悬吊/门框拉伸 + 胸椎猫牛放松',
+              exercises: [
+                { exerciseId: 'single_arm_cable_pulldown', sets: 4, reps: '12/12/10/10', rpe: 8.5, restSec: 90, note: '对握按膝稳胸椎，肩胛先下沉内收再动肘；第4组10次力竭+歇5s+5次' },
+                { exerciseId: 'neutral_grip_pulldown', sets: 4, reps: '12→8加重', rpe: 8, restSec: 90, note: '宽对握偏宽度/窄对握偏深度；降肋收腹不过分挺胸反弓腰' },
+                { exerciseId: 'single_arm_machine_row', sets: 4, reps: '12（第4组10+5）', rpe: 8.5, restSec: 80, note: '肩膀往下推再后拉，回放先拉长背阔再动手；宁轻勿重不扭腰' },
+                { exerciseId: 'flared_elbow_row', sets: 4, reps: '12-15', rpe: 8, restSec: 75, note: '正握开肘平衡前三个反/对握动作；不追重量只追肩胛挤压质感' },
+                { exerciseId: 'cable_bicep_curl', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60, note: '大臂微前倾固定，手臂微屈即保持恒定张力，手腕勾起不塌腕' }
+              ]
+            },
+            {
+              dayName: '周三', title: '腿日 A（先单侧唤醒稳定 → 后双侧重训）', isRest: false,
+              warmup: '髋踝动态灵活5分钟 + 臀桥/徒手深蹲激活15次',
+              cardioTip: '练后低强度慢走 10 分钟排酸',
+              stretch: '臀腿深度拉伸 + 股四头与小腿拉伸',
+              exercises: [
+                { exerciseId: 'single_leg_rdl', sets: 3, reps: '12/侧', rpe: 8, restSec: 60, note: '全脚掌抓地、以髋为轴转动不弯腰；后腿必须内收防躯干旋转' },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '10/侧', rpe: 8, restSec: 75, note: '重心90%压前腿、膝对脚尖，每下可换气不憋气，蹬地站起' },
+                { exerciseId: 'barbell_front_squat', sets: 4, reps: '8-10', rpe: 8, restSec: 120, note: '负荷前置减压下背、专注股四；受限者可用高脚杯深蹲无缝替代' },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '10-12', rpe: 8, restSec: 90, note: '微屈膝锁定、臀向后关门，慢放离心「像呵护珍宝一样下放杠铃」' },
+                { exerciseId: 'back_extension_45', sets: 3, reps: '15-20', rpe: 8, restSec: 60, note: '髂前上棘卡垫沿、以髋为轴臀腘拉起，补充后链耐力并减压腰椎' }
+              ]
+            },
+            {
+              dayName: '周四', title: '主动恢复日（练三休一 · 神经与关节修复）', isRest: true,
+              warmup: '泡沫轴滚压大腿/背阔 + 猫牛式',
+              cardioTip: '户外散步 8000–10000 步',
+              stretch: '全身舒缓拉伸 15 分钟',
+              exercises: []
+            },
+            {
+              dayName: '周五', title: '推日 B（第二轮高频巩固 · 冲击渐进次数）', isRest: false,
+              warmup: '弹力带绕肩30次 + 空杆卧推20次 + 轻重量胸激活15次',
+              cardioTip: '减脂期可加 15 分钟爬坡快走',
+              stretch: '胸大肌与肩前束拉伸',
+              exercises: [
+                { exerciseId: 'barbell_bench_press', sets: 4, reps: '12-10-8', rpe: 8, restSec: 90, note: '对比周一记录，争取多做1次或稳步+2.5kg；维持胸廓高压锅张力' },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '12', rpe: 8, restSec: 90, note: '45°上斜手腕微内扣，下放向远处拉伸，顶峰不完全锁死' },
+                { exerciseId: 'weighted_dip', sets: 4, reps: '12（可力竭）', rpe: 9.5, restSec: 90, note: '身体后倾主打下胸，保护肩胛控制底线不盲目下沉过深' },
+                { exerciseId: 'incline_skull_crusher', sets: 4, reps: '12-15', rpe: 8.5, restSec: 75, note: '15°上斜额头偏上起始，肘外旋对抗、竖腕护肘' },
+                { exerciseId: 'cable_y_lateral_raise', sets: 3, reps: '10+歇5s+10', rpe: 9.5, restSec: 60, note: '外旋Y字肩胛面停止，慢速离心收尾平衡前后肩束' }
+              ]
+            },
+            {
+              dayName: '周六', title: '拉日 B（第二轮高频巩固 · 强化背部质感）', isRest: false,
+              warmup: '弹力带绕肩30次 + 肩胛下沉激活15次',
+              cardioTip: '步数 8000+，可加 10 分钟椭圆机/单车',
+              stretch: '背阔肌与二头拉伸',
+              exercises: [
+                { exerciseId: 'single_arm_cable_pulldown', sets: 4, reps: '12/12/10/10', rpe: 8.5, restSec: 90, note: '先沉肩再动肘、底部放满拉长，第4组可用10+5休息暂停' },
+                { exerciseId: 'neutral_grip_pulldown', sets: 4, reps: '8-12', rpe: 8, restSec: 90, note: '按个人弱项切宽/窄对握把，核心收紧不晃腰' },
+                { exerciseId: 'single_arm_machine_row', sets: 4, reps: '12（第4组10+5）', rpe: 8.5, restSec: 80, note: '先压肩再后拉、回放先拉长背阔，宁轻勿重' },
+                { exerciseId: 'flared_elbow_row', sets: 4, reps: '12-15', rpe: 8, restSec: 75, note: '正握开肘专注菱形肌与肩后束挤压，控制离心' },
+                { exerciseId: 'cable_bicep_curl', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60, note: '全程恒定张力不彻底伸直卸力，顶峰停顿1秒' }
+              ]
+            },
+            {
+              dayName: '周日', title: '腿日 B（第二轮下肢强化 · 后链与股四兼顾）', isRest: false,
+              warmup: '最伟大拉伸 + 髋踝激活 + 空杆深蹲15次',
+              cardioTip: '练后轻柔慢走与充分碳水蛋白补给',
+              stretch: '臀腿深度拉伸 + 泡沫轴松解',
+              exercises: [
+                { exerciseId: 'single_leg_rdl', sets: 3, reps: '12/侧', rpe: 8, restSec: 60, note: '后腿内收稳骨盆，动作质量大于下放幅度' },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '10/侧', rpe: 8, restSec: 75, note: '微前倾偏臀 / 直立多足背屈偏股四，按弱项微调' },
+                { exerciseId: 'barbell_front_squat', sets: 4, reps: '8-10', rpe: 8, restSec: 120, note: '高肘锁骨承重防塌胸，下蹲至平行不屁股眨眼' },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '10-12', rpe: 8, restSec: 90, note: '杠铃紧贴胫骨、全程锁死脊柱中立，慢速离心' },
+                { exerciseId: 'back_extension_45', sets: 3, reps: '15-20', rpe: 8, restSec: 60, note: '以髋为轴夹臀拉起，收尾稳固后侧链' }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'ks_classic_split_6',
+          name: '凯圣王 · 新版经典三分化（胸手腹 / 背二脊柱 / 腿肩）',
+          subtitle: '18个精选动作 · 胸肩错峰恢复 · 2×5力量+4×10肌肥大复合配比 · 护肩防借力',
+          creatorTag: 'B站 凯圣王 经典复刻',
+          creatorKey: 'kaizen',
+          sourceUrl: 'https://www.bilibili.com/video/BV1hjUVYJE8X/',
+          sourceLabel: '去B站看 凯圣王 三分化计划上/中/下 ↗',
+          daysPerWeek: 6,
+          equipLabel: '商业健身房（自由重量+蝴蝶机/龙门架）',
+          match: { goals: ['lean_bulk', 'recomp', 'std_cut', 'fast_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [5, 6], equip: ['gym', 'gym_free'] },
+          rationale: '完整复刻 B 站凯圣王「新版三分化（计划上/中/下）」：独具匠心地将肩部移至腿日（胸手腹 / 背二脊柱 / 腿肩），彻底避免练完胸后三角肌力竭练不透肩的痛点。胸日先用蝴蝶机激活再用 2×5+4×10 卧推兼顾力量与维度，并加入肩胛俯卧撑护肩、靠墙划船杜绝借力、背日融入 RDL 强脊柱！',
+          progressionRule: '凯圣王节奏与周期思路：卧推/深蹲主项稳守 RPE 7 保证动作质量，孤立与辅助项 RPE 8.5 扎实充血；连续执行 3 周后第 4 周可安排强度降 50% 的卸载周恢复中枢神经。',
+          cardioStrategy: '胸/背日练后可做 15–20 分钟中低强度爬坡或功率车；腿+肩日容量大，练后仅做 5–10 分钟慢走与拉伸即可。',
+          coachPrinciples: [
+            { title: '1. 胸肩错峰（腿+肩）', text: '把哑铃推举与单手侧平举安排在腿日，让三角肌在前一日完全恢复，既避免推日肩前束过劳，又能把肩部推举重量推得更高。' },
+            { title: '2. 2×5 力量 + 4×10 肌肥大', text: '平板杠铃卧推先用 2 组 5 次建立神经力量募集（RPE 7），再切 4 组 10 次累计肌肥大代谢压力，力量与胸围同步上涨。' },
+            { title: '3. 护肩与防借力细节', text: '胸日用蝴蝶机预激活+肩胛俯卧撑强化前锯肌；背日加入靠墙哑铃划船锁死骨盆防晃腰，把每一分力量都打进目标肌群。' },
+            { title: '4. 脊柱与单腿稳定性', text: '背日收尾融入罗马尼亚硬拉强化竖脊肌与脊柱耐力，腿日以单腿硬拉开场唤醒本体感觉再进深蹲，长久训练不伤腰膝。' }
+          ],
+          days: [
+            {
+              dayName: '周一', title: '胸 + 三头 + 腹肌（蝴蝶机激活 + 2×5/4×10 卧推）', isRest: false,
+              warmup: '肩袖外旋与绕肩 + 轻重量蝴蝶机找胸肌发力感',
+              cardioTip: '减脂期练后爬坡快走 15–20 分钟',
+              stretch: '胸大肌门框拉伸 + 三头拉伸',
+              exercises: [
+                { exerciseId: 'pec_deck_fly', sets: 3, reps: '12-15', rpe: 7.5, restSec: 60, note: '凯圣王胸日开场：先用固定轨迹孤立激活胸大肌发力感与沉肩轨迹' },
+                { exerciseId: 'barbell_bench_press', sets: 6, reps: '前2组5次+后4组10次', rpe: 7, restSec: 120, note: '前2组5次主攻神经力量，后4组10次主攻肌肥大，全程稳守RPE 7' },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '30-45°上斜轰炸上胸，控速离心不弹震' },
+                { exerciseId: 'scapular_push_up', sets: 3, reps: '15-20（力竭）', rpe: 9, restSec: 45, note: '直臂锁定仅做肩胛前引后缩，强化前锯肌预防卧推肩痛' },
+                { exerciseId: 'tricep_rope_pushdown', sets: 4, reps: '12', rpe: 8.5, restSec: 60, note: '龙门架直杆/绳索下压，锁定大臂贴身挤压三头' },
+                { exerciseId: 'cable_crunch', sets: 2, reps: '20', rpe: 8.5, restSec: 45, note: '跪姿卷曲胸椎而非直背磕头，收尾强化腹直肌' }
+              ]
+            },
+            {
+              dayName: '周二', title: '背 + 二头 + 脊柱后链（引体 + 靠墙划船 + RDL）', isRest: false,
+              warmup: '弹力带肩袖唤醒 + 猫牛式脊柱流动',
+              cardioTip: '日常 8000 步或功率车 15 分钟',
+              stretch: '背阔肌拉伸 + 腘绳肌舒缓拉伸',
+              exercises: [
+                { exerciseId: 'pull_up', sets: 4, reps: '10', rpe: 8.5, restSec: 105, note: '自重不足可用辅助器械或弹力带，胸口找杠先沉肩再拉' },
+                { exerciseId: 'seated_cable_row', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '中立对握坐姿划船，挺胸不晃腰充分夹背' },
+                { exerciseId: 'underhand_lat_pulldown', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '与肩同宽反握贴身下拉，深度刺激背阔肌下沿' },
+                { exerciseId: 'wall_supported_db_row', sets: 2, reps: '15', rpe: 8.5, restSec: 60, note: '凯圣王特色：靠墙固定骨盆彻底杜绝借力，高次数收紧背阔' },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '12-15', rpe: 8.5, restSec: 90, note: '中等重量高次数强化竖脊肌、脊柱抗屈与后侧链稳定' },
+                { exerciseId: 'ez_bar_curl', sets: 4, reps: '12（力竭）', rpe: 9.5, restSec: 60, note: '曲杆/直杆弯举大臂夹紧不甩腰，末尾冲至标准动作力竭' }
+              ]
+            },
+            {
+              dayName: '周三', title: '腿 + 肩（单腿开场 + 深蹲三连 + 南瓜肩）', isRest: false,
+              warmup: '髋踝灵活激活 + 臀桥唤醒 + 肩袖轻旋',
+              cardioTip: '练后慢走 10 分钟即可',
+              stretch: '臀腿拉伸 + 股四头与三角肌拉伸',
+              exercises: [
+                { exerciseId: 'single_leg_rdl', sets: 3, reps: '12/侧', rpe: 7.5, restSec: 60, note: '不力竭，先激活单腿平衡与髋铰链本体感觉' },
+                { exerciseId: 'barbell_back_squat', sets: 3, reps: '8-10', rpe: 7, restSec: 120, note: '稳守RPE 7保证深蹲深度、膝盖轨迹与腹压稳定' },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '12/侧', rpe: 7, restSec: 75, note: '重心前移压前脚，补强单侧股四头与臀肌对称性' },
+                { exerciseId: 'goblet_squat', sets: 3, reps: '12', rpe: 7, restSec: 60, note: '前置哑铃躯干直立，安全补足股四头代谢泵感' },
+                { exerciseId: 'db_shoulder_press', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '胸肩错峰满状态推肩，肩胛平面30°前倾护肩峰' },
+                { exerciseId: 'cable_lateral_raise', sets: 4, reps: '15/侧（近力竭）', rpe: 9.5, restSec: 60, note: '单手钢线/哑铃侧平举，拉长位恒定张力打宽肩中束' }
+              ]
+            },
+            {
+              dayName: '周四', title: '主动恢复日（练三休一 · 卸载与筋膜松解）', isRest: true,
+              warmup: '泡沫轴滚压全身主要肌群',
+              cardioTip: '轻松快走 8000–10000 步',
+              stretch: '全身舒缓拉伸大合集 15 分钟',
+              exercises: []
+            },
+            {
+              dayName: '周五', title: '胸 + 三头 + 腹肌（第二轮循环）', isRest: false,
+              warmup: '肩袖热身 + 轻重量蝴蝶机预热',
+              cardioTip: '减脂期爬坡快走 15 分钟',
+              stretch: '胸大肌与三头拉伸',
+              exercises: [
+                { exerciseId: 'pec_deck_fly', sets: 3, reps: '12-15', rpe: 7.5, restSec: 60, note: '充分拉伸胸肌外沿，找准发力感进入卧推' },
+                { exerciseId: 'barbell_bench_press', sets: 6, reps: '前2组5次+后4组10次', rpe: 7, restSec: 120, note: '保持高标准轨迹，动作流畅稳步渐进' },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '上斜哑铃稳控离心2秒' },
+                { exerciseId: 'scapular_push_up', sets: 3, reps: '15-20（力竭）', rpe: 9, restSec: 45, note: '直臂肩胛前引强化前锯肌' },
+                { exerciseId: 'tricep_rope_pushdown', sets: 4, reps: '12', rpe: 8.5, restSec: 60, note: '底部充分伸展三头停顿0.5秒' },
+                { exerciseId: 'cable_crunch', sets: 2, reps: '20', rpe: 8.5, restSec: 45, note: '呼气卷腹收紧腹直肌' }
+              ]
+            },
+            {
+              dayName: '周六', title: '背 + 二头 + 脊柱后链（第二轮循环）', isRest: false,
+              warmup: '弹力带绕肩与背阔轻激活',
+              cardioTip: '日常 8000 步',
+              stretch: '背阔肌与后链拉伸',
+              exercises: [
+                { exerciseId: 'pull_up', sets: 4, reps: '10', rpe: 8.5, restSec: 105, note: '沉肩启动拒绝甩腿借力' },
+                { exerciseId: 'seated_cable_row', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '肩胛后缩挤压中背部' },
+                { exerciseId: 'underhand_lat_pulldown', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '反握贴身下压刺激背阔下沿' },
+                { exerciseId: 'wall_supported_db_row', sets: 2, reps: '15', rpe: 8.5, restSec: 60, note: '靠墙锁死骨盆专注单侧背阔收缩' },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '12-15', rpe: 8.5, restSec: 90, note: '保持脊柱中立强化下背耐力' },
+                { exerciseId: 'ez_bar_curl', sets: 4, reps: '12（力竭）', rpe: 9.5, restSec: 60, note: '慢速离心榨干肱二头肌' }
+              ]
+            },
+            {
+              dayName: '周日', title: '腿 + 肩（第二轮循环）', isRest: false,
+              warmup: '髋踝动态激活 + 空杆深蹲15次',
+              cardioTip: '练后慢走与拉伸排酸',
+              stretch: '臀腿与肩部全面拉伸',
+              exercises: [
+                { exerciseId: 'single_leg_rdl', sets: 3, reps: '12/侧', rpe: 7.5, restSec: 60, note: '单腿稳定唤醒后侧链' },
+                { exerciseId: 'barbell_back_squat', sets: 3, reps: '8-10', rpe: 7, restSec: 120, note: '稳控RPE 7打牢下肢基础力量' },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '12/侧', rpe: 7, restSec: 75, note: '前腿主导蹬地起' },
+                { exerciseId: 'goblet_squat', sets: 3, reps: '12', rpe: 7, restSec: 60, note: '股四头深度泵感补刀' },
+                { exerciseId: 'db_shoulder_press', sets: 4, reps: '12', rpe: 8.5, restSec: 90, note: '核心收紧不折腰推肩' },
+                { exerciseId: 'cable_lateral_raise', sets: 4, reps: '15/侧（近力竭）', rpe: 9.5, restSec: 60, note: '单手侧平举收尾打造立体肩宽' }
+              ]
+            }
+          ]
+        },
+        {
+          id: 'ks_5x5_periodized_3',
+          name: '凯圣王 · 新手 5×5 力量筑基 & 四周周期化（3练/周）',
+          subtitle: '3天高效打底 · 三大项5×5神经筑基 + 周期化卸载周理念 · 新手省私教费必练',
+          creatorTag: 'B站 凯圣王 新手力量复刻',
+          creatorKey: 'kaizen',
+          sourceUrl: 'https://search.bilibili.com/all?keyword=%E5%87%AF%E5%9C%A3%E7%8E%8B%205%E4%B9%985%E8%AE%AD%E7%BB%83%E8%AE%A1%E5%88%92',
+          sourceLabel: '去B站看 凯圣王 5×5 与周期化教学 ↗',
+          daysPerWeek: 3,
+          equipLabel: '商业健身房（自由重量三大项为主）',
+          match: { goals: ['lean_bulk', 'recomp', 'std_cut', 'fast_bulk'], levels: ['beginner', 'intermediate'], days: [3, 4], equip: ['gym', 'gym_free'] },
+          rationale: '结合 B 站凯圣王经典「新手 5×5 力量计划」与「四周周期化（力量→容量→卸载周）」底层框架：每周仅需 3 次、每次 55–65 分钟，用最精炼的三大项复合动作快速建立神经募集与全身力量天花板，周五再补足肌肥大容量，特别适合零基础至 1 年内训练者系统起飞。',
+          progressionRule: '凯圣王 5×5 + 四周周期法：前 2 周扎实完成 5×5（全部做满下周稳加 2.5kg，深蹲/硬拉可+2.5–5kg）；第 3 周切 12–15 次高容量补足红肌耐力；第 4 周安排「卸载周」（重量降至 50%，轻快做 15 次缓解中枢与关节疲劳）。',
+          cardioStrategy: '每周 3 天力量训练之间隔天休息，休息日可安排 30 分钟户外快走/爬坡或保持 8000–10000 步，不干扰下一次三大项恢复。',
+          coachPrinciples: [
+            { title: '1. 5×5 建立力量底座', text: '新手前期增肌瓶颈往往源于神经募集弱、推不动重量；用 5 组 5 次专注深蹲、卧推、硬拉、划船、推举五大黄金复合动作，打好终身受用的动作模式。' },
+            { title: '2. 第 3 周补齐耐力短板', text: '凯圣王强调红白肌纤维兼顾：前两周主攻力量与中低次数，第 3 周提高至 12–20 次高容量组，弥补肌耐力与代谢压力短板。' },
+            { title: '3. 第 4 周主动卸载周', text: '卸载周不是彻底躺平不动，而是把强度降至约 50% 来一次轻松舒服的 15RM 恢复性训练，快速清空神经疲劳并调节恢复激素。' },
+            { title: '4. 练一休一超高执行率', text: '周一/三/五 3 练结构极易长期坚持，哪怕加班出差也能 100% 履约，是最稳健的新手转型进阶方案。' }
+          ],
+          days: [
+            {
+              dayName: '周一', title: '力量筑基 A（深蹲 5×5 + 卧推 5×5 + 杠铃划船 5×5）', isRest: false,
+              warmup: '科学动态热身 + 空杆深蹲/卧推各20次 + 轻重量递增2组',
+              cardioTip: '练后慢走 10 分钟放松即可',
+              stretch: '胸大肌与臀腿静态拉伸',
+              exercises: [
+                { exerciseId: 'barbell_back_squat', sets: 5, reps: '5', rpe: 8, restSec: 150, note: '凯圣王5×5核心：每组动作标准一致，5组全满下次+2.5kg' },
+                { exerciseId: 'barbell_bench_press', sets: 5, reps: '5', rpe: 8, restSec: 120, note: '沉肩起桥核心稳压，下放2秒触胸后爆发推起' },
+                { exerciseId: 'barbell_row', sets: 5, reps: '5', rpe: 8, restSec: 120, note: '固定俯身髋铰链不甩腰，拉向肚脐强化背部厚度' },
+                { exerciseId: 'weighted_dip', sets: 3, reps: '10', rpe: 8, restSec: 75, note: '辅助补强下胸与肱三头肌锁定力量' },
+                { exerciseId: 'cable_crunch', sets: 3, reps: '15', rpe: 8, restSec: 60, note: '强化深蹲硬拉所需核心腹压能力' }
+              ]
+            },
+            {
+              dayName: '周二', title: '恢复与步数日', isRest: true,
+              warmup: '猫牛式 + 胸椎灵活度',
+              cardioTip: '户外快走或爬坡 30 分钟（8000–10000 步）',
+              stretch: '泡沫轴滚压大腿与上背',
+              exercises: []
+            },
+            {
+              dayName: '周三', title: '力量筑基 B（深蹲 5×5 + 站姿推举 5×5 + 传统硬拉）', isRest: false,
+              warmup: '髋踝动态激活 + 弹力带肩袖绕环 + 硬拉空杆铰链',
+              cardioTip: '硬拉消耗大，练后不加额外剧烈有氧',
+              stretch: '下背、腘绳肌与肩部拉伸',
+              exercises: [
+                { exerciseId: 'barbell_back_squat', sets: 5, reps: '5', rpe: 7.5, restSec: 150, note: '保持动作流畅，可较周一略轻5-10%做技术强化' },
+                { exerciseId: 'ohp_barbell', sets: 5, reps: '5', rpe: 8, restSec: 120, note: '夹臀收腹防折腰，手腕中立垂直顶过头顶' },
+                { exerciseId: 'barbell_deadlift', sets: 3, reps: '5', rpe: 8, restSec: 180, note: '神经消耗最高，3组高质量5次即可；杠铃贴胫骨拉紧空隙再起' },
+                { exerciseId: 'pull_up', sets: 3, reps: '8-10', rpe: 8, restSec: 90, note: '平衡垂直拉力量，自重不够可用辅助器械' },
+                { exerciseId: 'face_pull', sets: 3, reps: '15', rpe: 8, restSec: 60, note: '外旋强化肩袖与后束，平衡推拉体态' }
+              ]
+            },
+            {
+              dayName: '周四', title: '恢复与步数日', isRest: true,
+              warmup: '最伟大拉伸 5 分钟',
+              cardioTip: '轻松快走或功率车 25–30 分钟',
+              stretch: '全身舒缓拉伸 10 分钟',
+              exercises: []
+            },
+            {
+              dayName: '周五', title: '推拉蹲容量补强 C（10–15次肌肥大 + 红肌耐力）', isRest: false,
+              warmup: '全身动态热身操 + 目标关节轻重量预热',
+              cardioTip: '减脂期可加 15–20 分钟爬坡快走',
+              stretch: '全身拉伸大合集 15 分钟',
+              exercises: [
+                { exerciseId: 'hack_squat_machine', sets: 4, reps: '10-12', rpe: 8, restSec: 90, note: '凯圣王思路：大重量深蹲后用固定器械安全堆高股四头容量' },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '10-12', rpe: 8.5, restSec: 90, note: '补足上胸维度与双侧平衡' },
+                { exerciseId: 'seated_cable_row', sets: 4, reps: '10-12', rpe: 8.5, restSec: 75, note: '对握坐姿划船补足中背肌肥大刺激' },
+                { exerciseId: 'romanian_deadlift', sets: 3, reps: '10-12', rpe: 8, restSec: 90, note: '中重量慢离心雕塑腘绳肌与臀大肌' },
+                { exerciseId: 'db_lateral_raise', sets: 4, reps: '15', rpe: 9, restSec: 60, note: '高次数雕塑肩中束宽度与体态线条' }
+              ]
+            },
+            {
+              dayName: '周六', title: '主动恢复日', isRest: true,
+              warmup: '无',
+              cardioTip: '户外活动或步行 8000+ 步',
+              stretch: '泡沫轴放松与静态拉伸',
+              exercises: []
+            },
+            {
+              dayName: '周日', title: '完全休息日（准备下周渐进或第4周卸载）', isRest: true,
+              warmup: '无',
+              cardioTip: '保证 7.5–8 小时睡眠与足量蛋白摄入',
+              stretch: '轻松伸展',
+              exercises: []
+            }
           ]
         }
       ];
@@ -4663,6 +5097,7 @@
         calculatorPreview: null,
         selectedPlanPreview: appState.activePlanId || 'ul_gym_4',
         selectedPlanDayIdx: getWeekdayIndex(getLocalDateStr()),
+        planCategoryFilter: 'all',
         exFilters: { muscle: 'all', equipment: 'all', difficulty: 'all', search: '' },
         exViewMode: 'exercises',
         glossaryFilters: { category: 'all', search: '' },
@@ -8616,7 +9051,29 @@
 
       function renderPlans() {
         const prefs = appState.matcherPrefs || { goal: 'recomp', level: 'intermediate', days: 4, equip: 'gym' };
-        const ranked = getPlanMatchRanking(prefs);
+        const rankedAll = getPlanMatchRanking(prefs);
+        const catFilter = uiState.planCategoryFilter || 'all';
+        const ranked = rankedAll.filter(function (item) {
+          const p = item.plan;
+          const eq = item.eqStats || getPlanEquipmentStats(p);
+          if (catFilter === 'kol') return Boolean(p.creatorTag);
+          if (catFilter === 'machine') return p.match.equip.indexOf('gym_machine') !== -1 || eq.machinePct >= 55;
+          if (catFilter === 'free') return p.match.equip.indexOf('gym_free') !== -1 || (p.match.equip.indexOf('gym') !== -1 && eq.freePct >= 65);
+          if (catFilter === 'home') return p.match.equip.indexOf('dumbbell') !== -1 || p.match.equip.indexOf('home_no_eq') !== -1;
+          return true;
+        });
+        const kolCount = rankedAll.filter(function (x) { return Boolean(x.plan.creatorTag); }).length;
+        const machineCount = rankedAll.filter(function (x) { return x.plan.match.equip.indexOf('gym_machine') !== -1 || (x.eqStats && x.eqStats.machinePct >= 55); }).length;
+        const freeCount = rankedAll.filter(function (x) { return x.plan.match.equip.indexOf('gym_free') !== -1 || (x.plan.match.equip.indexOf('gym') !== -1 && x.eqStats && x.eqStats.freePct >= 65); }).length;
+        const homeCount = rankedAll.filter(function (x) { return x.plan.match.equip.indexOf('dumbbell') !== -1 || x.plan.match.equip.indexOf('home_no_eq') !== -1; }).length;
+        const catOptions = [
+          { id: 'all', label: '全部方案 (' + rankedAll.length + ')' },
+          { id: 'kol', label: 'B站大神复刻 · 凯圣王 & 谭成义 (' + kolCount + ')' },
+          { id: 'machine', label: '偏向固定器械 (' + machineCount + ')' },
+          { id: 'free', label: '偏向自由器械 (' + freeCount + ')' },
+          { id: 'home', label: '居家 / 哑铃 (' + homeCount + ')' }
+        ];
+
         const activePlanId = appState.activePlanId;
         const previewPlan = getPlanWithOverrides(uiState.selectedPlanPreview || activePlanId);
         const selectedDayIdx = clamp(uiState.selectedPlanDayIdx || 0, 0, 6);
@@ -8627,7 +9084,7 @@
             // 4-step matcher
             '<div class="card">' +
               '<div class="card-header">' +
-                '<div><h3 class="card-title">4 步智能匹配最适合你的增肌减脂方案</h3><p class="card-sub">选择目标、训练基础、每周可用天数与器械环境，系统自动评分推荐</p></div>' +
+                '<div><h3 class="card-title">4 步智能匹配最适合你的增肌减脂方案</h3><p class="card-sub">内置 13 套科学课表（含 B 站凯圣王 × 谭成义联名三分化、凯圣王经典三分化与 5×5 周期化、固定/自由器械专项与居家方案）</p></div>' +
               '</div>' +
               '<div class="grid grid-4" style="gap:12px">' +
                 '<div class="form-group"><label class="form-label" for="match-goal">1. 首要目标</label>' +
@@ -8660,6 +9117,13 @@
                   '</select></div>' +
               '</div>' +
 
+              // Stream / Creator Quick Filter Bar
+              '<div class="pill-row mt-3">' +
+                catOptions.map(function (co) {
+                  return '<button type="button" class="pill' + (catFilter === co.id ? ' active' : '') + '" data-plan-cat-filter="' + co.id + '">' + escapeHtml(co.label) + '</button>';
+                }).join('') +
+              '</div>' +
+
               '<div class="grid grid-3 mt-3" style="gap:12px">' +
                 ranked.map(function (item, idx) {
                   const p = item.plan;
@@ -8672,7 +9136,7 @@
                         '<div class="flex flex-wrap items-center justify-between gap-1">' +
                           '<div class="flex flex-wrap items-center gap-1">' +
                             (idx === 0 ? '<span class="badge badge-primary">最推荐 · 匹配度 ' + item.score + '%</span>' : '<span class="badge">匹配度 ' + item.score + '%</span>') +
-                            '<span class="badge">' + escapeHtml(eq.styleLabel) + '</span>' +
+                            (p.creatorTag ? '<span class="badge badge-success">' + escapeHtml(p.creatorTag) + '</span>' : '<span class="badge">' + escapeHtml(eq.styleLabel) + '</span>') +
                           '</div>' +
                           (isActive ? '<span class="badge badge-success">当前启用中</span>' : '') +
                         '</div>' +
@@ -8696,12 +9160,14 @@
                 '<div>' +
                   '<div class="flex flex-wrap items-center gap-2">' +
                     '<h3 class="card-title">' + escapeHtml(previewPlan.name) + '</h3>' +
+                    (previewPlan.creatorTag ? '<span class="badge badge-success">' + escapeHtml(previewPlan.creatorTag) + '</span>' : '') +
                     '<span class="badge badge-primary">' + escapeHtml(getPlanEquipmentStats(previewPlan).styleLabel) + '</span>' +
                     (previewPlan.id === activePlanId ? '<span class="badge badge-success">正在执行</span>' : '') +
                   '</div>' +
                   '<p class="card-sub">' + escapeHtml(previewPlan.rationale) + '</p>' +
                 '</div>' +
-                '<div class="flex gap-2">' +
+                '<div class="flex flex-wrap gap-2">' +
+                  (previewPlan.sourceUrl ? '<a href="' + previewPlan.sourceUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">' + escapeHtml(previewPlan.sourceLabel || '去B站看原系列教学 ↗') + '</a>' : '') +
                   (previewPlan.id !== activePlanId ? '<button type="button" class="btn btn-sm btn-primary" data-activate-plan="' + previewPlan.id + '">设为当前启用方案</button>' : '') +
                 '</div>' +
               '</div>' +
@@ -8716,6 +9182,20 @@
                   '<div class="fs-12 text-muted mt-1">' + escapeHtml(previewPlan.cardioStrategy) + '</div>' +
                 '</div>' +
               '</div>' +
+
+              (Array.isArray(previewPlan.coachPrinciples) && previewPlan.coachPrinciples.length
+                ? '<div class="card mb-3" style="padding:12px;background:var(--secondary);border-left:3px solid var(--primary);">' +
+                    '<div class="fw-600 fs-13 mb-2">大神底层训练逻辑与执行铁律（' + escapeHtml(previewPlan.creatorTag || 'B站原版心法') + '）</div>' +
+                    '<div class="grid grid-2" style="gap:8px">' +
+                      previewPlan.coachPrinciples.map(function (cp) {
+                        return '<div style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;">' +
+                          '<div class="fs-12 fw-600 text-primary">' + escapeHtml(cp.title) + '</div>' +
+                          '<div class="fs-12 text-muted mt-1" style="line-height:1.55;">' + escapeHtml(cp.text) + '</div>' +
+                        '</div>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>'
+                : '') +
 
               '<div class="mb-3">' +
                 renderContextGlossaryPanel('本方案核心健身名词速查', '与「动作百科」实时同步，点击术语即看通俗解释', getContextGlossaryTermIds('plans', previewPlan, dayObj)) +
@@ -8745,14 +9225,17 @@
                 (dayObj.isRest
                   ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、点击上方拉伸/泡沫轴详解进行放松并保证优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
                   : '<div class="table-wrap mt-3" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
-                      '<table><thead><tr><th>动作名称</th><th>目标肌群</th><th>组数 × 次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th>组间休 <button type="button" class="term-help-btn" data-open-term="rest_interval" title="查看组间休息说明">?</button></th><th>操作</th></tr></thead><tbody>' +
+                      '<table><thead><tr><th>动作名称与技术要点</th><th>目标肌群</th><th>组数 × 次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th>组间休 <button type="button" class="term-help-btn" data-open-term="rest_interval" title="查看组间休息说明">?</button></th><th>操作</th></tr></thead><tbody>' +
                       (dayObj.exercises.length === 0
                         ? '<tr><td colspan="6" class="text-muted" style="text-align:center;">今日尚未添加动作，请在下方添加</td></tr>'
                         : dayObj.exercises.map(function (item, eIdx) {
                             const ex = EXERCISE_MAP[item.exerciseId];
                             if (!ex) return '';
                             return '<tr>' +
-                              '<td><button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + ex.id + '">' + escapeHtml(ex.name) + '</button></td>' +
+                              '<td>' +
+                                '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + ex.id + '">' + escapeHtml(ex.name) + '</button>' +
+                                (item.note ? '<div class="fs-12 text-muted mt-1" style="line-height:1.45;">要点：' + escapeHtml(item.note) + '</div>' : '') +
+                              '</td>' +
                               '<td><span class="badge">' + MUSCLE_LABELS[ex.muscle] + '</span></td>' +
                               '<td class="tabular">' + item.sets + ' 组 × ' + escapeHtml(item.reps) + '</td>' +
                               '<td class="tabular">' + (item.rpe || 8) + '</td>' +
@@ -9052,6 +9535,7 @@
                             '<div>' +
                               '<button type="button" class="btn btn-xs btn-secondary fw-600" data-open-ex="' + ex.id + '">' + (exIdx + 1) + '. ' + escapeHtml(ex.name) + '</button>' +
                               '<span class="fs-12 text-muted" style="margin-left:8px;">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
+                              (item.coachCue ? '<div class="fs-12 text-primary mt-1" style="line-height:1.45;">动作要点：' + escapeHtml(item.coachCue) + '</div>' : '') +
                             '</div>' +
                             '<div class="flex gap-1">' +
                               '<button type="button" class="btn btn-xs btn-secondary" data-move-aw-ex="' + exIdx + ':-1"' + (exIdx === 0 ? ' disabled' : '') + '>上移</button>' +
@@ -9726,7 +10210,7 @@
           for (let i = 0; i < setsCount; i++) {
             sets.push({ weight: defaultWt, reps: repNum, rpe: item.rpe || 8, done: false });
           }
-          return { exerciseId: item.exerciseId, sets: sets };
+          return { exerciseId: item.exerciseId, coachCue: item.note || '', sets: sets };
         });
         appState.activeWorkout = {
           id: 'w_' + Date.now(),
@@ -10044,6 +10528,11 @@
         }
 
         // Plans Actions
+        if (target.hasAttribute('data-plan-cat-filter')) {
+          uiState.planCategoryFilter = target.getAttribute('data-plan-cat-filter') || 'all';
+          renderApp();
+          return;
+        }
         if (target.hasAttribute('data-preview-plan')) {
           uiState.selectedPlanPreview = target.getAttribute('data-preview-plan');
           renderApp();
