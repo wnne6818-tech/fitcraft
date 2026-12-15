@@ -848,6 +848,7 @@
         <button type="button" class="nav-tab" data-tab="workout">训练打卡</button>
         <button type="button" class="nav-tab" data-tab="nutrition">饮食账本</button>
         <button type="button" class="nav-tab" data-tab="sleep">睡眠恢复</button>
+        <button type="button" class="nav-tab" data-tab="posture">体态评估</button>
         <button type="button" class="nav-tab" data-tab="body">维度与备份</button>
       </nav>
     </div>
@@ -1944,68 +1945,68 @@
       const ALLOW_INLINE_BILI_EMBED = true;
 
       const EXERCISE_VIDEOS = {
-        // Chest (9)
-        barbell_bench_press: { biliBv: 'BV1y24y1k7YT', biliTitle: '5个步骤教你如何做一个标准的杠铃卧推', biliUp: 'UP健身', biliStats: 'B站高赞精讲', ytId: 'vcBig73ojpE', ytTitle: 'How To Get A Huge Bench Press with Perfect Technique', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '沉肩起桥、45°肘角与J字形杠铃轨迹精讲', biliKeyword: '平板杠铃卧推 标准教学 动作详解' },
-        dumbbell_bench_press: { biliBv: 'BV1LM411z7sS', biliTitle: '健身动作教程｜哑铃卧推｜练胸推荐！', biliUp: 'ALEX健身频道', biliStats: '7.4万+播 · 2491赞', ytId: 'f0hOKO_eD-Q', ytTitle: 'Dumbbell Press Master Class', channel: 'Renaissance Periodization', credentials: '运动生理学博士 Dr. Mike Israetel', focus: '底部深度拉伸与顶峰稳定控制的哑铃推胸细节', biliKeyword: '哑铃卧推 标准教学 练胸' },
-        incline_dumbbell_press: { ytId: '0f6-uCUKqgA', ytTitle: 'Incline Dumbbell Press BETTER | Targeting The Muscle Series', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '上斜角度选择、护肩肘位与上胸孤立发力', biliKeyword: '上斜哑铃卧推 谭成义 手腕内扣 教学' },
-        incline_barbell_press: { biliBv: 'BV1Vp4y1i7S4', biliTitle: '上斜杠铃卧推的基础教程，小白必看！', biliUp: 'B站高赞精选', biliStats: 'B站高赞教程', ytId: 'kQtx01Qz6s8', ytTitle: 'Incline Bench Press: A Simple Tutorial', channel: 'Strength Tutorial', credentials: '力量举与上肢推力动作精讲', focus: '上斜杠铃落点锁骨下方与稳定起杠技巧', biliKeyword: '上斜杠铃卧推 标准动作 教学' },
-        cable_chest_fly: { biliBv: 'BV1sW411X7Rg', biliTitle: '龙门架绳索夹胸动作详解', biliUp: 'B站高赞精选', biliStats: 'B站经典高赞', ytId: 'kEDraCFRgrI', ytTitle: 'RP Cable Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '恒定张力下弧线环抱夹胸与慢速离心拉伸', biliKeyword: '龙门架绳索夹胸 标准教学' },
-        push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（3种水平都安排！）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '从物理治疗视角讲解肩胛韵律、核心防塌腰与阶梯进阶', biliKeyword: '标准俯卧撑 教学 动作纠错' },
-        incline_push_up: { biliBv: 'BV1sE411h76w', biliTitle: '【Jeff】完美俯卧撑训练计划（含新手上斜降阶）', biliUp: 'ATHLEAN-X 中字', biliStats: 'B站高赞精讲', ytId: 'GX87fbBd78A', ytTitle: 'How To Perform PERFECT Push Ups (含上斜降阶)', channel: 'E3 Rehab', credentials: '物理治疗博士 (DPT) 运动康复团队', focus: '通过抬高双手高度安全建立标准推胸与核心稳定模式', biliKeyword: '上斜俯卧撑 新手教学 胸肌发力' },
-        pec_deck_fly: { ytId: 'O-OBCfyh9Fw', ytTitle: 'Pec Deck Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '座椅高度调节、沉肩与胸大肌全程拉伸技巧', biliKeyword: '蝴蝶机夹胸 凯圣王 标准动作 教学' },
-        weighted_dip: { ytId: 'yN6Q1UI_xkE', ytTitle: 'How To Do Dips For A Bigger Chest and Shoulders (Fix Mistakes!)', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '前倾角度控制、安全下放深度与护肩避坑指南', biliKeyword: '双杠臂屈伸 谭成义 下胸 教学' },
-        // Back (7)
-        lat_pulldown: { biliBv: 'BV1aE41127xC', biliTitle: '【健身领域】：《从入门到高手》手把手教你高位下拉 | 新手教学', biliUp: 'FE健身干货百科书', biliStats: 'B站高赞精讲', ytId: 'VXKfH6ciEBI', ytTitle: 'Improve Your Lat Pulldown For Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '先沉肩启动、肘部向下带动背阔肌的精准发力感', biliKeyword: '高位下拉 背阔肌发力 教学' },
-        pull_up: { biliBv: 'BV1zY4y1f7gX', biliTitle: '4个步骤帮你完成更多的引体向上', biliUp: 'UP健身', biliStats: 'B站高赞教程', ytId: 'Hdc7Mw6BIEE', ytTitle: 'The Best Way To Do Pull Ups For A Wide Back', channel: 'Jeff Nippard', credentials: '循证运动科学 · 健美与力量举冠军', focus: '握距选择、胸口找杠轨迹与避免手臂代偿的科学细节', biliKeyword: '引体向上 标准教学 练背' },
-        barbell_row: { ytId: '6FZHJGzMFEc', ytTitle: 'Barbell Bent Over Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '俯身髋铰链固定、拉向肚脐轨迹与中背部挤压', biliKeyword: '俯身杠铃划船 教学 背部厚度' },
-        single_arm_db_row: { biliBv: 'BV1M1421t7ez', biliTitle: '哑铃单臂划船正确做法', biliUp: '拿铁孙同学', biliStats: '2.4万+播 · 548赞', ytId: 'k2kVniB5eQI', ytTitle: 'RP 1-Arm Dumbbell Row', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '弧线拉向髋部与单侧背阔肌充分延展技巧', biliKeyword: '单臂哑铃划船 背阔肌发力 教学' },
-        seated_cable_row: { biliBv: 'BV1hY41137Hu', biliTitle: '背部训练系列｜坐姿划船', biliUp: '倪华香Yoki', biliStats: '6.3万+播 · 1780赞', ytId: '7o2oolbmzeI', ytTitle: 'How To: Seated Cable Low-Row || PERFECT FORM', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '挺胸不晃腰、肩胛后缩夹背的标准坐姿划船', biliKeyword: '坐姿绳索划船 谭成义 标准动作 教学' },
-        face_pull: { ytId: 'ljgqer1ZpXg', ytTitle: 'STOP F*cking Up Face Pulls (PROPER FORM!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '杰夫大师经典面拉纠错：外旋优先、改善圆肩与保护肩袖', biliKeyword: '绳索面拉 杰夫 ATHLEAN-X 教学' },
-        band_pulldown: { biliBv: 'BV18z4y1S7S4', biliTitle: '帅soserious｜10分钟高效家庭背部训练（全程跟随）', biliUp: '帅workout', biliStats: '1.79万+赞 · 居家练背', ytId: 'b_eislFFVhk', ytTitle: 'The ONLY 2 Exercises You Need For A Wide Back', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '居家弹力带与垂直下拉的背阔肌募集核心要点', biliKeyword: '居家弹力带下拉 练背 教学' },
-        // Legs (10)
-        barbell_back_squat: { biliBv: 'BV1KJ411P7tM', biliTitle: '【Jeff】最佳的深蹲站距（答案会让你惊讶！）', biliUp: '兔兔姐28', biliStats: '1324赞 · 深蹲精讲', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '从站距、足弓三点支撑到核心腹压的深蹲全景纠错', biliKeyword: '杠铃深蹲 凯圣王 教学 护膝' },
-        goblet_squat: { ytId: 'MeIiIdhvXT4', ytTitle: 'How To: Goblet Squat', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '前置负重自动矫正上半身姿态的新手最佳深蹲示范', biliKeyword: '高脚杯深蹲 哑铃深蹲 教学' },
-        bodyweight_squat: { biliBv: 'BV17qUhBuENp', biliTitle: '简洁易懂的完美深蹲指南', biliUp: '蹦蛋Boy', biliStats: 'B站精讲教程', ytId: 'nEQQle9-0NA', ytTitle: 'How to Squat Properly (MAJOR FORM FIX!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '屈髋屈膝同步、膝盖顺脚尖打开的徒手深蹲要领', biliKeyword: '徒手深蹲 标准动作 防膝痛 教学' },
-        romanian_deadlift: { biliBv: 'BV12f4y1R71E', biliTitle: '杠铃力量训练之罗马尼亚硬拉，学会正确发力，避免腰部受伤', biliUp: '云哥健身教学', biliStats: '杠铃RDL专项教学', ytId: 'aHEg-DDo4fY', ytTitle: 'The Great Deadlift Showdown: SLDL vs RDL', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '精准区分罗马尼亚硬拉屈髋轨迹，高效刺激臀腿后链', biliKeyword: '杠铃罗马尼亚硬拉 谭成义 RDL 标准教学' },
-        db_romanian_deadlift: { biliBv: 'BV19TYozSE4V', biliTitle: '练臀王牌动作，罗马尼亚硬拉细节详解', biliUp: 'Ariel_宇', biliStats: '647赞 · B站高赞细讲', ytId: 'cg1pBJrJc-w', ytTitle: 'Dumbbell RDL', channel: 'Evolve Flagstaff', credentials: '力量与体能动作示范', focus: '哑铃贴腿下放与臀部向后推墙的居家/健身房标准示范', biliKeyword: '哑铃罗马尼亚硬拉 练臀腿 教学' },
-        bulgarian_split_squat: { ytId: 'jNihW0WDIL4', ytTitle: 'Split Squat', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节', biliKeyword: '保加利亚分腿蹲 谭成义 凯圣王 教学' },
-        reverse_lunge: { ytId: 'n8q1hQMw4xE', ytTitle: 'How To: Barbell Reverse Lunge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '膝盖友好的向后撤步箭步蹲重心与垂直下蹲控制', biliKeyword: '向后箭步蹲 标准动作 教学' },
-        leg_press: { ytId: 'K5n2vg3oZa4', ytTitle: 'How to PROPERLY Leg Press (FIX YOUR FORM NOW)', channel: 'Colossus Fitness', credentials: '下肢机械动作防伤专项精讲', focus: '脚位高低调节、不锁死膝盖与防下背卷起离开靠背', biliKeyword: '倒蹬机腿举 标准动作 护膝教学' },
-        glute_bridge: { biliBv: 'BV1kF411F7YG', biliTitle: '臀腿塑形王牌动作，臀桥教学。拒绝无效训练！', biliUp: 'MidoriLau', biliStats: '1.89万+赞 · 高赞臀桥教学', ytId: '8bbE64NuDTU', ytTitle: 'How To: Glute Bridge', channel: 'ScottHermanFitness', credentials: '经典力量动作标准示范库', focus: '骨盆后倾收肋、顶峰夹臀停顿且杜绝顶腰代偿', biliKeyword: '臀桥 臀冲 标准动作 不酸腰 教学' },
+        // Chest (9) — 凯圣王/谭成义原版实测BV优先
+        barbell_bench_press: { biliBv: 'BV1kx4y1U714', biliTitle: '卧推详解', biliUp: '凯圣王', biliStats: '50万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 卧推详解', focus: '沉肩起桥、45°肘角与卧推核心轨迹全细节', biliKeyword: '凯圣王 卧推详解 杠铃卧推 教学' },
+        dumbbell_bench_press: { biliBv: 'BV1mD421J7o3', biliTitle: '哑铃平板卧推详解', biliUp: '凯圣王', biliStats: '83万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 新手动作详解', focus: '底部深度拉伸与顶峰稳定控制的哑铃推胸细节', biliKeyword: '凯圣王 哑铃平板卧推详解 教学' },
+        incline_dumbbell_press: { biliBv: 'BV1aa4y1o7XA', biliTitle: '上斜哑铃卧推详解', biliUp: '凯圣王', biliStats: '66万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 上斜哑铃卧推详解', focus: '上斜角度选择、护肩肘位与上胸孤立发力（也可参考谭成义 BV1JHC5B2E6H 上斜卧推）', biliKeyword: '凯圣王 谭成义 上斜哑铃卧推详解 教学' },
+        incline_barbell_press: { biliBv: 'BV1u1421D7jk', biliTitle: '上斜杠铃卧推详解', biliUp: '凯圣王', biliStats: '27万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 新手动作详解', focus: '上斜杠铃落点锁骨下方与稳定起杠技巧', biliKeyword: '凯圣王 上斜杠铃卧推详解 教学' },
+        cable_chest_fly: { biliBv: 'BV1sW411X7Rg', biliTitle: '绳索夹胸超级无敌全攻略 | 中文字幕', biliUp: '豹哥健身', biliStats: 'B站经典高赞', ytId: 'kEDraCFRgrI', ytTitle: 'RP Cable Flye', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '恒定张力下弧线环抱夹胸与慢速离心拉伸', biliKeyword: '龙门架绳索夹胸 标准教学' },
+        push_up: { biliBv: 'BV1cD421n711', biliTitle: '俯卧撑详解', biliUp: '凯圣王', biliStats: '59万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 俯卧撑详解', focus: '肩胛韵律、肘夹角与核心防塌腰的标准俯卧撑细节', biliKeyword: '凯圣王 俯卧撑详解 标准俯卧撑 教学' },
+        incline_push_up: { channel: 'B站新手降阶推胸精讲', credentials: '上斜俯卧撑零基础降阶指南', focus: '通过抬高双手高度安全建立标准推胸与核心稳定模式', biliKeyword: '上斜俯卧撑 新手教学 胸肌发力' },
+        pec_deck_fly: { biliBv: 'BV1fTyVYDE1j', biliTitle: '蝴蝶机夹胸详解', biliUp: '凯圣王', biliStats: '53万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 蝴蝶机夹胸详解', focus: '座椅高度调节、沉肩与胸大肌全程拉伸及孤立挤压技巧', biliKeyword: '凯圣王 蝴蝶机夹胸详解 教学' },
+        weighted_dip: { biliBv: 'BV1YJvCBwECz', biliTitle: '卧推系列⑮——双杠臂屈伸', biliUp: '凯圣王', biliStats: '5万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 卧推系列原版', focus: '前倾角度控制、安全下放深度与护肩避坑指南（偏下胸与三头）', biliKeyword: '凯圣王 双杠臂屈伸 教学' },
+        // Back (7) — 凯圣王/谭成义原版实测BV
+        lat_pulldown: { biliBv: 'BV1dC4y1r7nQ', biliTitle: '高位下拉详解', biliUp: '凯圣王', biliStats: '81万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 高位下拉详解', focus: '先沉肩启动、肘部向下带动背阔肌的精准发力感', biliKeyword: '凯圣王 高位下拉详解 教学' },
+        pull_up: { biliBv: 'BV1tf421Q7th', biliTitle: '引体向上详解', biliUp: '凯圣王', biliStats: '49万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 引体向上详解', focus: '握距选择、胸口找杠轨迹与避免手臂代偿的科学细节', biliKeyword: '凯圣王 引体向上详解 教学' },
+        barbell_row: { biliBv: 'BV1YG411S7o9', biliTitle: '杠铃划船详解', biliUp: '凯圣王', biliStats: '63万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 杠铃划船详解', focus: '俯身髋铰链固定、拉向肚脐轨迹与中背部挤压', biliKeyword: '凯圣王 杠铃划船详解 教学' },
+        single_arm_db_row: { biliBv: 'BV1ij411H773', biliTitle: '哑铃划船详解', biliUp: '凯圣王', biliStats: '74万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 哑铃划船详解', focus: '弧线拉向髋部与单侧背阔肌充分延展技巧', biliKeyword: '凯圣王 哑铃划船详解 单臂哑铃划船 教学' },
+        seated_cable_row: { biliBv: 'BV1cK1aBBEBd', biliTitle: '焚决背部之坐姿绳索划船，以及两个很重要的上肢热身动作', biliUp: '谭成义', biliStats: '8万+播 · 3466赞 · 谭成义原版', channel: '谭成义', credentials: '自然健美双冠军 · 焚决背部原版教学', focus: '挺胸不晃腰、肩胛先伸展再后缩夹背的谭成义标准坐姿划船', biliKeyword: '谭成义 坐姿绳索划船 焚决背部 教学' },
+        face_pull: { biliBv: 'BV1wZ421e7K2', biliTitle: '绳索面拉详解', biliUp: '凯圣王', biliStats: '48万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 绳索面拉详解', focus: '外旋优先、改善圆肩体态与精准激活肩后束/肩袖', biliKeyword: '凯圣王 绳索面拉详解 教学' },
+        band_pulldown: { biliBv: 'BV1hQxMehEKi', biliTitle: '弹力带练背前激活详解', biliUp: '凯圣王', biliStats: '12万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 弹力带练背精讲', focus: '居家弹力带垂直下拉与肩胛下沉募集背阔肌的核心要点', biliKeyword: '凯圣王 弹力带练背 弹力带下拉 教学' },
+        // Legs (10) — 凯圣王/谭成义原版实测BV
+        barbell_back_squat: { biliBv: 'BV1jQsXzREf5', biliTitle: '根据不同的能力选择不同的深蹲模式', biliUp: '谭成义', biliStats: '5万+播 · 1689赞 · 谭成义原版', channel: '谭成义', credentials: '自然健美双冠军 · 深蹲模式原版精讲', focus: '结合自身髋踝灵活度选择最适合的深蹲站距、足弓支撑与核心腹压（可配合凯圣王 BV1bA4m1A7oG 深蹲筛查）', biliKeyword: '谭成义 凯圣王 杠铃深蹲 教学' },
+        goblet_squat: { biliBv: 'BV1TT4y1p7YR', biliTitle: '高脚杯深蹲详解', biliUp: '凯圣王', biliStats: '27万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 高脚杯深蹲详解', focus: '前置负重自动矫正上半身姿态的新手最佳深蹲示范', biliKeyword: '凯圣王 高脚杯深蹲详解 教学' },
+        bodyweight_squat: { biliBv: 'BV17qUhBuENp', biliTitle: '简洁易懂的完美深蹲指南', biliUp: '蹦蛋Boy', biliStats: 'B站精讲教程', channel: '蹦蛋Boy', credentials: 'B站基础深蹲动作精讲', focus: '屈髋屈膝同步、膝盖顺脚尖打开的徒手深蹲要领', biliKeyword: '徒手深蹲 标准动作 防膝痛 教学' },
+        romanian_deadlift: { biliBv: 'BV1Zt421g7p5', biliTitle: '罗马尼亚硬拉详解', biliUp: '凯圣王', biliStats: '47万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 罗马尼亚硬拉详解', focus: '精准掌握屈髋铰链轨迹，拉满腘绳肌与臀大肌且不伤下背', biliKeyword: '凯圣王 罗马尼亚硬拉详解 RDL 教学' },
+        db_romanian_deadlift: { biliBv: 'BV1Mr421L75m', biliTitle: '哑铃直腿硬拉详解', biliUp: '凯圣王', biliStats: '23万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 新手动作详解', focus: '哑铃贴腿下放与臀部向后推墙的后链强化标准示范', biliKeyword: '凯圣王 哑铃罗马尼亚硬拉 哑铃直腿硬拉 教学' },
+        bulgarian_split_squat: { biliBv: 'BV1V94y1P7QG', biliTitle: '保加利亚深蹲详解', biliUp: '凯圣王', biliStats: '58万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 保加利亚深蹲详解', focus: '步距微调切换股四头/臀大肌主导与骨盆防翻转细节（也可参考谭成义 BV1mcsBzYE97 保加利亚蹲双模式）', biliKeyword: '凯圣王 谭成义 保加利亚深蹲详解 教学' },
+        reverse_lunge: { biliBv: 'BV1Et42187nB', biliTitle: '箭步蹲详解', biliUp: '凯圣王', biliStats: '31万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 箭步蹲详解', focus: '膝盖友好的向后撤步箭步蹲重心与垂直下蹲控制', biliKeyword: '凯圣王 箭步蹲详解 向后箭步蹲 教学' },
+        leg_press: { biliBv: 'BV1mT4y1b7Z5', biliTitle: '倒蹬详解', biliUp: '凯圣王', biliStats: '21万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 倒蹬详解', focus: '脚位高低调节、不锁死膝盖与防下背卷起离开靠背', biliKeyword: '凯圣王 倒蹬详解 倒蹬机腿举 教学' },
+        glute_bridge: { biliBv: 'BV1kF411F7YG', biliTitle: '臀腿塑形王牌动作，臀桥教学。拒绝无效训练！', biliUp: 'MidoriLau', biliStats: '1.89万+赞 · 高赞臀桥教学', ytId: '8bbE64NuDTU', ytTitle: 'How To: Glute Bridge', channel: 'MidoriLau', credentials: 'B站高赞臀桥/臀冲精讲', focus: '骨盆后倾收肋、顶峰夹臀停顿且杜绝顶腰代偿（杠铃臀冲可搜凯圣王 BV1qu4m1T7RC）', biliKeyword: '臀桥 凯圣王 臀冲 标准动作 教学' },
         standing_calf_raise: { ytId: 'GwDETugnvY8', ytTitle: 'HOW TO ACTUALLY GROW STUBBORN CALVES', channel: 'Keenan Malloy', credentials: '小腿肌肥大专项讲解', focus: '利用底部充分拉伸停顿打破小腿顽固增长瓶颈', biliKeyword: '站姿提踵 小腿训练 教学' },
-        // Shoulders (6)
-        ohp_barbell: { ytId: 'GGpArq725ls', ytTitle: 'Overhead Pressing Optimized For Muscle Growth', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手腕中立、收紧臀腹防折腰的垂直推举全流程详解', biliKeyword: '站姿杠铃推举 教学 护腰护肩' },
-        db_shoulder_press: { ytId: 'HzIiNhHhhtA', ytTitle: 'Seated Dumbbell Shoulder Press', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '坐姿哑铃推肩 凯圣王 教学' },
+        // Shoulders (6) — 凯圣王原版实测BV
+        ohp_barbell: { biliBv: 'BV1qz421R7rG', biliTitle: '实力举详解', biliUp: '凯圣王', biliStats: '35万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 实力举详解', focus: '手腕中立、收紧臀腹防折腰的站姿杠铃垂直推举全流程', biliKeyword: '凯圣王 实力举详解 站姿杠铃推举 教学' },
+        db_shoulder_press: { biliBv: 'BV1uw411N7MC', biliTitle: '坐姿哑铃推肩详解', biliUp: '凯圣王', biliStats: '98万+播 · 凯圣王爆款原版', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 百万级推肩详解', focus: '肩胛骨平面前倾30°推举，避免肩峰撞击与斜方代偿', biliKeyword: '凯圣王 坐姿哑铃推肩详解 教学' },
         pike_push_up: { ytId: 'DG-NcMnfZ_0', ytTitle: 'Instant Pike Push-Up Fix (Do More Reps)', channel: 'FitnessFAQs', credentials: '物理治疗师 Daniel Vadnal · 权威徒手教练', focus: '头顶向前探出成三角形轨迹的居家推肩核心修正', biliKeyword: '派克俯卧撑 居家练肩 教学' },
-        db_lateral_raise: { ytId: 'OuG1smZTsQQ', ytTitle: 'Lateral Raise', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '手肘微屈向两侧远端延伸，精准孤立三角肌中束', biliKeyword: '哑铃侧平举 不耸肩 教学' },
-        cable_lateral_raise: { biliBv: 'BV13UXwYYEB4', biliTitle: '掌握不好哑铃侧平举 不妨试试绳索侧平举✅', biliUp: '大志的健身课堂', biliStats: '7514播 · 196赞', ytId: 'ENsp0DEryrM', ytTitle: 'Which Raise is BEST for Bigger Shoulders (THIS ONE!)', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '绳索侧平举 单手侧平举 凯圣王 教学' },
-        reverse_db_fly: { biliBv: 'BV1XGQoYQEZx', biliTitle: '俯身哑铃飞鸟动作全解析', biliUp: '拿铁孙同学', biliStats: '11.8万+播 · 1910赞', channel: '拿铁孙同学', credentials: 'B站高赞俯身哑铃飞鸟精讲', focus: '小重量向两侧划弧打开，不夹肩胛精准孤立肩后束', biliKeyword: '俯身哑铃飞鸟 肩后束 教学' },
-        // Arms (4)
-        db_bicep_curl: { ytId: 'iixND1P2lik', ytTitle: 'Alternating Dumbbell Curl', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '固定大臂位置、底部完全伸展并伴随前臂旋后发力', biliKeyword: '哑铃二头弯举 教学' },
+        db_lateral_raise: { biliBv: 'BV1UN41157u9', biliTitle: '哑铃侧平举详解', biliUp: '凯圣王', biliStats: '46万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 哑铃侧平举详解', focus: '手肘微屈向两侧远端延伸，沉肩不耸肩精准孤立三角肌中束', biliKeyword: '凯圣王 哑铃侧平举详解 教学' },
+        cable_lateral_raise: { biliBv: 'BV1RGy3YzEz9', biliTitle: '单手侧平举详解', biliUp: '凯圣王', biliStats: '7万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 单手侧平举详解', focus: '滑轮高度设置在腕部附近，在拉长位获得最高恒定阻力', biliKeyword: '凯圣王 单手侧平举详解 绳索侧平举 教学' },
+        reverse_db_fly: { biliBv: 'BV1di421D7rm', biliTitle: '俯身哑铃侧平举详解', biliUp: '凯圣王', biliStats: '13万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 肩后束精讲', focus: '小重量向两侧划弧打开，不夹肩胛精准孤立肩后束', biliKeyword: '凯圣王 俯身哑铃侧平举 俯身哑铃飞鸟 肩后束 教学' },
+        // Arms (4) — 凯圣王原版实测BV
+        db_bicep_curl: { biliBv: 'BV1Fp4y1d73D', biliTitle: '哑铃弯举详解', biliUp: '凯圣王', biliStats: '25万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 哑铃弯举详解', focus: '固定大臂位置、底部完全伸展并伴随前臂旋后发力', biliKeyword: '凯圣王 哑铃弯举详解 教学' },
         hammer_curl: { biliBv: 'BV1snhrebEzr', biliTitle: '【手臂训练】练肱肌好方法丨哑铃锤式弯举', biliUp: '健身老王-', biliStats: '哑铃锤式弯举专项', channel: '健身老王-', credentials: 'B站手臂训练专项示范', focus: '哑铃对握中立位强化肱肌与前臂肱桡肌，增加手臂立体厚度', biliKeyword: '哑铃锤式弯举 肱肌 二头肌 教学' },
-        tricep_rope_pushdown: { ytId: 'REWv05om0ho', ytTitle: 'Stop Doing Tricep Pushdowns Like This!', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '锁定大臂贴身、底部适度分绳挤压三头肌外侧头', biliKeyword: '龙门架直杆下压 绳索下压 练三头 教学' },
+        tricep_rope_pushdown: { biliBv: 'BV1NF4m1E7nv', biliTitle: '龙门臂屈伸详解', biliUp: '凯圣王', biliStats: '17万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 龙门臂屈伸详解', focus: '锁定大臂贴身、全程控制离心与底端充分收缩三头肌', biliKeyword: '凯圣王 龙门臂屈伸详解 绳索下压 教学' },
         db_overhead_tricep: { ytId: '2A77zKWdAN4', ytTitle: '11 Overhead Tricep Extension Mistakes', channel: 'Renaissance Periodization', credentials: '运动生理学博士团队', focus: '高举过头充分预拉三头肌长头，循证增肌效率最高动作之一', biliKeyword: '颈后臂屈伸 三头长头 教学' },
-        // Core (5)
-        plank_hold: { biliBv: 'BV1MZ4y1p7SQ', biliTitle: '【Jeff】核心训练组合（2个动作练出平衡核心！）', biliUp: '兔兔姐28', biliStats: '2519赞 · 高赞核心精讲', channel: 'ATHLEAN-X (B站中字)', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '夹臀收肋骨盆微后倾的高张力平板支撑发力原理', biliKeyword: '平板支撑 标准动作 不腰疼 教学' },
-        hanging_leg_raise: { ytId: 'TqXwI1MWZks', ytTitle: 'Ab Exercises Ranked', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '卷起骨盆而非单纯抬腿，避免髂腰肌代偿高效练下腹', biliKeyword: '悬垂举腿 练腹肌 教学' },
+        // Core (5) — 凯圣王原版实测BV（全面替换多动作/排行错配）
+        plank_hold: { biliBv: 'BV14w411V7Yj', biliTitle: '平板支撑详解', biliUp: '凯圣王', biliStats: '16万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 平板支撑详解', focus: '夹臀收肋骨盆微后倾的高张力平板支撑发力原理，杜绝塌腰代偿', biliKeyword: '凯圣王 平板支撑详解 标准动作 教学' },
+        hanging_leg_raise: { biliBv: 'BV1nJ4m1e7bj', biliTitle: '悬垂举腿详解', biliUp: '凯圣王', biliStats: '43万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 悬垂举腿详解', focus: '卷起骨盆而非单纯抬腿，避免髂腰肌代偿高效练下腹（也可参考谭成义 BV177yUB3E3B）', biliKeyword: '凯圣王 谭成义 悬垂举腿详解 教学' },
         dead_bug: { biliBv: 'BV1Js421w7qv', biliTitle: '死虫式训练', biliUp: 'jens佛山运动康复', biliStats: '运动康复标准示范', channel: 'jens佛山运动康复', credentials: '运动康复核心抗伸展示范', focus: '下背紧贴地面呼吸抗伸展，建立深层腹横肌护腰能力', biliKeyword: '死虫式 核心稳定 不塌腰 教学' },
         crunch_bicycle: { ytId: 'eqg47ZuGZXQ', ytTitle: 'Strengthening the core: Bicycle Crunch', channel: 'UCLA Health Sports Performance', credentials: '加州大学洛杉矶分校医学中心运动表现团队', focus: '放慢节奏以肩找膝而非掰脖子，安全强化腹斜肌', biliKeyword: '空中蹬车 卷腹 标准动作 不伤颈椎' },
-        ab_wheel_rollout: { ytId: 'sI-MNJTbf7U', ytTitle: 'Home Abs Exercises - FIXED! Planks and Rollouts', channel: 'ATHLEAN-X', credentials: '物理治疗师 (MSPT) · NSCA-CSCS', focus: '猫背微弓锁定骨盆后倾，彻底杜绝健腹轮塌腰拉伤', biliKeyword: '跪姿健腹轮 标准动作 教学' },
-        // Cardio (5)
-        treadmill_incline_walk: { ytId: 'BL3vZdk61to', ytTitle: 'NEW Walking Method 2x Better Than Running?!', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '低冲击坡度快走（Zone 2）兼顾高效燃脂与保肌恢复', biliKeyword: '爬坡快走 减脂 科学原理' },
+        ab_wheel_rollout: { biliBv: 'BV1FGCRYiEyj', biliTitle: '跪姿健腹轮详解', biliUp: '凯圣王', biliStats: '9万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 跪姿健腹轮详解', focus: '猫背微弓锁定骨盆后倾，彻底杜绝健腹轮塌腰拉伤', biliKeyword: '凯圣王 跪姿健腹轮详解 教学' },
+        // Cardio (5) — 仅保留严格匹配的专项教程，其余用精准B站搜索直达
+        treadmill_incline_walk: { channel: 'B站爬坡有氧精选', credentials: 'Zone 2 低冲击坡度快走燃脂指南', focus: '低冲击坡度快走（坡度 8–12%、配速 4.5–5.5 km/h）兼顾高效燃脂与保肌恢复', biliKeyword: '跑步机 爬坡快走 12-3-30 减脂 正确姿势 教学' },
         stationary_bike: { channel: 'B站有氧教学精选', credentials: '稳态有氧与护膝骑行姿势指导', focus: '座椅高度调节、膝盖对准脚尖与 Zone 2 稳态心率控制', biliKeyword: '动感单车 功率车 减脂 正确骑行姿势 教学' },
         rowing_machine: { ytId: 'gvM-WuRfbkY', ytTitle: 'Correct Rowing Technique for Beginners: Row Machine Basics', channel: 'Dark Horse Rowing', credentials: 'Concept2 划船机权威教学频道', focus: '核心口诀“腿-髋-手 / 手-髋-腿”发力顺序与阻尼系数设置', biliKeyword: '划船机 正确姿势 新手教学' },
         hiit_burpee_tabata: { ytId: 'Jzgqjb16Oek', ytTitle: 'The PERFECT 10 Minute HIIT Cardio Workout To Lose Fat', channel: 'Jeremy Ethier', credentials: '运动机能学学士 · Built With Science', focus: '高效间歇冲刺配比与低冲击落地缓冲减脂动作示范', biliKeyword: '居家HIIT 科学燃脂 跟练' },
         brisk_walk_outdoor: { channel: 'B站超慢跑与健走精选', credentials: '低心率稳态燃脂与步频护膝指导', focus: '180步频小步幅、前脚掌轻落与有氧燃脂心率区间要点', biliKeyword: '超慢跑 户外快走 正确姿势 减脂 教学' },
         // Warmup & Activation (8) — Verified Bilibili Top-Liked Tutorials
         wu_dynamic_full: { biliBv: 'BV1P4411p7cF', biliTitle: '【运动前热身】一整套专业运动员的动态拉伸，体育运动前热身必备！', biliUp: '运动康复陈老师', biliStats: '829赞 · 高赞热身必看', channel: '运动康复陈老师', credentials: 'B站运动康复人气UP主', focus: '用专业运动员动态热身序列快速提升心率、滑润关节并预防拉伤', biliKeyword: '运动前热身 动态拉伸 跟练' },
-        wu_shoulder_cuff: { biliBv: 'BV1w4411p7hz', biliTitle: '【ZQ】如何正确热身？（练胸日，练肩日）｜避免训练受伤｜', biliUp: '蔡梓强', biliStats: '2384赞 · 高赞推日热身', channel: '蔡梓强', credentials: 'B站力量训练高赞UP主', focus: '卧推与推肩前必做的肩袖外旋、肩胛下沉与轻重量过渡流程', biliKeyword: '练胸热身 肩袖激活 避免肩痛' },
+        wu_shoulder_cuff: { biliBv: 'BV1yW421A7rn', biliTitle: '肩袖肌群训练详解', biliUp: '凯圣王', biliStats: '30万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 肩袖激活精讲', focus: '卧推与推肩前必做的肩袖外旋、肩胛下沉与肩关节保护流程', biliKeyword: '凯圣王 肩袖肌群训练详解 练胸热身' },
         wu_scapular_band: { biliBv: 'BV1tt411z7fE', biliTitle: '四个弹力带动作加强肩袖肌群丨防止肩部受伤', biliUp: 'FitMen六六', biliStats: '376赞 · 肩袖强化', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '弹力带撕拉、外旋与肩胛控制四连招，高效预防肩峰撞击并激活上背', biliKeyword: '弹力带 肩袖激活 练背热身' },
         wu_worlds_greatest: { biliBv: 'BV1sE411g7eU', biliTitle: '【一分钟健身】最伟大拉伸教学—超实用的全身拉伸动作', biliUp: 'MuscleUp街头健身', biliStats: '647赞 · B站精讲', channel: 'MuscleUp街头健身', credentials: 'B站徒手与体能高赞UP主', focus: '1个复合动态动作同步打通髋屈肌、腹股沟、胸椎旋转与腘绳肌', biliKeyword: '最伟大拉伸 动作详解 教学' },
         wu_cat_cow: { biliBv: 'BV1mE411B7YS', biliTitle: '瑜伽体式分享-猫牛式（灵活脊柱）', biliUp: '墨菲瑜伽', biliStats: '脊柱唤醒示范', channel: '墨菲瑜伽', credentials: '瑜伽与脊柱理疗教学', focus: '逐节唤醒胸椎与骨盆流动，配合呼吸解除久坐僵硬与下背压力', biliKeyword: '猫牛式 胸椎灵活度 教学' },
-        wu_hip_ankle_mobility: { biliBv: 'BV14J411d7HX', biliTitle: '【练腿热身指南】做好热身，男人更猛！', biliUp: 'Energy_周文', biliStats: '练腿热身精讲', channel: 'Energy_周文', credentials: 'B站力量举/健美高赞UP主', focus: '深蹲硬拉前必做的髋关节开合、踝背屈与下肢神经募集热身流程', biliKeyword: '练腿热身 深蹲前热身 髋踝灵活' },
+        wu_hip_ankle_mobility: { biliBv: 'BV18J4m1878Q', biliTitle: '深蹲热身详解', biliUp: '凯圣王', biliStats: '19万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 深蹲热身详解', focus: '深蹲硬拉前必做的髋关节开合、踝背屈与下肢神经募集热身流程', biliKeyword: '凯圣王 深蹲热身详解 练腿热身' },
         wu_glute_activation: { biliBv: 'BV1k2421A7r5', biliTitle: '冬日热身训练，四个主要动作进行激活，高效完成臀部训练', biliUp: 'Vanilla_3', biliStats: '536赞 · 臀部激活', channel: 'Vanilla_3', credentials: 'NSCA-CPT 美国体能协会认证私教', focus: '四个臀肌唤醒黄金动作，解决深蹲硬拉腿粗臀没感觉的痛点', biliKeyword: '臀部激活 臀桥 热身 教学' },
-        wu_science_warmup: { biliBv: 'BV11y4y1B7vV', biliTitle: '【不要再这样拉伸了!】如何科学有效的热身!', biliUp: '帅soserious', biliStats: '6.1万+赞 · 百万级科普', channel: '帅soserious', credentials: 'B站头部健身科普UP主', focus: '彻底讲清为何练前不做静拉，给出科学升温+动态拉伸+渐进热身组标准模板', biliKeyword: '帅soserious 科学有效热身' },
+        wu_science_warmup: { biliBv: 'BV1Nw411u7t8', biliTitle: '训练前怎么热身？', biliUp: '凯圣王', biliStats: '23万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 科学热身指南', focus: '彻底讲清为何练前不做静拉，给出科学升温+动态激活+渐进热身组标准流程', biliKeyword: '凯圣王 训练前怎么热身 科学热身' },
         // Post-Workout Stretching & Recovery (8) — Verified Bilibili Top-Liked Tutorials
         st_chest_doorway: { biliBv: 'BV1PA411T7Xy', biliTitle: '【改善体态/圆肩/头前伸】第一步：胸大肌/胸小肌的肌肉/肌筋膜释放', biliUp: 'lupin花下', biliStats: '体态与胸肌松解', channel: 'lupin花下', credentials: 'B站运动康复与体态矫正UP主', focus: '分集拆解胸大肌与胸小肌被动拉伸与筋膜松解，练胸后与圆肩人群必做', biliKeyword: '胸大肌 胸小肌 拉伸 教学' },
         st_lat_back: { biliBv: 'BV1iL411N7B5', biliTitle: '背部拉伸系列', biliUp: '倪华香Yoki', biliStats: '931赞 · 练背放松', channel: '倪华香Yoki', credentials: 'B站健身拉伸高赞UP主', focus: '针对背阔肌、大圆肌与菱形肌的多角度拉长松解，消除练背发紧与久坐酸痛', biliKeyword: '背阔肌拉伸 练背后拉伸 教学' },
@@ -2013,32 +2014,32 @@
         st_quad_hipflexor: { biliBv: 'BV1Ma5izMEbF', biliTitle: '这块肌肉大家最熟悉，也最常拉伸；但…可能大部分人都做错了（股四头肌前表链拉伸）', biliUp: '单竹运动科学', biliStats: '610赞 · 股四头纠错', channel: '单竹运动科学', credentials: '运动康复前表链拉伸精讲', focus: '用骨盆后倾与夹臀锁定真正拉长股直肌与髂腰肌，缓解深蹲与跑步后膝前紧张', biliKeyword: '股四头肌 髂腰肌 拉伸 教学' },
         st_hamstring_glute: { biliBv: 'BV1C4411U7Zy', biliTitle: '臀腿拉伸，改善腿型，让腿更美更直更长！【周六野Zoey】', biliUp: '周六野Zoey', biliStats: '4.2万+赞 · 爆款高赞', channel: '周六野Zoey', credentials: '国际认证健身教练 & 瑜伽导师', focus: 'B站高赞经典臀腿深度拉伸跟练，全面放松腘绳肌、臀大肌与梨状肌', biliKeyword: '周六野 臀腿拉伸 腘绳肌 梨状肌' },
         st_calf_release: { biliBv: 'BV1v4411M7fY', biliTitle: '最详细的小腿拉伸和热身教学｜减缓疲劳、小腿肿胀、酸痛、避免运动损伤', biliUp: '一拳超人张正阳', biliStats: '431赞 · 小腿拉伸精讲', channel: '一拳超人张正阳', credentials: 'B站健身与体能教学UP主', focus: '区分直膝腓肠肌与屈膝比目鱼肌双层拉伸，跑走与练腿后快速排酸消肿', biliKeyword: '小腿拉伸 腓肠肌 比目鱼肌 教学' },
-        st_fullbody_cooldown: { biliBv: 'BV1c5411L7KV', biliTitle: '全身拉伸大合集，总有适合你的动作，一目了然 日常必备。', biliUp: '飞特那斯', biliStats: '1.94万+赞 · 高赞收藏', channel: '飞特那斯', credentials: 'B站拉伸大合集高赞UP主', focus: '含全身拉伸、上身拉伸与下身拉伸多套分集，练后直接按需跟练缓解延迟性酸痛', biliKeyword: '全身拉伸 运动后拉伸 跟练' },
+        st_fullbody_cooldown: { biliBv: 'BV1qM4m117VH', biliTitle: '全身拉伸详解', biliUp: '凯圣王', biliStats: '37万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 全身拉伸详解', focus: '练后系统化全身静态拉伸序列，快速缓解延迟性酸痛并改善关节活动度', biliKeyword: '凯圣王 全身拉伸详解 运动后拉伸' },
         st_foam_roller: { biliBv: 'BV1Cb411w7RV', biliTitle: '泡沫轴使用指南丨教你放松全身肌肉', biliUp: 'FitMen六六', biliStats: '333赞 · 泡沫轴指南', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '从大腿前后侧、臀部、小腿到上背的全套泡沫轴筋膜放松手法与避坑要点', biliKeyword: '泡沫轴 全身放松 筋膜 教学' },
-        // Fixed Machine & Free Weight Expansion (10) — Live-Verified BVs
-        chest_press_machine: { biliBv: 'BV1RooGYrEJ7', biliTitle: '器械坐姿胸前平推', biliUp: '沨息舟', biliStats: '固定器械示范', channel: 'B站固定器械精讲', credentials: '健身房固定器械标准教学', focus: '座椅高度调节、沉肩收胛与胸大肌轨迹对齐要点', biliKeyword: '坐姿推胸机 固定器械 练胸 教学' },
+        // Fixed Machine & Free Weight Expansion (10) — 凯圣王原版优先 + 实测BV
+        chest_press_machine: { biliBv: 'BV1cUevzTEb4', biliTitle: '坐姿器械推胸详解', biliUp: '凯圣王', biliStats: '9万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 固定器械精讲', focus: '座椅高度调节、沉肩收胛与胸大肌轨迹对齐要点', biliKeyword: '凯圣王 坐姿器械推胸详解 教学' },
         shoulder_press_machine: { channel: 'B站高赞器械教学', credentials: '健身房固定器械标准精讲', focus: '把手起始位对齐与护肩峰不耸肩推举技巧', biliKeyword: '坐姿器械推肩 固定器械 练肩 教学' },
         chest_supported_row_machine: { biliBv: 'BV1Pq4y1P7NE', biliTitle: '小白健身房锻炼指南--固定把手坐姿划船', biliUp: '健身教练刘远', biliStats: '1.1万+播 · 311赞', channel: '健身教练刘远', credentials: '健身房固定器械标准精讲', focus: '胸垫支点解放下背、肩胛充分伸缩练厚中背', biliKeyword: '坐姿划船机 胸托划船 练背 教学' },
-        hack_squat_machine: { biliBv: 'BV1NX4y1h72d', biliTitle: '健身房指南｜练腿动作教学｜哈克深蹲 (保姆级讲解)', biliUp: 'ALEX健身频道', biliStats: '22.4万+播 · 5374赞', channel: 'ALEX健身频道', credentials: 'B站高赞下肢器械精讲', focus: '站距与踏板脚位决定股四头刺激，全程防屁股眨眼', biliKeyword: '哈克深蹲机 标准动作 练腿 教学' },
-        leg_extension_machine: { biliBv: 'BV1BL41167iC', biliTitle: '坐姿腿屈伸教学', biliUp: '孙良轩没有肌肉', biliStats: '7.7万+播 · 1155赞', channel: '孙良轩没有肌肉', credentials: 'B站高赞股四头孤立教学', focus: '膝轴心对齐、顶峰停顿 1 秒与慢放护膝技巧', biliKeyword: '坐姿腿屈伸 股四头肌 标准动作 教学' },
+        hack_squat_machine: { biliBv: 'BV18D421L7o7', biliTitle: '哈克深蹲详解', biliUp: '凯圣王', biliStats: '36万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 哈克深蹲详解', focus: '站距与踏板脚位决定股四头刺激，全程防屁股眨眼', biliKeyword: '凯圣王 哈克深蹲详解 教学' },
+        leg_extension_machine: { biliBv: 'BV1DT421a7Lq', biliTitle: '坐姿腿屈伸详解', biliUp: '凯圣王', biliStats: '13万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 坐姿腿屈伸详解', focus: '膝轴心对齐、顶峰停顿 1 秒与慢放护膝技巧（也可参考谭成义 BV1BxxAzpEzH 三种模式）', biliKeyword: '凯圣王 谭成义 坐姿腿屈伸详解 教学' },
         seated_leg_curl_machine: { biliBv: 'BV1VPA3eDEcD', biliTitle: '想要腿后侧更饱满有力？一定不要错过坐姿腿弯举！', biliUp: '氮泵豆', biliStats: '3.2万+播 · 1051赞', channel: '氮泵豆', credentials: 'B站高赞腘绳肌器械精讲', focus: '大腿压垫锁死骨盆、全幅度勾腿防代偿', biliKeyword: '坐姿腿弯举 俯卧腿弯举 腘绳肌 教学' },
-        cable_bicep_curl: { biliBv: 'BV1uW4y1h7uZ', biliTitle: '动作分享 - 绳索弯举，这样练，麒麟臂不来都难！', biliUp: '乐刻健身教练培训', biliStats: '标准绳索弯举示范', channel: '乐刻健身教练培训', credentials: '龙门架手臂恒定张力精讲', focus: '大臂微前倾固定、底部微屈维持恒定张力与竖腕勾起技巧', biliKeyword: '凯圣王 谭成义 钢线二头弯举 绳索弯举 教学' },
-        cable_crunch: { channel: '凯圣王 B站三分化核心精讲', credentials: '龙门架负重练腹精讲', focus: '区分“脊柱卷曲”与“直背磕头”的核心诀窍', biliKeyword: '跪姿绳索卷腹 龙门架 练腹肌 教学' },
-        barbell_deadlift: { biliBv: 'BV1ku411T7N5', biliTitle: '如何学会做一个标准硬拉！', biliUp: 'shuaisoserious', biliStats: '1.79万+赞 · 爆款精讲', channel: 'shuaisoserious', credentials: 'B站头部健身科普UP主', focus: '杠铃贴胫骨、拉紧空隙与腹压锁死腰椎完整步骤', biliKeyword: '传统硬拉 杠铃硬拉 标准动作 教学' },
-        ez_bar_curl: { channel: 'B站高赞自由重量教学', credentials: '经典手臂自由重量精讲', focus: '曲杆护腕握距、防甩腰借力与顶峰挤压示范', biliKeyword: '曲杆弯举 杠铃二头弯举 凯圣王 教学' },
-        // 凯圣王 & 谭成义 招牌专项动作 (12) — 逐一实测匹配单动作 BV（绝不混挂计划总览视频）
-        incline_skull_crusher: { biliBv: 'BV1Aj5YzQEYU', biliTitle: '练手臂，杠铃仰卧臂屈伸（碎颅）训练要点', biliUp: 'Ariel_宇', biliStats: '118赞 · 仰卧臂屈伸精讲', channel: 'Ariel_宇', credentials: '三头肌碎颅者专项细节讲解', focus: '15°微上斜凳拉满三头长头、肘外旋对抗与竖腕防肘痛要点', biliKeyword: '谭成义 仰卧臂屈伸 碎颅者 教学' },
-        cable_y_lateral_raise: { channel: '凯圣王 × 谭成义 推日收尾精讲', credentials: '自然健美双冠军谭成义动作要点', focus: '胸口高度外旋预拉、肩胛面停止与 10+歇5秒+10 力竭节奏', biliKeyword: '谭成义 凯圣王 Y字侧平举 外旋 教学' },
-        single_arm_cable_pulldown: { biliBv: 'BV1dnkmBaEyo', biliTitle: '个人最推荐的变式高位下拉，一定要作为主项训练来', biliUp: '谭成义', biliStats: '17.8万+播 · 5787赞 · 本人原版', channel: '谭成义', credentials: '自然健美双冠军 · B站原版精讲', focus: '单侧行程多15%-20%、按膝稳胸椎与肩胛先下沉再动肘精髓', biliKeyword: '谭成义 单手钢线下拉 单臂高位下拉 教学' },
-        neutral_grip_pulldown: { biliBv: 'BV18M4y1c7Xb', biliTitle: '背部训练：对握高位下拉，练背的好动作', biliUp: 'Rockywu健美圈', biliStats: '4.2万+播 · 544赞', channel: 'Rockywu健美圈', credentials: 'B站高赞对握下拉专项教学', focus: '宽/窄对握选把思路与降肋收腹防反弓腰椎核心控制', biliKeyword: '谭成义 对握高位下拉 练背 教学' },
-        single_arm_machine_row: { biliBv: 'BV1Rc411r7YT', biliTitle: '固定器械坐姿单臂划船教学', biliUp: '拟蓝界', biliStats: '单臂器械划船示范', channel: '拟蓝界', credentials: '单臂固定器械划船专项', focus: '先压肩再后拉、先拉长背阔再动手与第4组 10+5 休息暂停法则', biliKeyword: '谭成义 单手器械划船 单臂划船 教学' },
-        flared_elbow_row: { channel: '凯圣王 × 谭成义 上背划船精讲', credentials: '自然健美双冠军谭成义动作要点', focus: '正握开肘平衡肩胛受力，轻重量专注上背与肩后束挤压质感', biliKeyword: '谭成义 坐姿开肘划船 上背 教学' },
-        underhand_lat_pulldown: { biliBv: 'BV1KCetz4EbY', biliTitle: '反手高位下拉详解', biliUp: '凯圣王', biliStats: '8.7万+播 · 3631赞 · 本人原版', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 原版精讲', focus: '与肩同宽反握贴身下拉，深度募集背阔肌下沿并减少肩部不适', biliKeyword: '凯圣王 反手高位下拉 详解 教学' },
-        wall_supported_db_row: { channel: '凯圣王 防借力划船精讲', credentials: '凯圣王三分化核心背部细节', focus: '靠墙固定骨盆彻底杜绝摇腰甩背，用高次数精准孤立背阔肌', biliKeyword: '凯圣王 靠墙哑铃划船 练背 教学' },
-        scapular_push_up: { channel: '凯圣王 胸日护肩精讲', credentials: '凯圣王三分化前锯肌与肩胛控制', focus: '直臂锁定肩胛前引后缩，强化前锯肌与肩胛稳定性预防卧推肩痛', biliKeyword: '肩胛俯卧撑 前锯肌 护肩 教学' },
-        single_leg_rdl: { biliBv: 'BV1myiZBNEaM', biliTitle: '单腿硬拉 保姆级教程', biliUp: '爱健身的冯禧禧', biliStats: '3.2万+播 · 656赞', channel: '爱健身的冯禧禧', credentials: 'B站高赞单腿硬拉保姆级精讲', focus: '腿日开场先用单侧唤醒髋稳定，后腿主动内收防止躯干旋转', biliKeyword: '单腿硬拉 谭成义 凯圣王 保姆级 教学' },
-        barbell_front_squat: { biliBv: 'BV1qW41187ax', biliTitle: '一招让柔韧性差的人可以做颈前深蹲，三指深蹲握法应用', biliUp: 'ZBY力量举', biliStats: '1.8万+播 · 181赞', channel: 'ZBY力量举', credentials: '力量举颈前深蹲握法与姿态精讲', focus: '负荷前置强迫躯干直立、大幅减压下背并精准轰炸股四头肌', biliKeyword: '颈前深蹲 杠铃颈前深蹲 教学' },
-        back_extension_45: { biliBv: 'BV1X6UDYtEFN', biliTitle: '这个动作的好处懂的人都懂！老炮手把手教你山羊挺身！', biliUp: '氮泵豆', biliStats: '6.1万+播 · 2450赞', channel: '氮泵豆', credentials: 'B站高赞山羊挺身精讲', focus: '髂前上棘卡垫沿、以髋为轴臀腘拉起，收尾补耐力兼温和放松腰椎', biliKeyword: '山羊挺身 罗马椅 臀腿 教学' }
+        cable_bicep_curl: { biliBv: 'BV1sw4m1k7JV', biliTitle: '龙门绳索弯举详解', biliUp: '凯圣王', biliStats: '11万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 龙门绳索弯举详解', focus: '大臂微前倾固定、底部微屈维持恒定张力与竖腕勾起技巧', biliKeyword: '凯圣王 谭成义 龙门绳索弯举详解 教学' },
+        cable_crunch: { biliBv: 'BV1EH4y1J7G2', biliTitle: '龙门卷腹详解', biliUp: '凯圣王', biliStats: '30万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 龙门卷腹详解', focus: '区分“脊柱卷曲”与“直背磕头”的核心诀窍', biliKeyword: '凯圣王 龙门卷腹详解 跪姿绳索卷腹 教学' },
+        barbell_deadlift: { biliBv: 'BV1fu4y1w7en', biliTitle: '从零基础到做好一个硬拉【详细教学】', biliUp: '凯圣王', biliStats: '40万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 硬拉详细教学', focus: '杠铃贴胫骨、拉紧空隙与腹压锁死腰椎完整步骤', biliKeyword: '凯圣王 硬拉详细教学 传统杠铃硬拉' },
+        ez_bar_curl: { biliBv: 'BV1nb4y1M7By', biliTitle: '杠铃弯举详解', biliUp: '凯圣王', biliStats: '29万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 杠铃弯举详解', focus: '护腕握距、固定大臂防甩腰借力与顶峰挤压示范', biliKeyword: '凯圣王 杠铃弯举详解 曲杆弯举 教学' },
+        // 凯圣王 & 谭成义 招牌专项动作 (12) — 100% 替换为凯圣王/谭成义本人实测原版BV
+        incline_skull_crusher: { biliBv: 'BV1pD421H7zw', biliTitle: '仰卧臂屈伸详解', biliUp: '凯圣王', biliStats: '15万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 仰卧臂屈伸详解', focus: '15°微上斜凳拉满三头长头、肘外旋对抗与竖腕防肘痛要点（哑铃对握版可搜 BV1Cz421i79n）', biliKeyword: '凯圣王 谭成义 仰卧臂屈伸详解 碎颅者 教学' },
+        cable_y_lateral_raise: { biliBv: 'BV17hNXz6Exv', biliTitle: 'Y字侧平举详解', biliUp: '凯圣王', biliStats: '11万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · Y字侧平举详解', focus: '胸口高度外旋预拉、肩胛面停止与 10+歇5秒+10 力竭节奏', biliKeyword: '凯圣王 谭成义 Y字侧平举详解 教学' },
+        single_arm_cable_pulldown: { biliBv: 'BV1dnkmBaEyo', biliTitle: '个人最推荐的变式高位下拉，一定要作为主项训练来', biliUp: '谭成义', biliStats: '18万+播 · 5787赞 · 谭成义原版', channel: '谭成义', credentials: '自然健美双冠军 · B站原版精讲', focus: '单侧行程多15%-20%、按膝稳胸椎与肩胛先下沉再动肘精髓', biliKeyword: '谭成义 单手钢线下拉 单臂高位下拉 教学' },
+        neutral_grip_pulldown: { biliBv: 'BV16U411Z7bV', biliTitle: '对握高位下拉详解', biliUp: '凯圣王', biliStats: '19万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 对握高位下拉详解', focus: '宽/窄对握选把思路与降肋收腹防反弓腰椎核心控制', biliKeyword: '凯圣王 谭成义 对握高位下拉详解 教学' },
+        single_arm_machine_row: { biliBv: 'BV1v5opBhEDc', biliTitle: '凯圣王-谭成义三分化④——跟练背三角肌后束二头', biliUp: '凯圣王 × 谭成义', biliStats: '17万+播 · 4493赞 · 联名拉日跟练原片', channel: '凯圣王 × 谭成义', credentials: '联名三分化拉日原片 · 实拍单手划船 10+5', focus: '片中实拍示范谭成义单手器械划船：先压肩再后拉、先拉长背阔再动手与第4组 10+5 休息暂停法则', biliKeyword: '凯圣王 谭成义 三分化 跟练背 单手划船' },
+        flared_elbow_row: { biliBv: 'BV1xV6JYTEEB', biliTitle: '背+后束加强动作详解', biliUp: '凯圣王', biliStats: '11万+播 · 3089赞 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 上背与后束划船详解', focus: '正握开肘平衡肩胛受力，轻重量专注上背与肩后束挤压质感（联名实拍见 BV1v5opBhEDc）', biliKeyword: '凯圣王 谭成义 背+后束加强动作详解 开肘划船' },
+        underhand_lat_pulldown: { biliBv: 'BV1KCetz4EbY', biliTitle: '反手高位下拉详解', biliUp: '凯圣王', biliStats: '9万+播 · 3631赞 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 反手高位下拉详解', focus: '与肩同宽反握贴身下拉，深度募集背阔肌下沿并减少肩部不适', biliKeyword: '凯圣王 反手高位下拉详解 教学' },
+        wall_supported_db_row: { biliBv: 'BV1zoaw69Eys', biliTitle: '【口袋教练系列11】哑铃划船邪修', biliUp: '凯圣王', biliStats: '凯圣王口袋教练原版', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 防借力划船精讲', focus: '靠墙/固定骨盆彻底杜绝摇腰甩背，用高次数精准孤立背阔肌', biliKeyword: '凯圣王 哑铃划船 靠墙哑铃划船 教学' },
+        scapular_push_up: { biliBv: 'BV1D7tLe9En1', biliTitle: '提高卧推的基本功训练——肩胛俯卧撑', biliUp: '凯圣王', biliStats: '16万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 肩胛俯卧撑详解', focus: '直臂锁定肩胛前引后缩，强化前锯肌与肩胛稳定性预防卧推肩痛', biliKeyword: '凯圣王 肩胛俯卧撑 前锯肌 护肩 教学' },
+        single_leg_rdl: { biliBv: 'BV11ytWeMEvv', biliTitle: '单腿罗拉详解', biliUp: '凯圣王', biliStats: '8万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 单腿罗马尼亚硬拉详解', focus: '腿日开场先用单侧唤醒髋稳定，后腿主动内收防止躯干旋转', biliKeyword: '凯圣王 单腿罗拉详解 单腿硬拉 教学' },
+        barbell_front_squat: { biliBv: 'BV1eE421L7Jz', biliTitle: '颈前深蹲详解', biliUp: '凯圣王', biliStats: '11万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 颈前深蹲详解', focus: '负荷前置强迫躯干直立、大幅减压下背并精准轰炸股四头肌', biliKeyword: '凯圣王 颈前深蹲详解 杠铃颈前深蹲 教学' },
+        back_extension_45: { biliBv: 'BV1694y1M7GL', biliTitle: '山羊挺身详解', biliUp: '凯圣王', biliStats: '32万+播 · 凯圣王原版精讲', channel: '凯圣王', credentials: 'B站头部科学健身UP主 · 山羊挺身详解', focus: '髂前上棘卡垫沿、以髋为轴臀腘拉起，收尾补耐力兼温和放松腰椎', biliKeyword: '凯圣王 山羊挺身详解 罗马椅背伸 教学' }
       };
 
       const EXERCISE_MAP = Object.create(null);
@@ -4984,6 +4985,202 @@
         return st;
       }
 
+      // Posture Assessment & Correction Knowledge Base (inspired by GitHub alcoholWipe/posture-assessment, body_posture_analysis & NASM-CES)
+      const POSTURE_PROBLEMS = {
+        head_forward: {
+          id: 'head_forward',
+          name: '头前引 / 乌龟颈（上交叉倾向）',
+          en: 'Forward Head Posture (FHP)',
+          metricLabel: '头前倾角（正常 < 15°）',
+          cause: '长期低头看手机/电脑导致颈前表浅肌缩短、深层颈屈肌与下斜方肌被拉长抑制',
+          tightMuscles: ['胸锁乳突肌', '枕下肌群', '上斜方肌', '胸小肌'],
+          weakMuscles: ['深层颈屈肌（颈长肌）', '中下斜方肌', '菱形肌'],
+          gymWarning: '练卧推、推肩和划船时容易不自觉抬头探颈，导致颈后酸胀与肩峰受压；建议全组微收双下巴贴稳靠背。',
+          biliBv: 'BV1DfhyzzErf',
+          biliTitle: '全身功能性筛查与跟练④——头前移',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '颈部水平后缩（Chin Tuck 靠墙收下巴）', sets: '3组 × 15次（每次保持5秒）', sec: 45, cue: '背部贴墙，水平向后平移下巴挤出轻微双下巴，切勿低头或抬头。' },
+            { name: '门框胸大肌/胸小肌松解拉伸', sets: '每侧 3组 × 30秒', sec: 30, cue: '屈肘 90° 扶门框缓慢前探，主动沉肩不耸肩，缓解前侧拉扯。', exId: 'st_chest_doorway' }
+          ],
+          strengths: [
+            { name: '仰卧深层颈屈肌微点头激活', sets: '3组 × 10次（每次保持5秒）', sec: 45, cue: '仰卧轻点下巴（极小幅度做“Yes”动作），手指轻触颈侧确认胸锁乳突肌不鼓起。' },
+            { name: '俯卧 Y-T-W 肩胛稳定训练', sets: '每姿势 3组 × 10次（顶峰停3秒）', sec: 60, cue: '拇指朝上、靠肩胛骨向后下方收紧抬起双臂约 5cm，严禁耸肩借力。' }
+          ]
+        },
+        rounded_shoulders: {
+          id: 'rounded_shoulders',
+          name: '圆肩含胸 / 肱骨前移',
+          en: 'Rounded Shoulders & Humeral Anterior Glide',
+          metricLabel: '肩峰前移/圆肩角（正常 < 15°）',
+          cause: '久坐伏案或“只练胸不练背”导致胸小肌与肩内旋肌过紧，胸椎屈曲僵硬、肩袖外旋与背肌薄弱',
+          tightMuscles: ['胸大肌', '胸小肌', '背阔肌（内旋纤维）', '肩胛下肌'],
+          weakMuscles: ['中下斜方肌', '菱形肌', '冈下肌/小圆肌（肩外旋）'],
+          gymWarning: '卧推下放底端容易“肩前顶”引发肩峰撞击！练胸前务必先做胸椎伸展 + 弹力带外旋，卧推落点不过度靠近锁骨。',
+          biliBv: 'BV1ExYxzTEWy',
+          biliTitle: '【全身功能性筛查与跟练②——肱骨前移】',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '门框/墙角胸小肌深度拉伸', sets: '每侧 3组 × 30秒', sec: 30, cue: '肘部略高于肩呈 120° 贴墙角，身体微转向对侧打开胸前链。', exId: 'st_chest_doorway' },
+            { name: '泡沫轴胸椎伸展 / 猫牛式开胸', sets: '3组 × 10次慢呼吸', sec: 45, cue: '把泡沫轴垫在中上背，双手抱头吸气打开胸廓，腰椎保持稳定不折腰。', exId: 'wu_cat_cow' }
+          ],
+          strengths: [
+            { name: '绳索面拉（外旋优先版）', sets: '3组 × 15次（轻重量停顿2秒）', sec: 45, cue: '拉向额头两侧同时主动做“举手投降”外旋，重点激活肩后束与肩袖。', exId: 'face_pull' },
+            { name: '靠墙天使（Wall Angels）', sets: '3组 × 12次', sec: 45, cue: '臀、上背、后脑勺贴墙，双臂呈 W→Y 沿墙缓慢上滑，保持手背尽量贴墙且不顶腰。' }
+          ]
+        },
+        winged_scapula: {
+          id: 'winged_scapula',
+          name: '翼状肩胛（肩胛骨内侧翘起）',
+          en: 'Scapular Winging',
+          metricLabel: '推墙测试肩胛贴合度',
+          cause: '前锯肌与下斜方肌失活导致肩胛骨无法紧贴胸廓，抬手或卧推时肩胛内缘向后翘起',
+          tightMuscles: ['胸小肌', '肩胛提肌'],
+          weakMuscles: ['前锯肌', '下斜方肌'],
+          gymWarning: '卧推、双杠臂屈伸与推肩时肩胛稳定性下降，极易肩前痛；建议把肩胛俯卧撑纳入每次推日热身第 1 个动作。',
+          biliBv: 'BV1gYXAYYEzj',
+          biliTitle: '翼状肩胛调整详解',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '筋膜球松解胸小肌（锁骨外下方）', sets: '每侧 60 秒', sec: 60, cue: '靠墙用筋膜球轻压喙突外下方痛点，配合缓慢深呼吸释放前侧拉力。' }
+          ],
+          strengths: [
+            { name: '肩胛俯卧撑 / 靠墙推墙前引', sets: '3组 × 15次（顶峰保持2秒）', sec: 45, cue: '全程锁定直臂，只做肩胛骨向两侧肋骨方向“推开贴紧”的前引动作。', exId: 'scapular_push_up' },
+            { name: '弹力带前锯肌靠墙上滑（Wall Slide）', sets: '3组 × 12次', sec: 45, cue: '前臂套迷你弹力带贴墙向上推滑，感受腋下肋骨外侧酸胀发力。' }
+          ]
+        },
+        pelvic_anterior: {
+          id: 'pelvic_anterior',
+          name: '骨盆前倾 / 下交叉综合征（塌腰凸腹）',
+          en: 'Anterior Pelvic Tilt (APT)',
+          metricLabel: '骨盆前移偏移（正常 < 6%）',
+          cause: '长期久坐导致髂腰肌与股直肌缩短紧张、竖脊肌代偿僵硬，同时臀大肌与深层腹横肌处于抑制状态',
+          tightMuscles: ['髂腰肌', '股直肌', '下背竖脊肌'],
+          weakMuscles: ['臀大肌', '腹横肌（深层核心）', '腘绳肌'],
+          gymWarning: '深蹲、硬拉与站姿推举时极易过度反弓塌腰压迫腰椎！训练前务必做“收肋骨+轻微骨盆后倾”腹压激活。',
+          biliBv: 'BV1nv4y177sQ',
+          biliTitle: '【体态康复系列②】骨盆前倾的自我筛查与解决方案！！！！',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '跪姿弓步髂腰肌拉伸（骨盆后倾锁定）', sets: '每侧 3组 × 30秒', sec: 30, cue: '先夹紧后侧臀部做骨盆后倾，再极小幅度前移重心，拉伸感在大腿根前侧而非顶腰。', exId: 'st_quad_hipflexor' },
+            { name: '婴儿式 / 跪姿下背放松呼吸', sets: '3组 × 30秒', sec: 30, cue: '臀部坐向脚跟，吸气把气体撑向后腰两侧，舒缓紧张竖脊肌。' }
+          ],
+          strengths: [
+            { name: '死虫式（腰椎紧贴地面抗伸展）', sets: '3组 × 10次/侧', sec: 45, cue: '呼气时把肋骨下压、下背死死压实地面，再缓慢伸出对侧手脚，腰离地立即缩回幅度。', exId: 'dead_bug' },
+            { name: '骨盆后倾臀桥（防顶腰版）', sets: '3组 × 15次（顶峰夹臀2秒）', sec: 45, cue: '先卷尾骨离开地面再推髋，顶部肩-髋-膝成一条直线，切忌挺肚顶腰。', exId: 'glute_bridge' }
+          ]
+        },
+        shoulder_imbalance: {
+          id: 'shoulder_imbalance',
+          name: '高低肩 / 骨盆侧倾（左右不对称）',
+          en: 'Shoulder & Pelvic Asymmetry',
+          metricLabel: '肩/髋水平倾斜角（正常 < 2.5°）',
+          cause: '长期单肩背包、惯用手侧倾用鼠标或习惯性单腿站立，导致一侧上斜方肌/腰方肌过紧、对侧下斜方肌/臀中肌薄弱',
+          tightMuscles: ['偏高侧上斜方肌', '偏高髋侧腰方肌'],
+          weakMuscles: ['偏低侧下斜方肌/前锯肌', '偏低髋侧臀中肌'],
+          gymWarning: '双侧杠铃深蹲/卧推易出现“歪杠”代偿；建议短期增加单臂哑铃划船、保加利亚分腿蹲等单侧动作平衡左右力线。',
+          biliBv: 'BV1UX4y1S7oh',
+          biliTitle: '【体态康复系列①】高低肩深度解析，自我手法调整！！',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '偏高侧上斜方肌拉伸', sets: '偏高侧 3组 × 30秒', sec: 30, cue: '坐直将偏高侧手压在臀下固定沉肩，对侧手轻引头部向对侧耳贴肩方向倾倒。' },
+            { name: '腰方肌站姿扶墙侧弯拉伸', sets: '偏高髋侧 3组 × 30秒', sec: 30, cue: '一手扶墙、紧张侧手臂举过头向对侧侧弯，骨盆保持中立不旋转。' }
+          ],
+          strengths: [
+            { name: '单侧俯卧 Y 字（强化偏低侧下斜方肌）', sets: '偏低侧 3组 × 12次', sec: 45, cue: '俯卧沉肩，用肩胛下沉内收力量轻抬手臂，杜绝颈部代偿。' },
+            { name: '侧卧髋外展 / 弹力带蚌式开合（臀中肌）', sets: '薄弱侧 3组 × 15次', sec: 45, cue: '骨盆垂直地面不向后翻倒，慢速抬腿感受臀外侧酸胀。' }
+          ]
+        },
+        knee_hyperextension: {
+          id: 'knee_hyperextension',
+          name: '膝关节超伸（站立锁死反弓）',
+          en: 'Knee Hyperextension (Genu Recurvatum)',
+          metricLabel: '膝超伸角（正常 > -5°）',
+          cause: '长期站立习惯把膝盖向后顶死省力，导致小腿与腘绳肌张力异常、股四头肌离心控制与臀肌支撑不足',
+          tightMuscles: ['腓肠肌/小腿三头肌', '腘绳肌止点紧张'],
+          weakMuscles: ['股四头肌（股内侧肌离心控制）', '臀大肌', '臀中肌'],
+          gymWarning: '倒蹬机腿举、哈克深蹲与硬拉顶峰严禁彻底锁死膝关节！始终保留 3°–5° 微屈承重缓冲。',
+          biliBv: 'BV1v4411M7fY',
+          biliTitle: '最详细的小腿拉伸和热身教学｜减缓疲劳与改善小腿紧张',
+          biliUp: '一拳超人张正阳',
+          stretches: [
+            { name: '小腿腓肠肌与比目鱼肌双层拉伸', sets: '每侧 3组 × 30秒', sec: 30, cue: '先直膝再屈膝推墙拉伸，释放小腿后侧对膝关节的向后拉扯力。', exId: 'st_calf_release' }
+          ],
+          strengths: [
+            { name: '靠墙静蹲（膝关节微屈离心稳定）', sets: '3组 × 35–45秒', sec: 45, cue: '膝盖对准第二脚趾不内扣，背部贴墙，建立股四头肌安全承重模式。' },
+            { name: '单腿微蹲控制（15°–20°小幅度）', sets: '每侧 3组 × 12次', sec: 45, cue: '支撑腿站起时主动停在微屈 5°，彻底戒掉站立锁膝习惯。' }
+          ]
+        },
+        leg_alignment: {
+          id: 'leg_alignment',
+          name: 'X/O 型腿倾向 / 足弓塌陷（膝内扣）',
+          en: 'Knee Valgus / Foot Pronation',
+          metricLabel: '下肢力线与过顶深蹲膝轨迹',
+          cause: '臀中肌/髋外旋肌无力加上足底内在肌松弛（扁平足/足外翻），导致深蹲或走路时膝盖向内塌陷',
+          tightMuscles: ['大腿内收肌群', '阔筋膜张肌（TFL）', '腓骨长短肌'],
+          weakMuscles: ['臀中肌/髋外旋肌', '胫骨后肌', '足底内在肌'],
+          gymWarning: '深蹲、箭步蹲与保加利亚蹲时务必“脚掌三点抓地 + 膝盖顺第 2-3 脚趾方向主动外展”，禁止膝盖内扣！',
+          biliBv: 'BV1at421P7g4',
+          biliTitle: 'X型腿详解',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '青蛙趴 / 内收肌动态松解', sets: '3组 × 30秒', sec: 30, cue: '双膝打开屈膝 90°，缓慢前后移动髋部放松大腿内侧紧张。' }
+          ],
+          strengths: [
+            { name: '弹力带侧走（怪物走 · 臀中肌强化）', sets: '每侧 3组 × 12步', sec: 45, cue: '弹力带套于双膝上方，半蹲保持膝盖外撑对抗弹力带，不让膝盖内扣。' },
+            { name: '缩足抓地训练（Short Foot 足弓激活）', sets: '3组 × 15次（保持5秒）', sec: 45, cue: '赤脚站立，大脚趾球与脚跟压地，主动将足弓向上拱起但不蜷曲脚趾。' }
+          ]
+        },
+        possible_scoliosis: {
+          id: 'possible_scoliosis',
+          name: '疑似脊柱侧弯 / 躯干明显侧偏',
+          en: 'Possible Scoliosis (Medical Screening Alert)',
+          metricLabel: '脊柱侧向偏移 / 亚当斯前屈测试',
+          cause: '可能由功能性代偿或结构性脊柱侧弯引起，体表自测仅作初筛',
+          tightMuscles: [],
+          weakMuscles: [],
+          isMedicalAlert: true,
+          gymWarning: '⚠️ 安全红线：疑似脊柱侧弯不建议自行盲目做大重量脊柱纵向压缩（大重量背蹲/硬拉）或随意单侧拉伸，请先前往三甲医院康复医学科/骨科拍摄站立位全脊柱 X 光片评估 Cobb 角，并在专业物理治疗师指导下制定施罗特（Schroth）等针对性矫正方案。',
+          biliBv: 'BV1HQ4y147Lx',
+          biliTitle: '给自己做个评估【训练开始的第一步】',
+          biliUp: '凯圣王',
+          stretches: [
+            { name: '对称性呼吸放松（避免单侧暴力掰腰）', sets: '每日 5 分钟', sec: 60, cue: '保持温和对称的胸廓扩展深呼吸，在明确侧弯分型前不做盲目不对称负重。' }
+          ],
+          strengths: [
+            { name: '安全中立位核心稳定（死虫式/鸟狗式）', sets: '3组 × 10次（无痛前提）', sec: 45, cue: '在脊柱中立、无任何麻木或刺痛的前提下轻度建立核心保护，尽快完成线下医学评估。', exId: 'dead_bug' }
+          ]
+        }
+      };
+
+      const POSTURE_SELF_CHECKS = [
+        { key: 'head_forward', title: '1. 贴墙测试 · 头前引 / 乌龟颈', how: '脚跟距墙 5cm，臀部与上背自然贴墙站直：看后脑勺能否轻松自然贴墙？', opts: ['轻松贴墙（正常）', '需刻意用力才能贴（轻度）', '贴墙困难或下巴被迫上扬（明显）'] },
+        { key: 'rounded_shoulders', title: '2. 自然垂手测试 · 圆肩含胸', how: '放松自然站立双臂垂于体侧：观察大拇指朝向与侧面耳-肩是否对齐？', opts: ['拇指朝前、耳肩对齐（正常）', '拇指偏内约 45°（轻度圆肩）', '手背几乎朝前、明显驼背（明显）'] },
+        { key: 'winged_scapula', title: '3. 推墙测试 · 翼状肩胛', how: '双手撑墙轻推或手背贴腰时，请旁人/侧镜看肩胛骨内侧缘是否明显翘起？', opts: ['紧贴背部无翘起（正常）', '轻度边缘突起（轻度）', '明显像翅膀般翘起且推胸易肩痛（明显）'] },
+        { key: 'pelvic_anterior', title: '4. 贴墙腰隙测试 · 骨盆前倾', how: '臀部与上背贴墙站立，把手掌平伸进腰后缝隙：能塞进多少？', opts: ['刚好 1 个手掌厚（正常）', '能轻松塞进 1 个拳头（轻度前倾）', '超 1 拳、小腹前凸且久站腰酸（明显）'] },
+        { key: 'shoulder_imbalance', title: '5. 正镜水平测试 · 高低肩 / 骨盆侧倾', how: '自然放松正对镜子，观察双侧锁骨/肩峰与裤腰左右是否水平？', opts: ['基本水平对称（正常）', '一侧略高约 1–2cm（轻度）', '肉眼明显一高一低或长短腿感（明显）'] },
+        { key: 'knee_hyperextension', title: '6. 侧面站姿测试 · 膝关节超伸', how: '自然放松站立照侧面镜：膝盖是否习惯性向后顶死反弓成“C”形？', opts: ['髋-膝-踝呈直线微松（正常）', '偶尔习惯锁膝后顶（轻度）', '明显反弓超伸、小腿前倾紧张（明显）'] },
+        { key: 'leg_alignment', title: '7. 并腿/深蹲测试 · X/O型腿与足弓', how: '自然并腿站立或徒手深蹲：是否膝内扣（X腿）、膝间距大（O腿）或足弓塌陷？', opts: ['下肢力线直、深蹲不内扣（正常）', '疲劳时轻微膝内扣或足弓偏低（轻度）', '明显 X/O 腿或扁平足内翻（明显）'] },
+        { key: 'possible_scoliosis', title: '8. 亚当斯前屈初筛 · 脊柱侧弯排查', how: '双脚并拢直膝慢慢弯腰 90° 双臂自然下垂，请旁人从背后看左右背部是否等高？', opts: ['左右背部平整对称（正常）', '轻微高低差，无疼痛（建议复查）', '一侧背部明显隆起“剃刀背”（务必就医）'] }
+      ];
+
+      const DEFAULT_POSTURE_SELF_CHECKS = {
+        head_forward: 0,
+        rounded_shoulders: 0,
+        winged_scapula: 0,
+        pelvic_anterior: 0,
+        shoulder_imbalance: 0,
+        knee_hyperextension: 0,
+        leg_alignment: 0,
+        possible_scoliosis: 0
+      };
+
+      function ensurePostureState(st) {
+        if (!st || typeof st !== 'object') return st;
+        if (!Array.isArray(st.postureLogs)) st.postureLogs = [];
+        return st;
+      }
+
       function createBlankState() {
         return {
           version: 1,
@@ -5021,6 +5218,7 @@
           },
           sleepPrefs: Object.assign({}, DEFAULT_SLEEP_PREFS),
           sleepLogs: [],
+          postureLogs: [],
           workouts: [],
           activeWorkout: null,
           nutritionLogs: {},
@@ -5164,6 +5362,30 @@
           state.habits[dStr] = Object.assign({ waterMl: 2000, steps: 8000, sleepHours: sl.durationHours }, state.habits[dStr] || {}, { sleepHours: sl.durationHours });
         });
 
+        // Demo posture assessment history (baseline vs re-check)
+        state.postureLogs = [
+          {
+            id: 'demo_p_0',
+            date: addDaysStr(today, -14),
+            overallScore: 72,
+            source: 'combined',
+            metrics: { headForwardDeg: 21.5, roundedShoulderDeg: 18.0, pelvicForwardPct: 7.2, kneeHyperExtDeg: -3.0, shoulderTiltDeg: 2.8, pelvicTiltDeg: 1.5, spineDeviationPct: 2.0 },
+            selfChecks: { head_forward: 2, rounded_shoulders: 1, winged_scapula: 0, pelvic_anterior: 1, shoulder_imbalance: 1, knee_hyperextension: 0, leg_alignment: 0, possible_scoliosis: 0 },
+            issues: ['head_forward', 'rounded_shoulders', 'pelvic_anterior', 'shoulder_imbalance'],
+            note: '久坐办公初测：头前引和轻度圆肩较明显'
+          },
+          {
+            id: 'demo_p_1',
+            date: addDaysStr(today, -1),
+            overallScore: 84,
+            source: 'combined',
+            metrics: { headForwardDeg: 16.2, roundedShoulderDeg: 13.5, pelvicForwardPct: 5.4, kneeHyperExtDeg: -2.0, shoulderTiltDeg: 1.8, pelvicTiltDeg: 1.1, spineDeviationPct: 1.4 },
+            selfChecks: { head_forward: 1, rounded_shoulders: 1, winged_scapula: 0, pelvic_anterior: 0, shoulder_imbalance: 0, knee_hyperextension: 0, leg_alignment: 0, possible_scoliosis: 0 },
+            issues: ['head_forward', 'rounded_shoulders'],
+            note: '坚持两周胸小肌拉伸+面拉+靠墙收下巴后明显改善'
+          }
+        ];
+
         // Today habits
         state.habits[today] = { waterMl: 1500, steps: 6400, sleepHours: 7.5 };
         state.habits[addDaysStr(today, -1)] = { waterMl: 2500, steps: 9200, sleepHours: 7.8 };
@@ -5176,6 +5398,7 @@
         StorageAdapter.save(appState);
       } else {
         ensureSleepState(appState);
+        ensurePostureState(appState);
       }
 
       // Runtime UI state (not persisted)
@@ -5206,6 +5429,34 @@
           energy: 4,
           factors: ['good_winddown'],
           note: ''
+        },
+        posture: {
+          view: 'side', // 'side' | 'front'
+          photoDataUrl: '',
+          photoBase64: '',
+          photoMimeType: 'image/jpeg',
+          useDemoSilhouette: true,
+          sidePoints: {
+            ear: { x: 0.56, y: 0.14 },
+            shoulder: { x: 0.50, y: 0.25 },
+            hip: { x: 0.52, y: 0.52 },
+            knee: { x: 0.49, y: 0.74 },
+            ankle: { x: 0.50, y: 0.92 }
+          },
+          frontPoints: {
+            lShoulder: { x: 0.36, y: 0.25 },
+            rShoulder: { x: 0.64, y: 0.265 },
+            lHip: { x: 0.41, y: 0.52 },
+            rHip: { x: 0.59, y: 0.525 },
+            lAnkle: { x: 0.44, y: 0.91 },
+            rAnkle: { x: 0.56, y: 0.91 }
+          },
+          activePointKey: 'ear',
+          selfChecks: { head_forward: 1, rounded_shoulders: 1, winged_scapula: 0, pelvic_anterior: 0, shoulder_imbalance: 0, knee_hyperextension: 0, leg_alignment: 0, possible_scoliosis: 0 },
+          note: '',
+          aiLoading: false,
+          aiReport: '',
+          aiError: ''
         },
         photoScan: {
           dataUrl: '',
@@ -5437,6 +5688,7 @@
           merged.dietPrefs = Object.assign({}, blank.dietPrefs, remoteState.dietPrefs || {});
           merged.sleepPrefs = Object.assign({}, blank.sleepPrefs, remoteState.sleepPrefs || {});
           if (!Array.isArray(merged.sleepLogs)) merged.sleepLogs = [];
+          if (!Array.isArray(merged.postureLogs)) merged.postureLogs = [];
           if (!Array.isArray(merged.workouts)) merged.workouts = [];
           if (!Array.isArray(merged.bodyLogs)) merged.bodyLogs = [];
           if (!Array.isArray(merged.customFoods)) merged.customFoods = [];
@@ -7900,6 +8152,483 @@
           '</svg>';
       }
 
+      // =========================================================
+      // Posture Assessment & Correction Engine (GitHub posture-assessment + NASM-CES)
+      // =========================================================
+      function calcJointAngleDeg(a, b, c) {
+        const ax = a.x - b.x, ay = a.y - b.y;
+        const cx = c.x - b.x, cy = c.y - b.y;
+        const mag = Math.sqrt(ax * ax + ay * ay) * Math.sqrt(cx * cx + cy * cy);
+        if (!mag) return 180;
+        const cos = clamp((ax * cx + ay * cy) / mag, -1, 1);
+        return Math.acos(cos) * 180 / Math.PI;
+      }
+
+      function computePostureMetricsFromLandmarks(sidePts, frontPts) {
+        const s = sidePts || uiState.posture.sidePoints;
+        const f = frontPts || uiState.posture.frontPoints;
+
+        const headDx = Math.abs(s.ear.x - s.shoulder.x);
+        const headDy = Math.max(0.02, s.shoulder.y - s.ear.y);
+        const headForwardDeg = round1(Math.atan2(headDx, headDy) * 180 / Math.PI);
+
+        const shDx = Math.abs(s.shoulder.x - s.hip.x);
+        const shDy = Math.max(0.05, s.hip.y - s.shoulder.y);
+        const roundedShoulderDeg = round1(Math.atan2(shDx, shDy) * 180 / Math.PI);
+
+        const bodyH = Math.max(0.25, s.ankle.y - s.ear.y);
+        const pelvicForwardPct = round1((Math.abs(s.hip.x - s.ankle.x) / bodyH) * 100);
+
+        // Knee hyperextension: check if knee sits behind the hip->ankle line (facing direction inferred from ear vs shoulder)
+        const facingRight = s.ear.x >= s.shoulder.x;
+        const kneeAngle = calcJointAngleDeg(s.hip, s.knee, s.ankle);
+        const tKnee = (s.knee.y - s.hip.y) / Math.max(0.05, s.ankle.y - s.hip.y);
+        const lineXAtKnee = s.hip.x + (s.ankle.x - s.hip.x) * tKnee;
+        const kneeBehind = facingRight ? (s.knee.x < lineXAtKnee) : (s.knee.x > lineXAtKnee);
+        const kneeHyperExtDeg = round1(kneeBehind ? -(180 - kneeAngle) : (180 - kneeAngle));
+
+        const shoulderSpan = Math.max(0.06, Math.abs(f.rShoulder.x - f.lShoulder.x));
+        const shoulderTiltDeg = round1(Math.abs(Math.atan2(f.rShoulder.y - f.lShoulder.y, shoulderSpan) * 180 / Math.PI));
+
+        const hipSpan = Math.max(0.05, Math.abs(f.rHip.x - f.lHip.x));
+        const pelvicTiltDeg = round1(Math.abs(Math.atan2(f.rHip.y - f.lHip.y, hipSpan) * 180 / Math.PI));
+
+        const shMidX = (f.lShoulder.x + f.rShoulder.x) / 2;
+        const hipMidX = (f.lHip.x + f.rHip.x) / 2;
+        const spineDeviationPct = round1((Math.abs(shMidX - hipMidX) / shoulderSpan) * 100);
+
+        return {
+          headForwardDeg: headForwardDeg,
+          roundedShoulderDeg: roundedShoulderDeg,
+          pelvicForwardPct: pelvicForwardPct,
+          kneeHyperExtDeg: kneeHyperExtDeg,
+          shoulderTiltDeg: shoulderTiltDeg,
+          pelvicTiltDeg: pelvicTiltDeg,
+          spineDeviationPct: spineDeviationPct
+        };
+      }
+
+      function mapMetricsToSelfChecks(m) {
+        const sc = Object.assign({}, uiState.posture.selfChecks || DEFAULT_POSTURE_SELF_CHECKS);
+        sc.head_forward = m.headForwardDeg >= 24 ? 2 : (m.headForwardDeg >= 15 ? 1 : 0);
+        sc.rounded_shoulders = m.roundedShoulderDeg >= 20 ? 2 : (m.roundedShoulderDeg >= 13 ? 1 : 0);
+        sc.pelvic_anterior = m.pelvicForwardPct >= 8.5 ? 2 : (m.pelvicForwardPct >= 5.5 ? 1 : 0);
+        sc.knee_hyperextension = m.kneeHyperExtDeg <= -10 ? 2 : (m.kneeHyperExtDeg <= -5 ? 1 : 0);
+        const maxTilt = Math.max(m.shoulderTiltDeg || 0, m.pelvicTiltDeg || 0);
+        sc.shoulder_imbalance = maxTilt >= 4.5 ? 2 : (maxTilt >= 2.2 ? 1 : 0);
+        sc.possible_scoliosis = m.spineDeviationPct >= 10 ? 2 : (m.spineDeviationPct >= 5.5 ? 1 : 0);
+        return sc;
+      }
+
+      function evaluatePostureDiagnosis(selfChecks, metrics) {
+        const sc = Object.assign({}, DEFAULT_POSTURE_SELF_CHECKS, selfChecks || {});
+        const m = metrics || computePostureMetricsFromLandmarks();
+        const detected = [];
+        let penalty = 0;
+
+        Object.keys(POSTURE_PROBLEMS).forEach(function (key) {
+          const level = clamp(Number(sc[key]) || 0, 0, 2);
+          if (level > 0) {
+            const prob = POSTURE_PROBLEMS[key];
+            const weight = key === 'possible_scoliosis' ? 14 : 11;
+            penalty += level === 2 ? weight : Math.round(weight * 0.55);
+            detected.push({
+              id: key,
+              level: level,
+              severityLabel: level === 2 ? '中重度（优先矫正）' : '轻度倾向',
+              problem: prob
+            });
+          }
+        });
+
+        detected.sort(function (a, b) {
+          if (a.id === 'possible_scoliosis') return -1;
+          if (b.id === 'possible_scoliosis') return 1;
+          return b.level - a.level;
+        });
+
+        const overallScore = clamp(Math.round(100 - penalty), 35, 100);
+        const grade = overallScore >= 90 ? '优秀体态' : (overallScore >= 78 ? '轻度失衡（易矫正）' : (overallScore >= 62 ? '中度代偿（建议每日矫正）' : '显著体态失衡（系统干预）'));
+
+        const tightSet = new Set();
+        const weakSet = new Set();
+        const stretchPlan = [];
+        const strengthPlan = [];
+        const seenSt = new Set();
+        const seenStr = new Set();
+
+        detected.forEach(function (item) {
+          (item.problem.tightMuscles || []).forEach(function (mu) { tightSet.add(mu); });
+          (item.problem.weakMuscles || []).forEach(function (mu) { weakSet.add(mu); });
+          (item.problem.stretches || []).forEach(function (s) {
+            if (!seenSt.has(s.name)) {
+              seenSt.add(s.name);
+              stretchPlan.push(Object.assign({ forIssue: item.problem.name }, s));
+            }
+          });
+          (item.problem.strengths || []).forEach(function (s) {
+            if (!seenStr.has(s.name)) {
+              seenStr.add(s.name);
+              strengthPlan.push(Object.assign({ forIssue: item.problem.name }, s));
+            }
+          });
+        });
+
+        return {
+          overallScore: overallScore,
+          grade: grade,
+          metrics: m,
+          selfChecks: sc,
+          detected: detected,
+          tightMuscles: Array.from(tightSet),
+          weakMuscles: Array.from(weakSet),
+          stretchPlan: stretchPlan,
+          strengthPlan: strengthPlan,
+          hasScoliosisAlert: (Number(sc.possible_scoliosis) || 0) >= 1
+        };
+      }
+
+      function renderPostureBarsSvg(diag) {
+        const items = [
+          { label: '头前倾', val: clamp(diag.metrics.headForwardDeg, 0, 35), max: 35, warn: 15, bad: 22, unit: '°' },
+          { label: '圆肩前移', val: clamp(diag.metrics.roundedShoulderDeg, 0, 30), max: 30, warn: 13, bad: 20, unit: '°' },
+          { label: '骨盆前移', val: clamp(diag.metrics.pelvicForwardPct, 0, 15), max: 15, warn: 5.5, bad: 8.5, unit: '%' },
+          { label: '膝超伸', val: clamp(Math.max(0, -diag.metrics.kneeHyperExtDeg), 0, 18), max: 18, warn: 5, bad: 10, unit: '°' },
+          { label: '高低肩', val: clamp(diag.metrics.shoulderTiltDeg, 0, 10), max: 10, warn: 2.2, bad: 4.5, unit: '°' },
+          { label: '脊柱侧偏', val: clamp(diag.metrics.spineDeviationPct, 0, 15), max: 15, warn: 5.5, bad: 10, unit: '%' }
+        ];
+        const W = 560, rowH = 30, padL = 78, padR = 54, padT = 10;
+        const H = padT * 2 + items.length * rowH;
+        const barMaxW = W - padL - padR;
+        let out = '';
+        items.forEach(function (it, idx) {
+          const y = padT + idx * rowH;
+          const pct = clamp(it.val / it.max, 0, 1);
+          const warnX = padL + (it.warn / it.max) * barMaxW;
+          const color = it.val >= it.bad ? 'var(--danger)' : (it.val >= it.warn ? 'var(--warning)' : 'var(--success)');
+          out += '<text x="' + (padL - 8) + '" y="' + (y + 18) + '" text-anchor="end" fill="var(--foreground)" font-size="12" font-weight="600">' + it.label + '</text>';
+          out += '<rect x="' + padL + '" y="' + (y + 6) + '" width="' + barMaxW + '" height="14" rx="7" fill="var(--secondary)"/>';
+          out += '<rect x="' + padL + '" y="' + (y + 6) + '" width="' + Math.max(4, pct * barMaxW).toFixed(1) + '" height="14" rx="7" fill="' + color + '" fill-opacity="0.88"/>';
+          out += '<line x1="' + warnX.toFixed(1) + '" y1="' + (y + 3) + '" x2="' + warnX.toFixed(1) + '" y2="' + (y + 23) + '" stroke="var(--muted-foreground)" stroke-width="1.2" stroke-dasharray="3 2"/>';
+          out += '<text x="' + (W - 6) + '" y="' + (y + 18) + '" text-anchor="end" fill="' + color + '" font-size="12" font-weight="700">' + it.val + it.unit + '</text>';
+        });
+        return '<svg class="svg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="体态六维量化指标条形图">' + out + '</svg>';
+      }
+
+      const PostureCanvas = (function () {
+        let cachedImg = null;
+        let cachedUrl = '';
+        let draggingKey = null;
+
+        const SIDE_LABELS = { ear: '耳屏', shoulder: '肩峰', hip: '大转子', knee: '膝外侧', ankle: '外踝' };
+        const FRONT_LABELS = { lShoulder: '左肩峰', rShoulder: '右肩峰', lHip: '左髋', rHip: '右髋', lAnkle: '左踝', rAnkle: '右踝' };
+
+        function drawDemoSilhouette(ctx, w, h, view) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 2;
+          if (view === 'side') {
+            // Simple clean anatomical side silhouette facing right
+            ctx.beginPath();
+            ctx.arc(w * 0.54, h * 0.13, w * 0.075, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(w * 0.50, h * 0.21);
+            ctx.quadraticCurveTo(w * 0.58, h * 0.25, w * 0.57, h * 0.42);
+            ctx.quadraticCurveTo(w * 0.58, h * 0.52, w * 0.55, h * 0.58);
+            ctx.lineTo(w * 0.53, h * 0.74);
+            ctx.lineTo(w * 0.53, h * 0.92);
+            ctx.lineTo(w * 0.59, h * 0.94);
+            ctx.lineTo(w * 0.47, h * 0.94);
+            ctx.lineTo(w * 0.46, h * 0.74);
+            ctx.quadraticCurveTo(w * 0.43, h * 0.55, w * 0.45, h * 0.48);
+            ctx.quadraticCurveTo(w * 0.43, h * 0.32, w * 0.46, h * 0.22);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Front silhouette
+            ctx.beginPath();
+            ctx.arc(w * 0.50, h * 0.13, w * 0.068, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(w * 0.35, h * 0.24);
+            ctx.lineTo(w * 0.65, h * 0.24);
+            ctx.lineTo(w * 0.62, h * 0.53);
+            ctx.lineTo(w * 0.58, h * 0.92);
+            ctx.lineTo(w * 0.52, h * 0.92);
+            ctx.lineTo(w * 0.50, h * 0.60);
+            ctx.lineTo(w * 0.48, h * 0.92);
+            ctx.lineTo(w * 0.42, h * 0.92);
+            ctx.lineTo(w * 0.38, h * 0.53);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        function draw() {
+          const canvas = document.getElementById('posture-canvas');
+          if (!canvas || !canvas.getContext) return;
+          const ctx = canvas.getContext('2d');
+          const W = canvas.width, H = canvas.height;
+          ctx.clearRect(0, 0, W, H);
+
+          // Background grid
+          ctx.fillStyle = appState.theme === 'dark' ? '#0f172a' : '#f8fafc';
+          ctx.fillRect(0, 0, W, H);
+          ctx.strokeStyle = appState.theme === 'dark' ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)';
+          ctx.lineWidth = 1;
+          for (let gx = 0; gx <= W; gx += 40) {
+            ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+          }
+          for (let gy = 0; gy <= H; gy += 40) {
+            ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+          }
+
+          const pst = uiState.posture;
+          if (pst.photoDataUrl && !pst.useDemoSilhouette) {
+            if (cachedUrl !== pst.photoDataUrl) {
+              cachedUrl = pst.photoDataUrl;
+              cachedImg = new Image();
+              cachedImg.onload = function () { draw(); };
+              cachedImg.src = pst.photoDataUrl;
+            }
+            if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
+              const scale = Math.min(W / cachedImg.naturalWidth, H / cachedImg.naturalHeight);
+              const dw = cachedImg.naturalWidth * scale;
+              const dh = cachedImg.naturalHeight * scale;
+              ctx.drawImage(cachedImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+            }
+          } else {
+            drawDemoSilhouette(ctx, W, H, pst.view);
+          }
+
+          const pts = pst.view === 'side' ? pst.sidePoints : pst.frontPoints;
+          const labels = pst.view === 'side' ? SIDE_LABELS : FRONT_LABELS;
+
+          // Draw vertical plumb reference line
+          ctx.save();
+          ctx.strokeStyle = '#06b6d4';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 4]);
+          const plumbX = pst.view === 'side'
+            ? pts.ankle.x * W
+            : ((pts.lAnkle.x + pts.rAnkle.x) / 2) * W;
+          ctx.beginPath();
+          ctx.moveTo(plumbX, 14);
+          ctx.lineTo(plumbX, H - 14);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#06b6d4';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText('理想铅垂线', Math.min(W - 72, plumbX + 6), 24);
+          ctx.restore();
+
+          // Draw skeleton lines
+          ctx.save();
+          ctx.strokeStyle = '#f97316';
+          ctx.lineWidth = 2.6;
+          if (pst.view === 'side') {
+            const chain = ['ear', 'shoulder', 'hip', 'knee', 'ankle'];
+            ctx.beginPath();
+            chain.forEach(function (k, idx) {
+              const px = pts[k].x * W, py = pts[k].y * H;
+              if (idx === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.stroke();
+          } else {
+            const segs = [['lShoulder', 'rShoulder'], ['lHip', 'rHip'], ['lShoulder', 'lHip'], ['rShoulder', 'rHip'], ['lHip', 'lAnkle'], ['rHip', 'rAnkle']];
+            segs.forEach(function (pair) {
+              ctx.beginPath();
+              ctx.moveTo(pts[pair[0]].x * W, pts[pair[0]].y * H);
+              ctx.lineTo(pts[pair[1]].x * W, pts[pair[1]].y * H);
+              ctx.stroke();
+            });
+          }
+          ctx.restore();
+
+          // Draw landmark nodes
+          Object.keys(pts).forEach(function (k) {
+            const p = pts[k];
+            const px = p.x * W, py = p.y * H;
+            const isActive = pst.activePointKey === k;
+            ctx.beginPath();
+            ctx.arc(px, py, isActive ? 9 : 7, 0, Math.PI * 2);
+            ctx.fillStyle = isActive ? '#ef4444' : '#10b981';
+            ctx.fill();
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+
+            ctx.font = 'bold 12px sans-serif';
+            const lbl = labels[k] || k;
+            const tw = ctx.measureText(lbl).width;
+            const lx = px + 11 + tw > W - 6 ? px - tw - 15 : px + 11;
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.fillRect(lx - 3, py - 10, tw + 6, 18);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(lbl, lx, py + 3);
+          });
+        }
+
+        function getNormPos(canvas, ev) {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : ev.clientX;
+          const clientY = ev.touches && ev.touches[0] ? ev.touches[0].clientY : ev.clientY;
+          return {
+            x: clamp((clientX - rect.left) / Math.max(1, rect.width), 0.04, 0.96),
+            y: clamp((clientY - rect.top) / Math.max(1, rect.height), 0.04, 0.96)
+          };
+        }
+
+        function updateLiveMetricsDOM() {
+          const m = computePostureMetricsFromLandmarks();
+          const el = document.getElementById('posture-live-metrics');
+          if (!el) return;
+          if (uiState.posture.view === 'side') {
+            el.innerHTML =
+              '<span class="badge ' + (m.headForwardDeg >= 15 ? 'badge-warning' : 'badge-success') + ' tabular">头前倾角 ' + m.headForwardDeg + '°</span> ' +
+              '<span class="badge ' + (m.roundedShoulderDeg >= 13 ? 'badge-warning' : 'badge-success') + ' tabular">圆肩偏移 ' + m.roundedShoulderDeg + '°</span> ' +
+              '<span class="badge ' + (m.pelvicForwardPct >= 5.5 ? 'badge-warning' : 'badge-success') + ' tabular">骨盆前移 ' + m.pelvicForwardPct + '%</span> ' +
+              '<span class="badge ' + (m.kneeHyperExtDeg <= -5 ? 'badge-warning' : 'badge-success') + ' tabular">膝超伸 ' + m.kneeHyperExtDeg + '°</span>';
+          } else {
+            el.innerHTML =
+              '<span class="badge ' + (m.shoulderTiltDeg >= 2.2 ? 'badge-warning' : 'badge-success') + ' tabular">高低肩倾角 ' + m.shoulderTiltDeg + '°</span> ' +
+              '<span class="badge ' + (m.pelvicTiltDeg >= 2.2 ? 'badge-warning' : 'badge-success') + ' tabular">骨盆侧倾 ' + m.pelvicTiltDeg + '°</span> ' +
+              '<span class="badge ' + (m.spineDeviationPct >= 5.5 ? 'badge-warning' : 'badge-success') + ' tabular">脊柱侧偏 ' + m.spineDeviationPct + '%</span>';
+          }
+        }
+
+        function bind() {
+          const canvas = document.getElementById('posture-canvas');
+          if (!canvas || canvas._postureBound) {
+            draw();
+            updateLiveMetricsDOM();
+            return;
+          }
+          canvas._postureBound = true;
+
+          const startDrag = function (ev) {
+            const pos = getNormPos(canvas, ev);
+            const pts = uiState.posture.view === 'side' ? uiState.posture.sidePoints : uiState.posture.frontPoints;
+            let nearest = null, minDist = 0.09;
+            Object.keys(pts).forEach(function (k) {
+              const d = Math.hypot(pts[k].x - pos.x, pts[k].y - pos.y);
+              if (d < minDist) { minDist = d; nearest = k; }
+            });
+            if (nearest) {
+              draggingKey = nearest;
+              uiState.posture.activePointKey = nearest;
+            } else if (uiState.posture.activePointKey && pts[uiState.posture.activePointKey]) {
+              draggingKey = uiState.posture.activePointKey;
+              pts[draggingKey] = pos;
+            }
+            draw();
+            updateLiveMetricsDOM();
+          };
+
+          const moveDrag = function (ev) {
+            if (!draggingKey) return;
+            if (ev.cancelable) ev.preventDefault();
+            const pos = getNormPos(canvas, ev);
+            const pts = uiState.posture.view === 'side' ? uiState.posture.sidePoints : uiState.posture.frontPoints;
+            if (pts[draggingKey]) {
+              pts[draggingKey] = pos;
+              draw();
+              updateLiveMetricsDOM();
+            }
+          };
+
+          const endDrag = function () { draggingKey = null; };
+
+          canvas.addEventListener('mousedown', startDrag);
+          canvas.addEventListener('mousemove', moveDrag);
+          window.addEventListener('mouseup', endDrag);
+          canvas.addEventListener('touchstart', startDrag, { passive: true });
+          canvas.addEventListener('touchmove', moveDrag, { passive: false });
+          window.addEventListener('touchend', endDrag);
+
+          draw();
+          updateLiveMetricsDOM();
+        }
+
+        return { draw: draw, bind: bind, updateLiveMetricsDOM: updateLiveMetricsDOM };
+      })();
+
+      async function runAIPosturePhotoAnalysis() {
+        const pst = uiState.posture;
+        if (!pst.photoBase64) {
+          showToast('请先上传一张站立全身侧面或正面照片');
+          return;
+        }
+        const vCfg = FoodPhotoAI.getConfig();
+        if (!vCfg.hasApiKey) {
+          showToast('请先在「饮食账本 → 拍照识图 → AI 识图引擎设置」中配置通义千问/硅基流动/Gemini Key（无 Key 也可直接免费使用标点测角与自测）');
+          return;
+        }
+        pst.aiLoading = true;
+        pst.aiError = '';
+        pst.aiReport = '';
+        renderApp();
+
+        const sysPrompt = '你是一位经验丰富的运动康复物理治疗师（NASM-CES）。请根据用户上传的站立全身照（' + (pst.view === 'side' ? '侧面观' : '正面观') + '），客观评估其可能存在的体态倾向：1.头前引/乌龟颈 2.圆肩含胸 3.骨盆前倾/后倾 4.高低肩/骨盆侧倾 5.膝超伸/X-O型腿。请用简洁中文分条输出：【观察结论】、【最需松解的紧张肌群】、【最需强化的薄弱肌群】、【健身训练避坑提醒】（不超过350字，最后加一句医学免责声明）。';
+        try {
+          const prov = VISION_PROVIDERS[vCfg.provider] || VISION_PROVIDERS.qwen;
+          let textOut = '';
+          if (vCfg.provider === 'gemini') {
+            const url = (vCfg.url || prov.url) + '/' + encodeURIComponent(vCfg.model || prov.model) + ':generateContent?key=' + encodeURIComponent(vCfg.apiKey);
+            const resp = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: sysPrompt },
+                    { inline_data: { mime_type: pst.photoMimeType || 'image/jpeg', data: pst.photoBase64 } }
+                  ]
+                }]
+              })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + resp.status));
+            textOut = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts && data.candidates[0].content.parts[0] && data.candidates[0].content.parts[0].text) || '';
+          } else {
+            const resp = await fetch(vCfg.url || prov.url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + vCfg.apiKey
+              },
+              body: JSON.stringify({
+                model: vCfg.model || prov.model,
+                temperature: 0.2,
+                messages: [{
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: sysPrompt },
+                    { type: 'image_url', image_url: { url: 'data:' + (pst.photoMimeType || 'image/jpeg') + ';base64,' + pst.photoBase64 } }
+                  ]
+                }]
+              })
+            });
+            const data = await resp.json();
+            if (!resp.ok) throw new Error((data.error && data.error.message) || data.message || ('HTTP ' + resp.status));
+            textOut = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+          }
+          pst.aiReport = textOut.trim() || 'AI 未返回文字内容，请重试。';
+        } catch (err) {
+          pst.aiError = 'AI 视觉分析失败：' + (err && err.message ? err.message : String(err));
+        } finally {
+          pst.aiLoading = false;
+          renderApp();
+        }
+      }
+
       function renderWeightChartSvg(bodyLogs, targetWeight) {
         const sorted = (bodyLogs || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
         if (sorted.length === 0) {
@@ -9310,6 +10039,7 @@
                 '<div class="flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-goto-tab="nutrition">去记一餐</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-goto-tab="sleep">记录睡眠与计划</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" data-goto-tab="posture">体态评估与矫正</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-goto-tab="body">记录今日体重</button>' +
                 '</div>' +
               '</div>' +
@@ -10695,6 +11425,280 @@
         );
       }
 
+      function renderPosture() {
+        ensurePostureState(appState);
+        const pst = uiState.posture;
+        const metrics = computePostureMetricsFromLandmarks(pst.sidePoints, pst.frontPoints);
+        const diag = evaluatePostureDiagnosis(pst.selfChecks, metrics);
+        const sortedLogs = (appState.postureLogs || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+        const prevLog = sortedLogs[0] || null;
+        const scoreColor = diag.overallScore >= 85 ? 'var(--success)' : (diag.overallScore >= 68 ? 'var(--warning)' : 'var(--danger)');
+        const ptLabels = pst.view === 'side'
+          ? { ear: '耳屏', shoulder: '肩峰', hip: '大转子', knee: '膝外侧', ankle: '外踝' }
+          : { lShoulder: '左肩峰', rShoulder: '右肩峰', lHip: '左髋', rHip: '右髋', lAnkle: '左踝', rAnkle: '右踝' };
+
+        return (
+          '<div class="space-y-4">' +
+            // Open-source reference & summary KPI row
+            '<div class="grid grid-4">' +
+              '<div class="card">' +
+                '<div class="flex justify-between items-center">' +
+                  '<div class="fs-12 text-muted">当前体态综合评分</div>' +
+                  '<span class="badge ' + (diag.overallScore >= 85 ? 'badge-success' : (diag.overallScore >= 68 ? 'badge-warning' : 'badge-danger')) + '">' + escapeHtml(diag.grade.split('（')[0]) + '</span>' +
+                '</div>' +
+                '<div class="kpi-value mt-1 tabular" style="color:' + scoreColor + ';">' + diag.overallScore + ' <span class="fs-13 text-muted fw-500">/ 100</span></div>' +
+                '<div class="fs-12 text-muted mt-1">' + (prevLog ? ('上次存档 ' + prevLog.date + '：' + prevLog.overallScore + ' 分') : '点击下方保存建立你的首份体态档案') + '</div>' +
+              '</div>' +
+
+              '<div class="card">' +
+                '<div class="flex justify-between items-center">' +
+                  '<div class="fs-12 text-muted">检出体态倾向</div>' +
+                  '<span class="badge ' + (diag.detected.length === 0 ? 'badge-success' : 'badge-primary') + ' tabular">' + diag.detected.length + ' 项</span>' +
+                '</div>' +
+                '<div class="fw-700 mt-1 fs-14">' + (diag.detected.length === 0 ? '未发现明显失衡' : escapeHtml(diag.detected.slice(0, 2).map(function (d) { return d.problem.name.split('（')[0].split('/')[0].trim(); }).join(' + '))) + '</div>' +
+                '<div class="fs-12 text-muted mt-1">' + (diag.hasScoliosisAlert ? '⚠️ 含脊柱侧弯筛查提示，请看下方安全红线' : '已自动匹配 NASM-CES 四步矫正动作') + '</div>' +
+              '</div>' +
+
+              '<div class="card">' +
+                '<div class="flex justify-between items-center">' +
+                  '<div class="fs-12 text-muted">核心测角（侧面观）</div>' +
+                  '<span class="badge tabular">铅垂线测角</span>' +
+                '</div>' +
+                '<div class="fw-700 mt-1 tabular" style="font-size:16px;">头前倾 ' + metrics.headForwardDeg + '° · 圆肩 ' + metrics.roundedShoulderDeg + '°</div>' +
+                '<div class="fs-12 text-muted mt-1 tabular">骨盆前移 ' + metrics.pelvicForwardPct + '% · 膝超伸 ' + metrics.kneeHyperExtDeg + '°</div>' +
+              '</div>' +
+
+              '<div class="card">' +
+                '<div class="flex justify-between items-center">' +
+                  '<div class="fs-12 text-muted">参考开源框架 &amp; 标准</div>' +
+                  '<span class="badge badge-primary">NASM-CES</span>' +
+                '</div>' +
+                '<div class="fw-600 mt-1 fs-13">GitHub 开源体态算法</div>' +
+                '<div class="fs-12 text-muted mt-1" style="line-height:1.45;">借鉴 posture-assessment 6维阈值与肌肉失衡图谱 + 凯圣王 B站原版康复视频</div>' +
+              '</div>' +
+            '</div>' +
+
+            // 2. Interactive Photo Landmark Measurement + 8-Item Clinical Self-Test
+            '<div class="split-layout">' +
+              // Left: Photo Plumb-Line Landmark Canvas
+              '<div class="card">' +
+                '<div class="card-header">' +
+                  '<div>' +
+                    '<h3 class="card-title">照片铅垂线标点测角仪（离线 100% 可用）</h3>' +
+                    '<p class="card-sub">上传自然站立侧面/正面全身照，拖动绿点对齐解剖关键点，实时计算临床角度（支持直接用示例轮廓体验）</p>' +
+                  '</div>' +
+                '</div>' +
+
+                '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                  '<div class="flex gap-1">' +
+                    '<button type="button" class="btn btn-xs ' + (pst.view === 'side' ? 'btn-primary' : 'btn-secondary') + '" data-posture-view="side">侧面观（头/肩/骨盆/膝）</button>' +
+                    '<button type="button" class="btn btn-xs ' + (pst.view === 'front' ? 'btn-primary' : 'btn-secondary') + '" data-posture-view="front">正面观（高低肩/骨盆/侧偏）</button>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap gap-1">' +
+                    '<label class="btn btn-xs btn-primary" style="cursor:pointer;">上传站立照<input id="input-posture-photo" type="file" accept="image/*" style="display:none;"/></label>' +
+                    '<button type="button" class="btn btn-xs btn-secondary" id="btn-posture-demo-silhouette">' + (pst.useDemoSilhouette ? '重置示例标点' : '切回示例轮廓') + '</button>' +
+                  '</div>' +
+                '</div>' +
+
+                // Landmark selector pills (helpful on mobile touch)
+                '<div class="flex flex-wrap items-center gap-1 mb-2">' +
+                  '<span class="fs-12 text-muted">点击或拖动标点：</span>' +
+                  Object.keys(ptLabels).map(function (k) {
+                    return '<button type="button" class="btn btn-xs ' + (pst.activePointKey === k ? 'btn-danger' : 'btn-secondary') + '" data-posture-pt="' + k + '">' + escapeHtml(ptLabels[k]) + '</button>';
+                  }).join('') +
+                '</div>' +
+
+                '<div style="display:flex;justify-content:center;background:var(--secondary);border:1px solid var(--card-border);border-radius:10px;padding:8px;">' +
+                  '<canvas id="posture-canvas" width="360" height="420" style="max-width:100%;height:auto;border-radius:8px;cursor:crosshair;touch-action:none;"></canvas>' +
+                '</div>' +
+
+                '<div class="mt-2 flex flex-wrap items-center gap-1" id="posture-live-metrics"></div>' +
+
+                '<div class="flex flex-wrap items-center justify-between gap-2 mt-3">' +
+                  '<button type="button" class="btn btn-sm btn-primary" id="btn-apply-posture-canvas">将测角结果同步到自测评估</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-ai-posture-analyze"' + (pst.aiLoading ? ' disabled' : '') + '>' + (pst.aiLoading ? 'AI 体态分析中...' : 'AI 视觉辅助看图（复用视觉Key）') + '</button>' +
+                '</div>' +
+                (pst.aiError ? '<div class="fs-12 mt-2" style="color:var(--danger);padding:8px 10px;border:1px solid var(--danger);border-radius:8px;">' + escapeHtml(pst.aiError) + '</div>' : '') +
+                (pst.aiReport ? '<div class="fs-12 mt-2" style="background:var(--secondary);border:1px solid var(--card-border);border-radius:8px;padding:10px 12px;white-space:pre-wrap;line-height:1.6;"><div class="fw-700 fs-13 mb-1">AI 视觉体态观察报告</div>' + escapeHtml(pst.aiReport) + '</div>' : '') +
+              '</div>' +
+
+              // Right: 8-Dimension Clinical Self-Test + 6-Axis Chart
+              '<div class="card">' +
+                '<div class="card-header">' +
+                  '<div><h3 class="card-title">8 项家庭物理治疗体态自测（1 分钟完成）</h3><p class="card-sub">贴墙测试、垂手测试、推墙测试与亚当斯前屈筛查，点击即实时更新诊断与矫正课表</p></div>' +
+                '</div>' +
+                '<div class="space-y-2">' +
+                  POSTURE_SELF_CHECKS.map(function (item) {
+                    const curVal = Number(pst.selfChecks[item.key]) || 0;
+                    return (
+                      '<div style="padding:9px 11px;border:1px solid var(--card-border);border-radius:10px;background:var(--card);">' +
+                        '<div class="fw-600 fs-13">' + escapeHtml(item.title) + '</div>' +
+                        '<div class="fs-12 text-muted mt-1" style="line-height:1.45;">' + escapeHtml(item.how) + '</div>' +
+                        '<div class="flex flex-wrap gap-1 mt-2">' +
+                          item.opts.map(function (optLabel, lv) {
+                            const active = curVal === lv;
+                            const cls = active ? (lv === 0 ? 'btn-primary' : (lv === 1 ? 'btn-secondary' : 'btn-danger')) : 'btn-secondary';
+                            const extraStyle = active && lv === 1 ? ' style="background:var(--warning);color:#fff;border-color:var(--warning);"' : '';
+                            return '<button type="button" class="btn btn-xs ' + cls + '"' + extraStyle + ' data-posture-check="' + item.key + ':' + lv + '">' + (active ? '✓ ' : '') + escapeHtml(optLabel) + '</button>';
+                          }).join('') +
+                        '</div>' +
+                      '</div>'
+                    );
+                  }).join('') +
+                '</div>' +
+
+                '<div class="mt-3 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
+                  '<div class="fw-600 fs-13 mb-1">六维量化偏移总览（虚线为正常参考阈值）</div>' +
+                  renderPostureBarsSvg(diag) +
+                '</div>' +
+
+                '<div class="flex flex-wrap items-end justify-between gap-2 mt-3">' +
+                  '<div class="form-group" style="flex:1;min-width:180px;"><label class="form-label" for="posture-note">本次体态评估备注</label><input id="posture-note" type="text" placeholder="如：久坐加班后复测 / 矫正2周后对比..." class="input" value="' + escapeHtml(pst.note || '') + '"/></div>' +
+                  '<button type="button" class="btn btn-primary" id="btn-save-posture-log">保存本次评估到档案</button>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+
+            // 3. Muscle Imbalance Map & Personalized NASM-CES Corrective Plan
+            '<div class="card">' +
+              '<div class="card-header">' +
+                '<div>' +
+                  '<h3 class="card-title">专属体态诊断报告与 NASM-CES 矫正方案</h3>' +
+                  '<p class="card-sub">遵循「抑制松解过紧肌群 → 静态拉长 → 激活强化薄弱肌群 → 力量训练防代偿」科学闭环</p>' +
+                '</div>' +
+                '<span class="badge badge-primary">每日 10–15 分钟</span>' +
+              '</div>' +
+
+              (diag.hasScoliosisAlert
+                ? '<div class="notice-banner warning mb-3" style="display:block;"><strong>⚠️ 脊柱侧弯筛查安全提示：</strong>' + escapeHtml(POSTURE_PROBLEMS.possible_scoliosis.gymWarning) + '</div>'
+                : '') +
+
+              (diag.detected.length === 0
+                ? '<div style="padding:20px;text-align:center;background:var(--secondary);border-radius:10px;" class="fs-13">🎉 你当前 8 项体态筛查均在正常区间！建议继续保持胸椎灵活度、肩袖激活与核心抗伸展热身，每 4 周拍照复测一次即可。</div>'
+                : (
+                    // Muscle imbalance summary
+                    '<div class="grid grid-2 mb-3">' +
+                      '<div style="padding:12px;border:1px solid var(--card-border);border-radius:10px;background:var(--secondary);">' +
+                        '<div class="fw-700 fs-13 mb-2" style="color:var(--danger);">🔴 过度紧张 / 缩短肌群（优先松解与拉伸）</div>' +
+                        '<div class="flex flex-wrap gap-1">' +
+                          (diag.tightMuscles.length
+                            ? diag.tightMuscles.map(function (m) { return '<span class="badge badge-danger">' + escapeHtml(m) + '</span>'; }).join('')
+                            : '<span class="fs-12 text-muted">无特定紧张肌群标签</span>') +
+                        '</div>' +
+                      '</div>' +
+                      '<div style="padding:12px;border:1px solid var(--card-border);border-radius:10px;background:var(--secondary);">' +
+                        '<div class="fw-700 fs-13 mb-2" style="color:var(--success);">🟢 薄弱 / 被抑制肌群（优先激活与强化）</div>' +
+                        '<div class="flex flex-wrap gap-1">' +
+                          (diag.weakMuscles.length
+                            ? diag.weakMuscles.map(function (m) { return '<span class="badge badge-success">' + escapeHtml(m) + '</span>'; }).join('')
+                            : '<span class="fs-12 text-muted">无特定强化肌群标签</span>') +
+                        '</div>' +
+                      '</div>' +
+                    '</div>' +
+
+                    // Daily Corrective Routine (Stretch + Strength)
+                    '<div class="split-layout mb-4">' +
+                      '<div style="padding:12px;border:1px solid var(--card-border);border-radius:10px;">' +
+                        '<div class="fw-700 fs-14 mb-2">第一步：松解与拉伸（拉长缩短肌群）</div>' +
+                        '<div class="space-y-2">' +
+                          diag.stretchPlan.map(function (s) {
+                            return (
+                              '<div style="padding:9px 10px;border-radius:8px;background:var(--secondary);">' +
+                                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                                  '<div class="fw-600 fs-13">' + escapeHtml(s.name) + '</div>' +
+                                  '<div class="flex gap-1">' +
+                                    '<button type="button" class="btn btn-xs btn-secondary" data-start-timer="' + (s.sec || 30) + '">计时 ' + (s.sec || 30) + 's</button>' +
+                                    (s.exId ? '<button type="button" class="btn btn-xs btn-primary" data-open-ex="' + escapeHtml(s.exId) + '">看教学</button>' : '') +
+                                  '</div>' +
+                                '</div>' +
+                                '<div class="fs-12 text-primary mt-1 fw-600">' + escapeHtml(s.sets) + ' · 针对：' + escapeHtml(s.forIssue.split('（')[0]) + '</div>' +
+                                '<div class="fs-12 text-muted mt-1" style="line-height:1.5;">' + escapeHtml(s.cue) + '</div>' +
+                              '</div>'
+                            );
+                          }).join('') +
+                        '</div>' +
+                      '</div>' +
+
+                      '<div style="padding:12px;border:1px solid var(--card-border);border-radius:10px;">' +
+                        '<div class="fw-700 fs-14 mb-2">第二步：激活与强化（重建关节稳定）</div>' +
+                        '<div class="space-y-2">' +
+                          diag.strengthPlan.map(function (s) {
+                            return (
+                              '<div style="padding:9px 10px;border-radius:8px;background:var(--secondary);">' +
+                                '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                                  '<div class="fw-600 fs-13">' + escapeHtml(s.name) + '</div>' +
+                                  '<div class="flex gap-1">' +
+                                    '<button type="button" class="btn btn-xs btn-secondary" data-start-timer="' + (s.sec || 45) + '">计时 ' + (s.sec || 45) + 's</button>' +
+                                    (s.exId ? '<button type="button" class="btn btn-xs btn-primary" data-open-ex="' + escapeHtml(s.exId) + '">看教学</button>' : '') +
+                                  '</div>' +
+                                '</div>' +
+                                '<div class="fs-12 text-primary mt-1 fw-600">' + escapeHtml(s.sets) + ' · 针对：' + escapeHtml(s.forIssue.split('（')[0]) + '</div>' +
+                                '<div class="fs-12 text-muted mt-1" style="line-height:1.5;">' + escapeHtml(s.cue) + '</div>' +
+                              '</div>'
+                            );
+                          }).join('') +
+                        '</div>' +
+                      '</div>' +
+                    '</div>' +
+
+                    // Detailed per-issue cards with authentic 凯圣王 Bilibili rehab video links & gym compensation warnings
+                    '<div class="fw-700 fs-14 mb-2">逐项问题解析、力量训练避坑 &amp; B站原版康复精讲</div>' +
+                    '<div class="grid grid-2">' +
+                      diag.detected.map(function (d) {
+                        const p = d.problem;
+                        return (
+                          '<div style="padding:12px;border:1px solid var(--card-border);border-radius:10px;background:var(--card);">' +
+                            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                              '<div class="fw-700 fs-13">' + escapeHtml(p.name) + '</div>' +
+                              '<span class="badge ' + (d.level === 2 ? 'badge-danger' : 'badge-warning') + '">' + escapeHtml(d.severityLabel) + '</span>' +
+                            '</div>' +
+                            '<div class="fs-12 text-muted mt-1" style="line-height:1.5;"><strong>成因：</strong>' + escapeHtml(p.cause) + '</div>' +
+                            '<div class="fs-12 mt-2" style="padding:7px 9px;border-radius:8px;background:var(--secondary);line-height:1.5;"><strong>🏋️ 健身训练防代偿提醒：</strong>' + escapeHtml(p.gymWarning) + '</div>' +
+                            (p.biliBv
+                              ? '<div class="flex flex-wrap items-center justify-between gap-2 mt-2">' +
+                                  '<span class="fs-12 text-muted">B站实测精讲（' + escapeHtml(p.biliUp) + '）：' + escapeHtml(p.biliTitle) + '</span>' +
+                                  '<a href="https://www.bilibili.com/video/' + encodeURIComponent(p.biliBv) + '" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-primary">B站原片直达</a>' +
+                                '</div>'
+                              : '') +
+                          '</div>'
+                        );
+                      }).join('') +
+                    '</div>'
+                  )) +
+            '</div>' +
+
+            // 4. Posture Assessment History Table
+            '<div class="card">' +
+              '<div class="card-header">' +
+                '<div><h3 class="card-title">历史体态评估对比档案 (' + sortedLogs.length + ' 次)</h3><p class="card-sub">建议每 2–4 周拍照并复测一次，追踪头前倾角、圆肩与体态综合评分改善曲线</p></div>' +
+                '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-posture-csv">导出体态评估 CSV</button>' +
+              '</div>' +
+              (sortedLogs.length === 0
+                ? '<div class="fs-13 text-muted" style="padding:20px;text-align:center;">暂无体态评估记录，请点击上方「保存本次评估到档案」</div>'
+                : '<div class="table-wrap"><table><thead><tr><th>日期</th><th>体态评分</th><th>头前倾 / 圆肩</th><th>骨盆前移 / 膝超伸</th><th>高低肩 / 侧偏</th><th>主要检出项</th><th>备注</th><th></th></tr></thead><tbody>' +
+                    sortedLogs.map(function (pl) {
+                      const m = pl.metrics || {};
+                      const scColor = pl.overallScore >= 85 ? 'var(--success)' : (pl.overallScore >= 68 ? 'var(--warning)' : 'var(--danger)');
+                      const issueLabels = (pl.issues || []).map(function (ik) {
+                        return POSTURE_PROBLEMS[ik] ? POSTURE_PROBLEMS[ik].name.split('（')[0].split('/')[0].trim() : ik;
+                      });
+                      return '<tr>' +
+                        '<td class="tabular">' + escapeHtml(pl.date) + '</td>' +
+                        '<td class="tabular fw-700" style="color:' + scColor + ';">' + pl.overallScore + ' 分</td>' +
+                        '<td class="tabular fs-12">' + (m.headForwardDeg !== undefined ? m.headForwardDeg + '°' : '--') + ' / ' + (m.roundedShoulderDeg !== undefined ? m.roundedShoulderDeg + '°' : '--') + '</td>' +
+                        '<td class="tabular fs-12">' + (m.pelvicForwardPct !== undefined ? m.pelvicForwardPct + '%' : '--') + ' / ' + (m.kneeHyperExtDeg !== undefined ? m.kneeHyperExtDeg + '°' : '--') + '</td>' +
+                        '<td class="tabular fs-12">' + (m.shoulderTiltDeg !== undefined ? m.shoulderTiltDeg + '°' : '--') + ' / ' + (m.spineDeviationPct !== undefined ? m.spineDeviationPct + '%' : '--') + '</td>' +
+                        '<td>' + (issueLabels.length ? issueLabels.map(function (lb) { return '<span class="badge badge-warning" style="margin:1px 2px;">' + escapeHtml(lb) + '</span>'; }).join('') : '<span class="badge badge-success">体态良好</span>') + '</td>' +
+                        '<td class="fs-12 text-muted">' + escapeHtml(pl.note || '') + '</td>' +
+                        '<td><button type="button" class="btn btn-xs btn-danger" data-del-posture="' + escapeHtml(pl.id) + '">删</button></td>' +
+                      '</tr>';
+                    }).join('') +
+                  '</tbody></table></div>') +
+            '</div>' +
+          '</div>'
+        );
+      }
+
       function renderBody() {
         const sorted = (appState.bodyLogs || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
         const latest = sorted[0] || {};
@@ -10749,6 +11753,7 @@
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-body-csv">导出体重维度 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-nutr-csv">导出饮食明细 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-sleep-csv">导出睡眠记录 CSV</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-posture-csv">导出体态评估 CSV</button>' +
                   '</div>' +
                   '<div class="flex flex-wrap gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-restore-demo">重置为 7 天示例数据</button>' +
@@ -10844,6 +11849,10 @@
         else if (uiState.activeTab === 'workout') container.innerHTML = renderWorkout();
         else if (uiState.activeTab === 'nutrition') container.innerHTML = renderNutrition();
         else if (uiState.activeTab === 'sleep') container.innerHTML = renderSleep();
+        else if (uiState.activeTab === 'posture') {
+          container.innerHTML = renderPosture();
+          PostureCanvas.bind();
+        }
         else if (uiState.activeTab === 'body') container.innerHTML = renderBody();
       }
 
@@ -12062,6 +13071,130 @@
           showToast('已删除该条睡眠记录');
           return;
         }
+        // Posture module click handlers
+        if (target.hasAttribute('data-start-timer')) {
+          const sec = clamp(Number(target.getAttribute('data-start-timer')) || 30, 5, 600);
+          RestTimer.start(sec);
+          showToast('已开启 ' + sec + ' 秒矫正动作计时（结束有提示音+震动）');
+          return;
+        }
+        if (target.hasAttribute('data-posture-view')) {
+          const v = target.getAttribute('data-posture-view');
+          uiState.posture.view = v === 'front' ? 'front' : 'side';
+          uiState.posture.activePointKey = uiState.posture.view === 'side' ? 'ear' : 'lShoulder';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-posture-pt')) {
+          uiState.posture.activePointKey = target.getAttribute('data-posture-pt');
+          renderApp();
+          return;
+        }
+        if (target.id === 'btn-posture-demo-silhouette') {
+          uiState.posture.useDemoSilhouette = true;
+          uiState.posture.sidePoints = {
+            ear: { x: 0.56, y: 0.14 },
+            shoulder: { x: 0.50, y: 0.25 },
+            hip: { x: 0.52, y: 0.52 },
+            knee: { x: 0.49, y: 0.74 },
+            ankle: { x: 0.50, y: 0.92 }
+          };
+          uiState.posture.frontPoints = {
+            lShoulder: { x: 0.36, y: 0.25 },
+            rShoulder: { x: 0.64, y: 0.265 },
+            lHip: { x: 0.41, y: 0.52 },
+            rHip: { x: 0.59, y: 0.525 },
+            lAnkle: { x: 0.44, y: 0.91 },
+            rAnkle: { x: 0.56, y: 0.91 }
+          };
+          renderApp();
+          showToast('已重置为标准示例体态标点');
+          return;
+        }
+        if (target.id === 'btn-apply-posture-canvas') {
+          const m = computePostureMetricsFromLandmarks(uiState.posture.sidePoints, uiState.posture.frontPoints);
+          uiState.posture.selfChecks = mapMetricsToSelfChecks(m);
+          renderApp();
+          showToast('已将标点测角结果自动同步到体态诊断与矫正方案！');
+          return;
+        }
+        if (target.id === 'btn-ai-posture-analyze') {
+          runAIPosturePhotoAnalysis();
+          return;
+        }
+        if (target.hasAttribute('data-posture-check')) {
+          const parts = String(target.getAttribute('data-posture-check') || '').split(':');
+          if (parts.length === 2) {
+            uiState.posture.selfChecks[parts[0]] = clamp(Number(parts[1]) || 0, 0, 2);
+            renderApp();
+          }
+          return;
+        }
+        if (target.id === 'btn-save-posture-log') {
+          ensurePostureState(appState);
+          const metrics = computePostureMetricsFromLandmarks(uiState.posture.sidePoints, uiState.posture.frontPoints);
+          const diag = evaluatePostureDiagnosis(uiState.posture.selfChecks, metrics);
+          const noteEl = document.getElementById('posture-note');
+          const noteVal = ((noteEl && noteEl.value) || uiState.posture.note || '').trim();
+          const todayStr = getLocalDateStr();
+          const recObj = {
+            id: 'pst_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            date: todayStr,
+            overallScore: diag.overallScore,
+            source: uiState.posture.photoDataUrl && !uiState.posture.useDemoSilhouette ? 'combined' : 'self_test',
+            metrics: metrics,
+            selfChecks: Object.assign({}, uiState.posture.selfChecks),
+            issues: diag.detected.map(function (d) { return d.id; }),
+            note: noteVal
+          };
+          const existIdx = appState.postureLogs.findIndex(function (r) { return r.date === todayStr; });
+          if (existIdx >= 0) {
+            recObj.id = appState.postureLogs[existIdx].id;
+            appState.postureLogs[existIdx] = recObj;
+          } else {
+            appState.postureLogs.push(recObj);
+          }
+          uiState.posture.note = '';
+          persistState();
+          renderApp();
+          showToast('已保存今日体态评估档案（' + diag.overallScore + ' 分）并同步云端');
+          return;
+        }
+        if (target.hasAttribute('data-del-posture')) {
+          ensurePostureState(appState);
+          const delId = target.getAttribute('data-del-posture');
+          appState.postureLogs = appState.postureLogs.filter(function (r) { return r.id !== delId; });
+          persistState();
+          renderApp();
+          showToast('已删除该条体态评估记录');
+          return;
+        }
+        if (target.id === 'btn-export-posture-csv') {
+          ensurePostureState(appState);
+          const rows = ['日期,体态综合评分,头前倾角(°),圆肩角(°),骨盆前移(%),膝超伸(°),高低肩(°),骨盆侧倾(°),脊柱侧偏(%),检出问题,备注'];
+          (appState.postureLogs || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (pl) {
+            const m = pl.metrics || {};
+            const issueNames = (pl.issues || []).map(function (ik) {
+              return POSTURE_PROBLEMS[ik] ? POSTURE_PROBLEMS[ik].name.split('（')[0] : ik;
+            }).join(' / ');
+            rows.push([
+              pl.date,
+              pl.overallScore,
+              m.headForwardDeg !== undefined ? m.headForwardDeg : '',
+              m.roundedShoulderDeg !== undefined ? m.roundedShoulderDeg : '',
+              m.pelvicForwardPct !== undefined ? m.pelvicForwardPct : '',
+              m.kneeHyperExtDeg !== undefined ? m.kneeHyperExtDeg : '',
+              m.shoulderTiltDeg !== undefined ? m.shoulderTiltDeg : '',
+              m.pelvicTiltDeg !== undefined ? m.pelvicTiltDeg : '',
+              m.spineDeviationPct !== undefined ? m.spineDeviationPct : '',
+              '"' + String(issueNames).replace(/"/g, '""') + '"',
+              '"' + String(pl.note || '').replace(/"/g, '""') + '"'
+            ].join(','));
+          });
+          downloadTextFile('fitcraft-posture-' + getLocalDateStr() + '.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+          showToast('已导出体态评估 CSV 表格');
+          return;
+        }
         if (target.id === 'btn-restore-demo') {
           openModal('确认重置为示例数据？', '此操作会用内置 7 天演示数据覆盖当前所有记录',
             '<div class="flex justify-end gap-2"><button type="button" class="btn btn-secondary" id="btn-close-modal-inner">取消</button><button type="button" class="btn btn-primary" id="btn-confirm-restore-demo">确认重置</button></div>'
@@ -12335,6 +13468,23 @@
           showToast(t.checked ? '已开启全自动双向云同步' : '已暂停自动云同步（仍可手动点击同步）');
           return;
         }
+        // Posture standing photo upload
+        if (t.id === 'input-posture-photo' && t.files && t.files[0]) {
+          const file = t.files[0];
+          FoodPhotoAI.compressImageFile(file).then(function (imgData) {
+            uiState.posture.photoDataUrl = imgData.dataUrl;
+            uiState.posture.photoBase64 = imgData.base64;
+            uiState.posture.photoMimeType = imgData.mimeType || 'image/jpeg';
+            uiState.posture.useDemoSilhouette = false;
+            uiState.posture.aiReport = '';
+            uiState.posture.aiError = '';
+            renderApp();
+            showToast('照片已加载，拖动绿点对齐解剖位置即可实时测角！');
+          }).catch(function (err) {
+            showToast('图片读取失败：' + (err && err.message ? err.message : '未知错误'));
+          });
+          return;
+        }
         // JSON Import
         if (t.id === 'input-import-json' && t.files && t.files[0]) {
           const reader = new FileReader();
@@ -12346,6 +13496,7 @@
                 return;
               }
               ensureSleepState(parsed);
+              ensurePostureState(parsed);
               appState = parsed;
               applyTheme();
               persistState();
@@ -12361,6 +13512,10 @@
 
       document.addEventListener('input', function (ev) {
         const t = ev.target;
+        if (t.id === 'posture-note') {
+          uiState.posture.note = t.value || '';
+          return;
+        }
         if (t.id === 'sleep-bedtime' || t.id === 'sleep-waketime') {
           if (t.id === 'sleep-bedtime') uiState.sleepDraft.bedtime = t.value || '23:15';
           else uiState.sleepDraft.wakeTime = t.value || '07:00';
