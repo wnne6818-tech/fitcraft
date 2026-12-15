@@ -1735,6 +1735,98 @@
           breathing: '遇到酸痛点切勿憋气，深吸慢呼主动放松该处肌肉',
           mistakes: ['像擀面杖一样飞速来回狂滚起不到松解作用', '直接用泡沫轴狠压腰椎或颈椎骨骼', '滚压到瘀青剧痛以为越痛越有效'],
           alternatives: { easier: 'st_fullbody_cooldown', harder: 'st_hamstring_glute' }
+        },
+
+        // FIXED MACHINE & FREE WEIGHT EXPANSION (10)
+        {
+          id: 'chest_press_machine', name: '坐姿推胸机（固定轨迹胸肌）', enName: 'Seated Machine Chest Press',
+          muscle: 'chest', secondaryMuscles: ['shoulders', 'arms'], equipment: 'machine', difficulty: 'beginner', pattern: 'push',
+          defaultSets: 4, defaultReps: '10-12', restSec: 90,
+          steps: ['调节座椅高度使握把正对胸肌中下沿，背部与头枕贴实靠背、双脚稳踩地面', '沉肩微收肩胛骨，手肘略低于肩约呈 45°-60° 夹角，避免肘部平抬', '吸气稳定后以胸大肌发力平稳向前推起至手臂微屈不锁死，顶峰挤压 0.5 秒', '控制离心 2-3 秒缓慢还原至胸部有温和拉伸感，不让配重片撞击卸力'],
+          breathing: '推起呼气，控制还原吸气',
+          mistakes: ['座椅过低导致耸肩前束代偿', '推起时肩膀前伸脱离靠背', '配重片底部猛撞失去持续张力'],
+          alternatives: { easier: 'incline_push_up', harder: 'barbell_bench_press' }
+        },
+        {
+          id: 'shoulder_press_machine', name: '坐姿器械推肩机（固定轨迹三角肌）', enName: 'Seated Machine Shoulder Press',
+          muscle: 'shoulders', secondaryMuscles: ['arms'], equipment: 'machine', difficulty: 'beginner', pattern: 'push',
+          defaultSets: 3, defaultReps: '10-12', restSec: 75,
+          steps: ['调好座椅使把手起始高度位于耳垂至下巴之间，腰背紧贴靠垫不拱腰', '选用对握或微内倾握把减少肩峰压力，沉肩收腹稳定躯干', '垂直向上顺滑推起至手臂接近伸直（肘部微屈不弹锁）', '控制 2 秒慢速下放至起始位，全程保持三角肌前中束持续张力'],
+          breathing: '向上推举呼气，缓慢下放吸气',
+          mistakes: ['推到顶猛锁肘关节把重量压在骨骼上', '重量过大导致屁股离座过度反弓腰椎', '下放过浅只做半程'],
+          alternatives: { easier: 'db_lateral_raise', harder: 'ohp_barbell' }
+        },
+        {
+          id: 'chest_supported_row_machine', name: '器械胸托划船 / 坐姿划船机', enName: 'Chest-Supported Machine Row',
+          muscle: 'back', secondaryMuscles: ['arms', 'shoulders'], equipment: 'machine', difficulty: 'beginner', pattern: 'pull',
+          defaultSets: 4, defaultReps: '10-12', restSec: 90,
+          steps: ['调节胸垫与座椅高度，使胸口中下段稳稳顶住胸垫，彻底解放下背压力', '双手抓握对握或宽握把手，起始位允许肩胛骨自然向前微展拉长背部', '先做沉肩收胛，再想象手肘向后贴近腰侧拉动把手，顶峰夹紧中背停顿 1 秒', '控制 2-3 秒慢放还原，全程胸口不离开垫面借力'],
+          breathing: '向后拉起呼气，慢放还原吸气',
+          mistakes: ['胸口大幅离开胸垫靠甩腰借力', '耸肩缩脖子用手臂硬掰', '只拉一半行程肩胛骨未充分收拢'],
+          alternatives: { easier: 'seated_cable_row', harder: 'barbell_row' }
+        },
+        {
+          id: 'hack_squat_machine', name: '哈克深蹲机（固定轨迹股四头）', enName: 'Machine Hack Squat',
+          muscle: 'legs', secondaryMuscles: ['core'], equipment: 'machine', difficulty: 'intermediate', pattern: 'squat',
+          defaultSets: 4, defaultReps: '8-12', restSec: 120,
+          steps: ['背部与肩部完全贴实哈克机靠垫与肩托，双脚踩于踏板中下区域、与肩同宽微外八', '解开安全锁扣后吸气收紧核心，屈膝屈髋顺轨道垂直下蹲至大腿与踏板平行或略低', '全程保持膝盖与脚尖同向、脚后跟与全脚掌死死踩实踏板不离地', '以股四头肌发力蹬起至膝盖微屈不完全锁死，结束后可靠扣回安全插销'],
+          breathing: '下蹲吸气稳住腹压，蹬起过半后呼气',
+          mistakes: ['底部屁股翘离靠背导致腰椎卷曲', '蹬起时膝盖向内扣或顶死锁膝', '脚后跟离板只用前脚掌发力增加膝前压'],
+          alternatives: { easier: 'leg_press', harder: 'barbell_back_squat' }
+        },
+        {
+          id: 'leg_extension_machine', name: '坐姿腿屈伸机（股四头精准孤立）', enName: 'Seated Leg Extension',
+          muscle: 'legs', secondaryMuscles: [], equipment: 'machine', difficulty: 'beginner', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '12-15', restSec: 60,
+          steps: ['调节靠背位置使膝关节转轴精准对齐器械圆点轴心，挡垫压在脚踝上方胫骨下端', '双手紧握座椅两侧把手稳住臀部不抬起，脚尖自然微勾朝上', '以大腿前侧股四头肌发力平稳伸直小腿，顶峰收紧停顿 1 秒感受强烈酸胀', '用 2-3 秒缓慢控制下放至屈膝约 90°，切勿靠惯性猛甩踢起'],
+          breathing: '伸腿发力呼气，慢放还原吸气',
+          mistakes: ['用爆发力猛踹甩起造成膝关节剪切冲击', '臀部抬离座椅靠身体后仰借力', '转轴位置没对齐导致膝盖不适'],
+          alternatives: { easier: 'bodyweight_squat', harder: 'hack_squat_machine' }
+        },
+        {
+          id: 'seated_leg_curl_machine', name: '坐姿 / 俯卧腿弯举机（腘绳肌孤立）', enName: 'Seated / Lying Leg Curl',
+          muscle: 'legs', secondaryMuscles: [], equipment: 'machine', difficulty: 'beginner', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '12-15', restSec: 60,
+          steps: ['对齐膝盖与器械转轴，将压腿固定垫牢牢扣紧大腿上方，防止发力时臀腿浮起', '滚筒垫置于跟腱上方小腿下端，起始位腿部充分伸直拉长腘绳肌', '以大腿后侧发力向下向后匀速勾腿至最大幅度，顶峰挤压停顿 1 秒', '慢速 2-3 秒放回起始位，保持下背与骨盆贴稳座椅不晃动'],
+          breathing: '勾腿收缩呼气，慢放伸展吸气',
+          mistakes: ['压腿垫太松导致发力时骨盆翘起借力', '小腿猛蹬弹震、离心瞬间砸回', '只弯举半程错过底部拉长刺激'],
+          alternatives: { easier: 'glute_bridge', harder: 'romanian_deadlift' }
+        },
+        {
+          id: 'cable_bicep_curl', name: '龙门架绳索二头弯举（恒定张力）', enName: 'Cable Straight/EZ-Bar Bicep Curl',
+          muscle: 'arms', secondaryMuscles: [], equipment: 'machine', difficulty: 'beginner', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '12-15', restSec: 60,
+          steps: ['将龙门架滑轮调至最低位装上直杆或曲杆，双脚站稳后撤半步让绳索起始即有拉力', '大臂轻贴身体两侧并锁定手肘位置，沉肩挺胸不借力晃腰', '以肱二头肌收缩将握把沿弧线弯举至胸前高度，顶峰挤压 0.5-1 秒', '控制 2-3 秒匀速下放至手臂接近完全伸直，持续感受绳索张力'],
+          breathing: '弯举呼气，控制下放吸气',
+          mistakes: ['身体前后大幅摆动甩起配重', '手肘前移过多导致三角肌前束抢发力', '底部直接松手让配重片相撞'],
+          alternatives: { easier: 'db_bicep_curl', harder: 'ez_bar_curl' }
+        },
+        {
+          id: 'cable_crunch', name: '龙门架跪姿绳索卷腹（可加重练腹）', enName: 'Kneeling Cable Rope Crunch',
+          muscle: 'core', secondaryMuscles: [], equipment: 'machine', difficulty: 'intermediate', pattern: 'core',
+          defaultSets: 3, defaultReps: '12-16', restSec: 60,
+          steps: ['滑轮调至高位装麻绳，双膝跪于软垫上，双手抓绳两端贴于太阳穴或耳侧固定', '臀部保持固定不动（不往后坐脚跟），先微微含胸预激活腹直肌', '呼气时以腹部发力将胸腔向骨盆方向“卷曲折叠”（想象把脊柱卷成 C 字形）', '在底部深度挤压腹肌停顿 1 秒，再有控制地缓慢展开回到上背微平'],
+          breathing: '向下卷曲时彻底吐气收腹，还原时平稳吸气',
+          mistakes: ['直背屈髋磕头（练的是髋屈肌不是腹肌）', '臀部前后坐动借体重下压', '用手臂拼命往下拽绳子'],
+          alternatives: { easier: 'dead_bug', harder: 'ab_wheel_rollout' }
+        },
+        {
+          id: 'barbell_deadlift', name: '传统杠铃硬拉（后链力量之王）', enName: 'Conventional Barbell Deadlift',
+          muscle: 'legs', secondaryMuscles: ['back', 'core'], equipment: 'barbell', difficulty: 'advanced', pattern: 'hinge',
+          defaultSets: 4, defaultReps: '5-6', restSec: 180,
+          steps: ['双脚与髋同宽站于杠铃正下方，使杠铃杆位于脚掌正中上方，俯身双肩外侧正握杠铃', '屈膝让胫骨轻贴杠铃，挺胸沉肩夹紧腋下（“像把杠铃掰弯”）并深吸气撑紧腹压', '先拉紧杠铃消除空隙，随后想象双脚猛蹬地板垂直拉起杠铃，全程杠铃紧贴小腿与大腿', '过膝后臀肌发力夹臀站直（切勿过度后仰顶腰），沿原路径屈髋屈膝控制下放回地面'],
+          breathing: '启动前深吸气建立腹内压（瓦氏呼吸），锁定或过粘滞点后呼气',
+          mistakes: ['下背弓起成龟背硬拉极易伤腰椎', '杠铃离身体太远导致力臂暴增', '起始时猛地一下扯杠没先拉紧张力'],
+          alternatives: { easier: 'romanian_deadlift', harder: 'barbell_back_squat' }
+        },
+        {
+          id: 'ez_bar_curl', name: '曲杆 / 杠铃二头弯举（自由重量主项）', enName: 'EZ-Bar / Barbell Bicep Curl',
+          muscle: 'arms', secondaryMuscles: [], equipment: 'barbell', difficulty: 'beginner', pattern: 'isolation',
+          defaultSets: 3, defaultReps: '8-12', restSec: 75,
+          steps: ['双手与肩同宽反握曲杆（护手腕）或直杆，自然站立收紧臀腹核心防后仰', '沉肩并将手肘稳固在身体两侧，保持手腕中立不向后翻折', '以肱二头肌主导匀速弯举至锁骨下方高度，顶峰收缩停顿 0.5-1 秒', '对抗重力 2-3 秒缓慢下放至大臂伸直，保持动作干净利落'],
+          breathing: '举起呼气，慢放吸气',
+          mistakes: ['甩腰借力后仰把杠铃荡起来', '手肘大幅向后撤或过度前顶', '只做上半程不充分拉长二头肌'],
+          alternatives: { easier: 'cable_bicep_curl', harder: 'db_bicep_curl' }
         }
       ];
 
@@ -1812,7 +1904,18 @@
         st_hamstring_glute: { biliBv: 'BV1C4411U7Zy', biliTitle: '臀腿拉伸，改善腿型，让腿更美更直更长！【周六野Zoey】', biliUp: '周六野Zoey', biliStats: '184万+播 · 爆款高赞', channel: '周六野Zoey', credentials: '国际认证健身教练 & 瑜伽导师', focus: 'B站播放超184万的经典臀腿深度拉伸跟练，全面放松腘绳肌、臀大肌与梨状肌', biliKeyword: '周六野 臀腿拉伸 腘绳肌 梨状肌' },
         st_calf_release: { biliBv: 'BV1v4411M7fY', biliTitle: '最详细的小腿拉伸和热身教学｜减缓疲劳、小腿肿胀、酸痛、避免运动损伤', biliUp: '一拳超人张正阳', biliStats: 'B站高赞小腿精讲', channel: '一拳超人张正阳', credentials: 'B站健身与体能教学UP主', focus: '区分直膝腓肠肌与屈膝比目鱼肌双层拉伸，跑走与练腿后快速排酸消肿', biliKeyword: '小腿拉伸 腓肠肌 比目鱼肌 教学' },
         st_fullbody_cooldown: { biliBv: 'BV1c5411L7KV', biliTitle: '全身拉伸大合集，总有适合你的动作，一目了然日常必备。', biliUp: '飞特那斯', biliStats: '57.2万+播 · 高赞收藏', channel: '飞特那斯', credentials: 'B站拉伸大合集高赞UP主', focus: '含全身拉伸、上身拉伸与下身拉伸多套分集，练后直接按需跟练缓解延迟性酸痛', biliKeyword: '全身拉伸 运动后拉伸 跟练' },
-        st_foam_roller: { biliBv: 'BV1Cb411w7RV', biliTitle: '泡沫轴使用指南丨教你放松全身肌肉', biliUp: 'FitMen六六', biliStats: 'B站高赞泡沫轴指南', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '从大腿前后侧、臀部、小腿到上背的全套泡沫轴筋膜放松手法与避坑要点', biliKeyword: '泡沫轴 全身放松 筋膜 教学' }
+        st_foam_roller: { biliBv: 'BV1Cb411w7RV', biliTitle: '泡沫轴使用指南丨教你放松全身肌肉', biliUp: 'FitMen六六', biliStats: 'B站高赞泡沫轴指南', channel: 'FitMen六六', credentials: 'B站健身干货高赞UP主', focus: '从大腿前后侧、臀部、小腿到上背的全套泡沫轴筋膜放松手法与避坑要点', biliKeyword: '泡沫轴 全身放松 筋膜 教学' },
+        // Fixed Machine & Free Weight Expansion (10)
+        chest_press_machine: { channel: 'B站高赞器械教学', credentials: '健身房固定器械标准精讲', focus: '座椅高度调节、沉肩收胛与胸大肌轨迹对齐要点', biliKeyword: '坐姿推胸机 固定器械 练胸 教学' },
+        shoulder_press_machine: { channel: 'B站高赞器械教学', credentials: '健身房固定器械标准精讲', focus: '把手起始位对齐与护肩峰不耸肩推举技巧', biliKeyword: '坐姿器械推肩 固定器械 练肩 教学' },
+        chest_supported_row_machine: { channel: 'B站高赞器械教学', credentials: '健身房固定器械标准精讲', focus: '胸垫支点解放下背、肩胛充分伸缩练厚中背', biliKeyword: '坐姿划船机 胸托划船 练背 教学' },
+        hack_squat_machine: { channel: 'B站高赞器械教学', credentials: '下肢固定器械精讲', focus: '站距与踏板脚位决定股四头刺激，全程防屁股眨眼', biliKeyword: '哈克深蹲机 标准动作 练腿 教学' },
+        leg_extension_machine: { channel: 'B站高赞器械教学', credentials: '股四头肌孤立器械精讲', focus: '膝轴心对齐、顶峰停顿 1 秒与慢放护膝技巧', biliKeyword: '坐姿腿屈伸 股四头肌 标准动作 教学' },
+        seated_leg_curl_machine: { channel: 'B站高赞器械教学', credentials: '腘绳肌孤立器械精讲', focus: '大腿压垫锁死骨盆、全幅度勾腿防代偿', biliKeyword: '坐姿腿弯举 俯卧腿弯举 腘绳肌 教学' },
+        cable_bicep_curl: { channel: 'B站高赞器械教学', credentials: '龙门架手臂恒定张力精讲', focus: '大臂贴身与底部拉长位恒定张力发力演示', biliKeyword: '龙门架 绳索弯举 二头肌 教学' },
+        cable_crunch: { channel: 'B站高赞器械教学', credentials: '龙门架负重练腹精讲', focus: '区分“脊柱卷曲”与“直背磕头”的核心诀窍', biliKeyword: '跪姿绳索卷腹 龙门架 练腹肌 教学' },
+        barbell_deadlift: { channel: 'B站高赞三大项精讲', credentials: '力量举与综合力量教学', focus: '杠铃贴胫骨、拉紧空隙与腹压锁死腰椎完整步骤', biliKeyword: '传统硬拉 杠铃硬拉 标准动作 教学' },
+        ez_bar_curl: { channel: 'B站高赞自由重量教学', credentials: '经典手臂自由重量精讲', focus: '曲杆护腕握距、防甩腰借力与顶峰挤压示范', biliKeyword: '曲杆弯举 杠铃二头弯举 标准动作 教学' }
       };
 
       const EXERCISE_MAP = Object.create(null);
@@ -2460,6 +2563,228 @@
             },
             { dayName: '周日', title: '周日完全休息', isRest: true, warmup: '无', cardioTip: '高质量睡眠 ≥ 8 小时', stretch: '全身轻松伸展', exercises: [] }
           ]
+        },
+        {
+          id: 'machine_safe_3',
+          name: '固定器械友好 · 3天全身高效塑形（护关节/零门槛）',
+          subtitle: '每周 3 练 · 90% 固定器械与龙门架 · 轨迹稳、安全逼近力竭',
+          match: { goals: ['std_cut', 'mild_cut', 'recomp'], levels: ['beginner', 'intermediate'], days: [2, 3], equip: ['gym_machine', 'gym'] },
+          daysPerWeek: 3,
+          levelLabel: '新手 / 护关节首选',
+          equipLabel: '偏向固定器械（轨迹稳定）',
+          styleTag: '固定器械主导',
+          rationale: '全部主力动作采用坐姿推胸机、胸托划船、倒蹬机、腿屈伸/腿弯举与龙门架，轨道固定无需操心平衡，极大幅度降低下背与肩峰代偿风险，非常适合新手、大体重减脂或下班精力有限时安全上强度。',
+          progressionRule: '插销双渐进：每组标准完成 12–15 次且控制 2 秒慢放后，下次将插销增加 1 格（约 2.5–5kg），次数回落至 10 次左右继续推进。',
+          cardioStrategy: '练后衔接 20 分钟爬坡快走或功率车（低冲击护膝），休息日步行 8000+ 步即可。',
+          days: [
+            { dayName: '周一', title: '固定器械全身 A（推胸+下拉+腿举）', isRest: false, warmup: '5分钟跑步机快走 + 肩袖绕环', cardioTip: '练后爬坡快走 20 分钟', stretch: '胸背与股四头肌拉伸各 30 秒',
+              exercises: [
+                { exerciseId: 'leg_press', sets: 4, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'chest_press_machine', sets: 4, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'lat_pulldown', sets: 4, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'shoulder_press_machine', sets: 3, reps: '10-12', rpe: 8, restSec: 75 },
+                { exerciseId: 'seated_leg_curl_machine', sets: 3, reps: '12-15', rpe: 8, restSec: 60 },
+                { exerciseId: 'cable_crunch', sets: 3, reps: '12-15', rpe: 8, restSec: 60 }
+              ]
+            },
+            { dayName: '周二', title: '主动恢复日', isRest: true, warmup: '无', cardioTip: '轻松快走 35 分钟（8000+ 步）', stretch: '全身泡沫轴放松', exercises: [] },
+            { dayName: '周三', title: '固定器械全身 B（胸托划船+夹胸+腿屈伸）', isRest: false, warmup: '5分钟功率车 + 弹力带肩胛激活', cardioTip: '练后功率车 20 分钟', stretch: '胸小肌、背阔肌与腘绳肌拉伸',
+              exercises: [
+                { exerciseId: 'chest_supported_row_machine', sets: 4, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'pec_deck_fly', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'leg_extension_machine', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'cable_lateral_raise', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'tricep_rope_pushdown', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'cable_bicep_curl', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周四', title: '主动恢复日', isRest: true, warmup: '无', cardioTip: '日常步数 ≥ 8000', stretch: '猫牛式与肩背放松', exercises: [] },
+            { dayName: '周五', title: '固定器械全身 C（哈克蹲+坐姿划船+肩臂）', isRest: false, warmup: '5分钟椭圆机 + 髋踝活动', cardioTip: '练后爬坡快走 20 分钟', stretch: '臀腿与手臂静态拉伸',
+              exercises: [
+                { exerciseId: 'hack_squat_machine', sets: 3, reps: '10-12', rpe: 8, restSec: 120 },
+                { exerciseId: 'chest_press_machine', sets: 3, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'seated_cable_row', sets: 4, reps: '10-12', rpe: 8, restSec: 75 },
+                { exerciseId: 'face_pull', sets: 3, reps: '15', rpe: 8, restSec: 60 },
+                { exerciseId: 'seated_leg_curl_machine', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'plank_hold', sets: 3, reps: '45秒', rpe: 8, restSec: 45 }
+              ]
+            },
+            { dayName: '周六', title: '轻松户外有氧日', isRest: true, warmup: '无', cardioTip: '户外散步或骑行 40 分钟', stretch: '全身舒缓拉伸', exercises: [] },
+            { dayName: '周日', title: '完全休息日', isRest: true, warmup: '无', cardioTip: '保证 7.5 小时以上睡眠', stretch: '放松休息', exercises: [] }
+          ]
+        },
+        {
+          id: 'machine_ul_4',
+          name: '固定器械主导 · 4天上下肢精准肌肥大',
+          subtitle: '每周 4 练 · 器械+龙门架占比 >85% · 孤立泵感强、低中枢疲劳',
+          match: { goals: ['std_cut', 'mild_cut', 'recomp', 'lean_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [4, 5], equip: ['gym_machine', 'gym'] },
+          daysPerWeek: 4,
+          levelLabel: '大众 / 进阶精雕',
+          equipLabel: '偏向固定器械（稳态泵感）',
+          styleTag: '固定器械主导',
+          rationale: '在传统上下肢 4 分化基础上全面采用固定器械与绳索，显著减少脊柱轴向压迫与全身疲劳，让你把全部注意力放在目标肌群的顶峰收缩与高容量泵感上，减脂期保肌与增肌精雕同样高效。',
+          progressionRule: '机械张力优先：保持 2-3 秒可控离心与 0.5 秒顶峰停顿，能稳稳做满每组上限次数后加一格配重片。',
+          cardioStrategy: '上肢日练后加 15-20 分钟爬坡快走；周三休息日安排 30 分钟 Zone 2 稳态有氧。',
+          days: [
+            { dayName: '周一', title: '器械上肢 A（胸背推拉容量）', isRest: false, warmup: '弹力带肩袖外旋 + 轻重量推胸 15 次', cardioTip: '练后爬坡快走 15 分钟', stretch: '胸大肌与背阔肌拉伸',
+              exercises: [
+                { exerciseId: 'chest_press_machine', sets: 4, reps: '8-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'chest_supported_row_machine', sets: 4, reps: '10-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'shoulder_press_machine', sets: 3, reps: '10-12', rpe: 8, restSec: 75 },
+                { exerciseId: 'lat_pulldown', sets: 3, reps: '10-12', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'cable_lateral_raise', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'tricep_rope_pushdown', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周二', title: '器械下肢 A（哈克蹲+股四/腘绳孤立）', isRest: false, warmup: '5分钟功率车 + 髋踝活动', cardioTip: '练腿日专注器械力竭质量', stretch: '大腿前侧、后侧与小腿拉伸',
+              exercises: [
+                { exerciseId: 'hack_squat_machine', sets: 4, reps: '8-12', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'seated_leg_curl_machine', sets: 4, reps: '10-14', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'leg_extension_machine', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'standing_calf_raise', sets: 4, reps: '15-20', rpe: 8.5, restSec: 45 },
+                { exerciseId: 'cable_crunch', sets: 3, reps: '12-16', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周三', title: '主动恢复与有氧日', isRest: true, warmup: '无', cardioTip: '爬坡快走或单车 30 分钟', stretch: '全身泡沫轴放松 10 分钟', exercises: [] },
+            { dayName: '周四', title: '器械上肢 B（夹胸+绳索划船+肩臂雕刻）', isRest: false, warmup: '轻重量面拉 + 蝴蝶机 15 次', cardioTip: '练后爬坡快走 20 分钟', stretch: '胸肩与手臂拉伸',
+              exercises: [
+                { exerciseId: 'pec_deck_fly', sets: 4, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'seated_cable_row', sets: 4, reps: '10-12', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'cable_chest_fly', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'face_pull', sets: 4, reps: '15-20', rpe: 8, restSec: 60 },
+                { exerciseId: 'cable_bicep_curl', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'tricep_rope_pushdown', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周五', title: '器械下肢 B（倒蹬机+臀腿后链）', isRest: false, warmup: '5分钟快走 + 臀桥激活', cardioTip: '注意全程不锁膝', stretch: '臀腿深度拉伸 5 分钟',
+              exercises: [
+                { exerciseId: 'leg_press', sets: 4, reps: '10-12', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'seated_leg_curl_machine', sets: 4, reps: '10-14', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'leg_extension_machine', sets: 3, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'glute_bridge', sets: 3, reps: '12-15', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'cable_crunch', sets: 3, reps: '15', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周六', title: '恢复日 / 自由活动', isRest: true, warmup: '无', cardioTip: '户外步行 8000+ 步', stretch: '全身舒缓拉伸', exercises: [] },
+            { dayName: '周日', title: '完全休息日', isRest: true, warmup: '无', cardioTip: '充足睡眠与饮食恢复', stretch: '轻松伸展', exercises: [] }
+          ]
+        },
+        {
+          id: 'freeweight_strength_4',
+          name: '自由器械主导 · 4天杠铃哑铃力量与维度',
+          subtitle: '每周 4 练 · 90% 杠铃/哑铃/自重复合 · 三大项突破与雄浑体态',
+          match: { goals: ['recomp', 'lean_bulk', 'fast_bulk', 'mild_cut'], levels: ['intermediate', 'advanced'], days: [4], equip: ['gym_free', 'gym'] },
+          daysPerWeek: 4,
+          levelLabel: '中阶 / 力量爱好者',
+          equipLabel: '偏向自由器械（杠铃哑铃为主）',
+          styleTag: '自由器械主导',
+          rationale: '围绕卧推、深蹲、硬拉、杠铃划船、站姿推举与引体/双杠等经典自由重量多关节动作构建，无需排队等固定器械，同时极大强化深层稳定肌、核心刚性与绝对力量上限。',
+          progressionRule: '线性+双渐进结合：三大项主项（5–8 次）每完成全部目标组数即加 2.5kg；哑铃/自重辅助项（8–12 次）达上限后升档。',
+          cardioStrategy: '大重量自由器械对中枢神经要求高，仅在休息日安排 20-30 分钟低强度快走，避免干扰深蹲硬拉恢复。',
+          days: [
+            { dayName: '周一', title: '自由上肢力量 A（杠铃卧推+划船+推举）', isRest: false, warmup: '肩袖激活 + 空杆渐进热身 3 组', cardioTip: '专注大重量技术规范', stretch: '胸背肩静态拉伸',
+              exercises: [
+                { exerciseId: 'barbell_bench_press', sets: 4, reps: '5-8', rpe: 8.5, restSec: 150 },
+                { exerciseId: 'barbell_row', sets: 4, reps: '6-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'ohp_barbell', sets: 3, reps: '6-8', rpe: 8, restSec: 120 },
+                { exerciseId: 'weighted_dip', sets: 3, reps: '8-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'ez_bar_curl', sets: 3, reps: '8-12', rpe: 8.5, restSec: 75 }
+              ]
+            },
+            { dayName: '周二', title: '自由下肢力量 A（杠铃深蹲+罗马尼亚硬拉）', isRest: false, warmup: '髋踝动态激活 + 空杆深蹲', cardioTip: '深蹲硬拉日可免有氧', stretch: '股四头、腘绳肌与髋屈肌拉伸',
+              exercises: [
+                { exerciseId: 'barbell_back_squat', sets: 4, reps: '5-8', rpe: 8.5, restSec: 180 },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '8-10', rpe: 8, restSec: 120 },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '8-10/腿', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'standing_calf_raise', sets: 4, reps: '12-15', rpe: 8.5, restSec: 45 },
+                { exerciseId: 'hanging_leg_raise', sets: 3, reps: '10-15', rpe: 8, restSec: 60 }
+              ]
+            },
+            { dayName: '周三', title: '主动恢复日', isRest: true, warmup: '无', cardioTip: '轻松步行 8000+ 步', stretch: '泡沫轴滚压下肢与胸椎', exercises: [] },
+            { dayName: '周四', title: '自由上肢维度 B（上斜杠铃+引体+单臂划船）', isRest: false, warmup: '肩袖外旋 + 悬垂激活肩胛', cardioTip: '练后快走 15 分钟', stretch: '胸小肌、背阔肌与三头拉伸',
+              exercises: [
+                { exerciseId: 'incline_barbell_press', sets: 4, reps: '8-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'pull_up', sets: 4, reps: '6-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'single_arm_db_row', sets: 3, reps: '10-12', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'db_lateral_raise', sets: 4, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'db_overhead_tricep', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'hammer_curl', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周五', title: '自由下肢力量 B（传统硬拉+高脚杯蹲+核心）', isRest: false, warmup: '猫牛式 + 臀桥唤醒 + 轻重量硬拉', cardioTip: '全程保持脊柱中立与腹压', stretch: '臀腿深度拉伸 5 分钟',
+              exercises: [
+                { exerciseId: 'barbell_deadlift', sets: 4, reps: '5-6', rpe: 8.5, restSec: 180 },
+                { exerciseId: 'goblet_squat', sets: 3, reps: '10-12', rpe: 8, restSec: 90 },
+                { exerciseId: 'reverse_lunge', sets: 3, reps: '10-12/腿', rpe: 8, restSec: 75 },
+                { exerciseId: 'ab_wheel_rollout', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周六', title: '主动恢复日', isRest: true, warmup: '无', cardioTip: '户外散步 30 分钟', stretch: '全身舒缓拉伸', exercises: [] },
+            { dayName: '周日', title: '完全休息日', isRest: true, warmup: '无', cardioTip: '优质睡眠 ≥ 8 小时', stretch: '放松休息', exercises: [] }
+          ]
+        },
+        {
+          id: 'freeweight_ppl_5',
+          name: '自由器械进阶 · 5天杠铃哑铃推拉腿精进',
+          subtitle: '每周 5 练 · 自由重量高容量 PPL + 上下肢 · 增肌破瓶颈利器',
+          match: { goals: ['lean_bulk', 'fast_bulk', 'recomp'], levels: ['intermediate', 'advanced'], days: [5, 6], equip: ['gym_free', 'gym'] },
+          daysPerWeek: 5,
+          levelLabel: '进阶自由重量',
+          equipLabel: '偏向自由器械（高容量增肌）',
+          styleTag: '自由器械主导',
+          rationale: '专为偏爱自由重量、希望每周 5 练最大化维度与力量增长的训练者打造：将深蹲、硬拉、卧推、推举与引体作为每日绝对核心，再以哑铃多角度雕刻细节。',
+          progressionRule: '每周记录预估 1RM 进步曲线，每 4–6 周安排 1 周减载周（重量降 10%、组数减半）释放疲劳。',
+          cardioStrategy: '增肌期每周仅需 2 次 20 分钟爬坡快走保持心肺健康与胰岛素敏感度。',
+          days: [
+            { dayName: '周一', title: '自由推日（杠铃卧推+上斜哑铃+推举）', isRest: false, warmup: '肩袖外旋 + 渐进热身组', cardioTip: '专注卧推稳定轨迹', stretch: '胸肩三头拉伸',
+              exercises: [
+                { exerciseId: 'barbell_bench_press', sets: 4, reps: '6-8', rpe: 8.5, restSec: 150 },
+                { exerciseId: 'incline_dumbbell_press', sets: 4, reps: '8-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'ohp_barbell', sets: 3, reps: '6-10', rpe: 8, restSec: 120 },
+                { exerciseId: 'db_lateral_raise', sets: 4, reps: '12-15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'db_overhead_tricep', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周二', title: '自由拉日（传统硬拉+引体+杠铃划船）', isRest: false, warmup: '猫牛式 + 肩胛激活 + 轻硬拉', cardioTip: '练后注意下背放松', stretch: '背阔肌与腘绳肌拉伸',
+              exercises: [
+                { exerciseId: 'barbell_deadlift', sets: 4, reps: '5-6', rpe: 8.5, restSec: 180 },
+                { exerciseId: 'pull_up', sets: 4, reps: '6-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'barbell_row', sets: 3, reps: '8-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'reverse_db_fly', sets: 3, reps: '15', rpe: 8, restSec: 60 },
+                { exerciseId: 'ez_bar_curl', sets: 3, reps: '8-12', rpe: 8.5, restSec: 75 }
+              ]
+            },
+            { dayName: '周三', title: '自由腿日（杠铃深蹲+RDL+保加利亚蹲）', isRest: false, warmup: '5分钟快走 + 髋踝灵活激活', cardioTip: '深蹲日免有氧', stretch: '臀腿与小腿深度拉伸',
+              exercises: [
+                { exerciseId: 'barbell_back_squat', sets: 4, reps: '6-8', rpe: 8.5, restSec: 180 },
+                { exerciseId: 'romanian_deadlift', sets: 4, reps: '8-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '8-12/腿', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'standing_calf_raise', sets: 4, reps: '15', rpe: 8.5, restSec: 45 },
+                { exerciseId: 'hanging_leg_raise', sets: 3, reps: '12-15', rpe: 8, restSec: 60 }
+              ]
+            },
+            { dayName: '周四', title: '主动恢复日', isRest: true, warmup: '无', cardioTip: '轻松快走 25 分钟', stretch: '全身泡沫轴放松', exercises: [] },
+            { dayName: '周五', title: '自由上肢强化（上斜杠铃+双杠+单臂划船）', isRest: false, warmup: '肩袖外旋 + 轻哑铃推举', cardioTip: '练后快走 20 分钟', stretch: '胸背肩臂拉伸',
+              exercises: [
+                { exerciseId: 'incline_barbell_press', sets: 4, reps: '8-10', rpe: 8.5, restSec: 120 },
+                { exerciseId: 'single_arm_db_row', sets: 4, reps: '10-12', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'weighted_dip', sets: 3, reps: '8-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'db_shoulder_press', sets: 3, reps: '10-12', rpe: 8, restSec: 75 },
+                { exerciseId: 'db_bicep_curl', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'hammer_curl', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周六', title: '自由下肢与核心日（哑铃RDL+箭步蹲+健腹轮）', isRest: false, warmup: '最伟大拉伸 + 臀桥激活', cardioTip: '练后爬坡快走 20 分钟', stretch: '全身舒缓拉伸大合集',
+              exercises: [
+                { exerciseId: 'goblet_squat', sets: 4, reps: '10-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'db_romanian_deadlift', sets: 4, reps: '10-12', rpe: 8.5, restSec: 90 },
+                { exerciseId: 'reverse_lunge', sets: 3, reps: '10-12/腿', rpe: 8.5, restSec: 75 },
+                { exerciseId: 'glute_bridge', sets: 3, reps: '15', rpe: 8.5, restSec: 60 },
+                { exerciseId: 'ab_wheel_rollout', sets: 3, reps: '10-12', rpe: 8.5, restSec: 60 }
+              ]
+            },
+            { dayName: '周日', title: '完全休息日', isRest: true, warmup: '无', cardioTip: '充足睡眠 ≥ 8 小时', stretch: '轻松伸展', exercises: [] }
+          ]
         }
       ];
 
@@ -2617,6 +2942,43 @@
           { cat: '肉蛋水产类', eq: '猪里脊/瘦牛腱 80g ≈ 去皮鸡胸/禽肉 50–65g ≈ 水煮全蛋 60g ≈ 草鱼/鲈鱼/巴沙鱼 75–85g ≈ 去壳大虾仁 100–115g', tip: '鱼虾脂肪极低、牛肉鸡肉蛋白饱满，食谱里的草鱼/鸡胸/虾仁可按此比例互换。' },
           { cat: '豆类与乳品类', eq: '北豆腐 90g ≈ 嫩豆腐 150g ≈ 无糖豆浆 300ml ≈ 脱脂纯牛奶 265ml ≈ 低脂牛奶 200ml ≈ 全脂牛奶 150ml', tip: '乳糖不耐受人群可将低脂奶等量替换为无糖豆浆或无糖酸奶。' },
           { cat: '健康坚果油脂', eq: '原味巴旦木/腰果/核桃仁 15g ≈ 植物炒菜油/橄榄油 10g', tip: '坚果每日推荐一小把约 10–15g，切忌边看剧边过量嗑瓜子坚果。' }
+        ],
+        tcmSyndromes: [
+          {
+            name: '胃热火郁证',
+            principle: '清胃热、消导滞',
+            herbs: '铁皮石斛、麦芽、鲜芦根、荷叶',
+            signs: '常见食欲亢进、易饥多食、口干口臭、大便偏干或便秘，减脂期易忍不住暴饮暴食。',
+            dietTip: '宜选凉拌绿叶菜、冬瓜、白萝卜、芹菜等清润高纤食材，配荷叶麦芽茶或石斛炖汤，忌辛辣燥热与油炸烧烤。'
+          },
+          {
+            name: '痰湿内盛证',
+            principle: '化痰湿、消滞腻',
+            herbs: '砂仁、芡实、党参、白扁豆、茯苓、山药、莲子、薏苡仁',
+            signs: '常见形体丰满松软、头身困重、嗜睡乏力、舌苔白腻，易水肿且代谢偏慢。',
+            dietTip: '主食常搭配薏苡仁、红小豆、山药茯苓粥或白扁豆杂粮饭，严格控糖控油，少食生冷甜腻与含糖饮品。'
+          },
+          {
+            name: '气郁血瘀证',
+            principle: '理气解郁、活血化瘀',
+            herbs: '当归（仅作香辛料/调味品）、桃仁、佛手、砂仁、山楂',
+            signs: '常见压力大、情绪波动伴情绪性进食、胸胁胀满、经期不调或代谢阻滞。',
+            dietTip: '可用佛手山楂泡水代茶饮、砂仁炖瘦肉或清蒸鱼，结合规律有氧和舒展拉伸缓解皮质醇升高。'
+          },
+          {
+            name: '脾虚不运证',
+            principle: '健脾益气、利水化湿',
+            herbs: '山药、莲子、白扁豆、黄芪、麦芽、砂仁、茯苓、木瓜、大枣',
+            signs: '常见吃得不多仍易发胖（虚胖）、腹胀便溏、四肢倦怠、运动后恢复偏慢。',
+            dietTip: '宜温热熟食，推荐山药莲子瘦肉粥、黄芪茯苓乌鸡汤（去油）、清蒸鲈鱼配温热炒青菜，忌过度生冷色拉。'
+          },
+          {
+            name: '脾肾阳虚证',
+            principle: '温阳补虚、化气利水',
+            herbs: '山药、黄芪、肉桂、干姜、小茴香',
+            signs: '常见畏寒怕冷、手脚冰凉、下肢易浮肿、腰膝酸软、基础代谢偏低。',
+            dietTip: '烹调瘦牛羊肉或鱼虾时适量加入生姜、肉桂、小茴香温中散寒，保证足量蛋白与复合温性主食，忌节食断碳。'
+          }
         ]
       };
 
@@ -3362,8 +3724,707 @@
             { meal: 'dinner', foodId: 'shiitake', grams: 100 },
             { meal: 'dinner', foodId: 'olive_oil', grams: 8 }
           ]
+        },
+        // =========================================================
+        // 国家卫健委《成人肥胖食养指南（2024年版）》七大地区四季全套扩充 (22套)
+        // =========================================================
+        {
+          id: 'nhc_ne_summer_1400',
+          name: '东北夏季清爽水饺减脂 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'northeast', regionLabel: '东北地区', season: 'summer', kcalTier: 1400,
+          goalTag: '标准减脂 / 夏季解腻',
+          desc: '《成人肥胖食养指南》东北夏季 1400kcal 示范：煮玉米配低脂奶，午餐猪肉蔬菜水饺，晚餐清淡杂粮粥配酸奶。',
+          oilSaltTip: '全天限油 15–20g · 盐 < 5g · 水饺蘸醋少油辣子',
+          herbTip: '夏季可搭配莲子、百合、枸杞煮粥，清心润燥解暑湿。',
+          dishes: {
+            breakfast: '甜玉米 + 低脂牛奶 + 水煮蛋 + 西兰花拌木耳',
+            snack: '无糖酸奶 + 鸭梨',
+            lunch: '猪肉白菜水饺 + 白灼西兰花',
+            dinner: '赤小豆杂粮粥 + 嫩豆腐 + 清炒油菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_cob', grams: 150 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'wood_ear', grams: 60 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'snack', foodId: 'pear', grams: 180 },
+            { meal: 'lunch', foodId: 'dumplings_pork_veg', grams: 220 },
+            { meal: 'lunch', foodId: 'broccoli', grams: 160 },
+            { meal: 'dinner', foodId: 'multigrain_porridge', grams: 220 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'dinner', foodId: 'spinach', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 8 }
+          ]
+        },
+        {
+          id: 'nhc_ne_autumn_1200',
+          name: '东北秋季润燥炖菜减脂 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'northeast', regionLabel: '东北地区', season: 'autumn', kcalTier: 1200,
+          goalTag: '温和轻减脂 / 秋季润燥',
+          desc: '《成人肥胖食养指南》东北秋季 1200kcal 示范：蒸红薯配茶叶蛋豆干，午餐二米饭炖里脊，晚餐小米山药粥配干豆腐蘸酱菜。',
+          oilSaltTip: '全天植物油约 15g · 盐 < 5g · 蘸酱菜用低盐稀豆酱',
+          herbTip: '秋季气候干燥，配鲜山药、猕猴桃润肺健脾。',
+          dishes: {
+            breakfast: '蒸红薯 + 低脂牛奶 + 水煮蛋 + 五香豆腐干',
+            snack: '猕猴桃',
+            lunch: '二米饭 + 猪里脊炖土豆白菜',
+            dinner: '小米山药粥 + 东北干豆腐 + 生菜黄瓜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'sweet_potato', grams: 140 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'dried_tofu', grams: 50 },
+            { meal: 'snack', foodId: 'kiwi_fruit', grams: 150 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 130 },
+            { meal: 'lunch', foodId: 'pork_tenderloin', grams: 90 },
+            { meal: 'lunch', foodId: 'baby_bokchoy', grams: 160 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'rice_porridge', grams: 200 },
+            { meal: 'dinner', foodId: 'yam', grams: 80 },
+            { meal: 'dinner', foodId: 'tofu_skin', grams: 60 },
+            { meal: 'dinner', foodId: 'cucumber', grams: 120 }
+          ]
+        },
+        {
+          id: 'nhc_ne_autumn_1400',
+          name: '东北秋季小鸡炖蘑菇减脂 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'northeast', regionLabel: '东北地区', season: 'autumn', kcalTier: 1400,
+          goalTag: '标准减脂 / 东北特色',
+          desc: '《成人肥胖食养指南》东北秋季 1400kcal 示范：杂粮花卷配低脂奶，午餐去皮鸡肉炖蘑菇，晚餐玉米面窝头配清蒸鲈鱼。',
+          oilSaltTip: '全天植物油约 15–20g · 小鸡炖蘑菇务必去鸡皮撇浮油',
+          herbTip: '配生姜、鸭梨温中润燥，秋补不长胖。',
+          dishes: {
+            breakfast: '玉米面花卷 + 低脂牛奶 + 凉拌木耳',
+            snack: '鸭梨 + 无糖酸奶',
+            lunch: '二米饭 + 去皮鸡肉炖香菇 + 清炒蔬菜',
+            dinner: '玉米面窝头 + 清蒸鲈鱼 + 黄瓜胡萝卜丝'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_bun', grams: 80 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'wood_ear', grams: 60 },
+            { meal: 'snack', foodId: 'pear', grams: 180 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 140 },
+            { meal: 'lunch', foodId: 'chicken_thigh', grams: 100 },
+            { meal: 'lunch', foodId: 'shiitake', grams: 100 },
+            { meal: 'lunch', foodId: 'baby_bokchoy', grams: 150 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 8 },
+            { meal: 'dinner', foodId: 'corn_bun', grams: 75 },
+            { meal: 'dinner', foodId: 'cod_fish', grams: 110 },
+            { meal: 'dinner', foodId: 'celtuce_carrot', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 5 }
+          ]
+        },
+        {
+          id: 'nhc_nw_summer_1400',
+          name: '西北夏季荞麦凉面减脂 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'northwest', regionLabel: '西北地区', season: 'summer', kcalTier: 1400,
+          goalTag: '标准减脂 / 夏季清爽',
+          desc: '《成人肥胖食养指南》西北夏季 1400kcal 示范：杂粮花卷配蛋羹，午餐清爽鸡丝荞麦面，晚餐清炒时蔬配豆腐。',
+          oilSaltTip: '全天限油 15g · 西北面食改油泼为醋蒜香菜拌，减少 150+ kcal 隐形油',
+          herbTip: '西北气候干燥，每日务必足量饮水 2000mL 以上。',
+          dishes: {
+            breakfast: '杂粮花卷 + 水蒸蛋羹 + 无糖豆浆',
+            snack: '无糖酸奶 + 圣女果',
+            lunch: '鸡胸肉荞麦凉面 + 黄瓜丝 + 凉拌海带',
+            dinner: '蒸土豆 + 卤牛腱子 + 清炒西芹'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_bun', grams: 80 },
+            { meal: 'breakfast', foodId: 'steamed_egg_custard', grams: 130 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 250 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'snack', foodId: 'cherry_tomato', grams: 150 },
+            { meal: 'lunch', foodId: 'soba_noodles', grams: 200 },
+            { meal: 'lunch', foodId: 'chicken_breast', grams: 100 },
+            { meal: 'lunch', foodId: 'cucumber', grams: 120 },
+            { meal: 'lunch', foodId: 'kelp', grams: 80 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 6 },
+            { meal: 'dinner', foodId: 'potato_steamed', grams: 150 },
+            { meal: 'dinner', foodId: 'beef_shank', grams: 90 },
+            { meal: 'dinner', foodId: 'celery_green', grams: 160 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_nw_autumn_1200',
+          name: '西北秋季牛羊杂粮轻减 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'northwest', regionLabel: '西北地区', season: 'autumn', kcalTier: 1200,
+          goalTag: '小基数减脂 / 粗细搭配',
+          desc: '《成人肥胖食养指南》西北秋季 1200kcal 示范：煮玉米配鸡蛋牛奶，午餐瘦牛肉配黑木耳胡萝卜，晚餐小米粥配瘦羊肉片汤。',
+          oilSaltTip: '全天植物油 12g · 盐 < 5g · 选用纯瘦牛羊肉剔除肥膘',
+          herbTip: '配少量生姜、白萝卜同炖，顺气消积不燥热。',
+          dishes: {
+            breakfast: '煮甜玉米 + 水煮蛋 + 低脂牛奶',
+            snack: '鸭梨 + 原味腰果',
+            lunch: '糙米饭 + 卤牛腱子 + 凉拌黑木耳胡萝卜',
+            dinner: '小米粥 + 清汤瘦羊肉白萝卜 + 清烫菠菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_cob', grams: 150 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'snack', foodId: 'pear', grams: 150 },
+            { meal: 'snack', foodId: 'cashews', grams: 10 },
+            { meal: 'lunch', foodId: 'brown_rice', grams: 120 },
+            { meal: 'lunch', foodId: 'beef_shank', grams: 85 },
+            { meal: 'lunch', foodId: 'wood_ear', grams: 70 },
+            { meal: 'lunch', foodId: 'celtuce_carrot', grams: 120 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 6 },
+            { meal: 'dinner', foodId: 'rice_porridge', grams: 200 },
+            { meal: 'dinner', foodId: 'lamb_lean', grams: 70 },
+            { meal: 'dinner', foodId: 'white_radish', grams: 150 },
+            { meal: 'dinner', foodId: 'spinach', grams: 120 }
+          ]
+        },
+        {
+          id: 'nhc_nw_winter_1600',
+          name: '西北冬季清汤牛肉暖身 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'northwest', regionLabel: '西北地区', season: 'winter', kcalTier: 1600,
+          goalTag: '减脂饱腹 / 冬季温补',
+          desc: '《成人肥胖食养指南》西北冬季 1600kcal 示范：全麦馒头配牛奶鸡蛋，午餐清汤牛肉面加卤牛肉，晚餐羊肉白萝卜汤配杂粮饭。',
+          oilSaltTip: '全天油 < 20g · 清汤面少喝表面红油，优先吃菜与瘦肉',
+          herbTip: '冬季温阳散寒，白萝卜配羊肉解腻助消化。',
+          dishes: {
+            breakfast: '全麦馒头 + 水煮蛋 + 低脂牛奶 + 凉拌西芹',
+            snack: '橙子 + 原味巴旦木',
+            lunch: '清汤牛肉面（少油）+ 卤牛腱子 + 白灼西兰花',
+            dinner: '二米饭 + 清汤羊肉白萝卜 + 清炒菠菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'steamed_bun', grams: 80 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'celery_green', grams: 120 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'snack', foodId: 'almonds', grams: 12 },
+            { meal: 'lunch', foodId: 'beef_noodle_clear', grams: 420 },
+            { meal: 'lunch', foodId: 'beef_shank', grams: 80 },
+            { meal: 'lunch', foodId: 'broccoli', grams: 150 },
+            { meal: 'dinner', foodId: 'two_grain_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'lamb_lean', grams: 90 },
+            { meal: 'dinner', foodId: 'white_radish', grams: 180 },
+            { meal: 'dinner', foodId: 'spinach', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 8 }
+          ]
+        },
+        {
+          id: 'nhc_nc_spring_1200',
+          name: '华北春季全麦轻减脂 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'north', regionLabel: '华北地区', season: 'spring', kcalTier: 1200,
+          goalTag: '小基数减脂 / 粗细面食',
+          desc: '《成人肥胖食养指南》华北春季 1200kcal 示范：全麦馒头配蛋奶，午餐二米饭配清蒸草鱼，晚餐山药粥配嫩豆腐炒菠菜。',
+          oilSaltTip: '全天油 14g · 华北地区增加水产与深色绿叶菜比例，补足钙与膳食纤维',
+          herbTip: '春季宜清淡养肝，搭配铁棍山药健脾和胃。',
+          dishes: {
+            breakfast: '全麦馒头 + 水煮蛋 + 脱脂牛奶 + 凉拌黄瓜',
+            snack: '苹果',
+            lunch: '二米饭 + 清蒸草鱼 + 白灼菠菜',
+            dinner: '山药杂粮粥 + 嫩豆腐 + 清炒西兰花'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'steamed_bun', grams: 75 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'skim_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'cucumber', grams: 100 },
+            { meal: 'snack', foodId: 'apple', grams: 180 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 130 },
+            { meal: 'lunch', foodId: 'grass_carp', grams: 120 },
+            { meal: 'lunch', foodId: 'spinach', grams: 180 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'multigrain_porridge', grams: 200 },
+            { meal: 'dinner', foodId: 'yam', grams: 90 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 120 },
+            { meal: 'dinner', foodId: 'broccoli', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_nc_summer_1400',
+          name: '华北夏季凉面控油减脂 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'north', regionLabel: '华北地区', season: 'summer', kcalTier: 1400,
+          goalTag: '标准减脂 / 夏季解暑',
+          desc: '《成人肥胖食养指南》华北夏季 1400kcal 示范：杂粮煎饼配无糖豆浆，午餐鸡丝荞麦凉面配海带，晚餐白灼虾仁配时蔬。',
+          oilSaltTip: '全天油 15g · 煎饼不刷甜面酱/薄脆，凉面少放芝麻酱',
+          herbTip: '夏季配黄瓜、鸭梨、海带清热利水。',
+          dishes: {
+            breakfast: '杂粮煎饼 + 水煮蛋 + 无糖豆浆',
+            snack: '鸭梨 + 无糖酸奶',
+            lunch: '荞麦面 + 鸡胸肉丝 + 黄瓜 + 凉拌海带丝',
+            dinner: '蒸红薯 + 白灼大虾仁 + 清炒油麦菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'multigrain_pancake', grams: 80 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 250 },
+            { meal: 'snack', foodId: 'pear', grams: 160 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'lunch', foodId: 'soba_noodles', grams: 180 },
+            { meal: 'lunch', foodId: 'chicken_breast', grams: 110 },
+            { meal: 'lunch', foodId: 'cucumber', grams: 120 },
+            { meal: 'lunch', foodId: 'kelp', grams: 80 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 6 },
+            { meal: 'dinner', foodId: 'sweet_potato', grams: 150 },
+            { meal: 'dinner', foodId: 'shrimp_peeled', grams: 130 },
+            { meal: 'dinner', foodId: 'choy_sum', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_nc_autumn_1600',
+          name: '华北秋季酱牛肉粗粮餐 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'north', regionLabel: '华北地区', season: 'autumn', kcalTier: 1600,
+          goalTag: '标准减脂 / 高饱腹家常',
+          desc: '《成人肥胖食养指南》华北秋季 1600kcal 示范：玉米窝头配鸡蛋牛奶，午餐酱牛肉配少油番茄炒蛋，晚餐山药粥配干豆腐时蔬。',
+          oilSaltTip: '全天油 18g · 酱牛肉自带咸味，配菜少盐平衡钠摄入',
+          herbTip: '秋季搭配苹果、铁棍山药润燥养阴。',
+          dishes: {
+            breakfast: '玉米面窝头 + 水煮蛋 + 低脂牛奶 + 圣女果',
+            snack: '苹果 + 原味核桃仁',
+            lunch: '二米饭 + 酱牛肉 + 少油番茄炒蛋 + 白灼西兰花',
+            dinner: '小米山药粥 + 五香豆腐干 + 清炒西芹香菇'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_bun', grams: 90 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'cherry_tomato', grams: 100 },
+            { meal: 'snack', foodId: 'apple', grams: 180 },
+            { meal: 'snack', foodId: 'walnuts', grams: 12 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'beef_shank', grams: 110 },
+            { meal: 'lunch', foodId: 'stir_fry_tomato_egg', grams: 160 },
+            { meal: 'lunch', foodId: 'broccoli', grams: 150 },
+            { meal: 'dinner', foodId: 'rice_porridge', grams: 200 },
+            { meal: 'dinner', foodId: 'yam', grams: 100 },
+            { meal: 'dinner', foodId: 'dried_tofu', grams: 60 },
+            { meal: 'dinner', foodId: 'celery_green', grams: 140 },
+            { meal: 'dinner', foodId: 'shiitake', grams: 80 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_nc_winter_1600',
+          name: '华北冬季水饺鲫鱼暖身 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'north', regionLabel: '华北地区', season: 'winter', kcalTier: 1600,
+          goalTag: '减脂保肌 / 冬季温补',
+          desc: '《成人肥胖食养指南》华北冬季 1600kcal 示范：全麦吐司蛋奶早餐，午餐三鲜水饺配蔬菜，晚餐鲫鱼豆腐汤配杂粮饭。',
+          oilSaltTip: '全天油 18g · 盐 < 5g · 饺子配大份绿叶菜放慢升糖速度',
+          herbTip: '冬季暖身优先选高蛋白鱼汤，暖胃同时低脂高饱腹。',
+          dishes: {
+            breakfast: '全麦吐司 + 水煮蛋 + 低脂牛奶 + 凉拌菠菜',
+            snack: '橙子 + 无糖酸奶',
+            lunch: '猪肉白菜水饺 + 白灼娃娃菜 + 卤牛腱',
+            dinner: '二米饭 + 鲫鱼豆腐汤 + 清炒西芹'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'whole_wheat_bread', grams: 76 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'spinach', grams: 120 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'lunch', foodId: 'dumplings_pork_veg', grams: 220 },
+            { meal: 'lunch', foodId: 'baby_bokchoy', grams: 160 },
+            { meal: 'lunch', foodId: 'beef_shank', grams: 60 },
+            { meal: 'dinner', foodId: 'two_grain_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'crucian_carp', grams: 130 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'dinner', foodId: 'celery_green', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 8 }
+          ]
+        },
+        {
+          id: 'nhc_ec_summer_1400',
+          name: '华东夏季江南河鲜瓜果 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'east', regionLabel: '华东地区', season: 'summer', kcalTier: 1400,
+          goalTag: '标准减脂 / 江南清淡',
+          desc: '《成人肥胖食养指南》华东夏季 1400kcal 示范：蒸紫薯山药配脱脂奶，午餐盐水毛豆配白灼大虾，晚餐清炖冬瓜配巴沙鱼。',
+          oilSaltTip: '全天油 15g · 延续江南东方健康膳食，蒸煮白灼少油少糖',
+          herbTip: '夏季冬瓜、毛豆仁利水消肿，清淡不腻。',
+          dishes: {
+            breakfast: '蒸红薯/紫薯 + 铁棍山药 + 水煮蛋 + 脱脂牛奶',
+            snack: '猕猴桃 + 盐水毛豆仁',
+            lunch: '糙米饭 + 白灼大虾仁 + 白灼芦笋',
+            dinner: '二米饭 + 清蒸巴沙鱼 + 清炖冬瓜 + 嫩豆腐'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'sweet_potato', grams: 100 },
+            { meal: 'breakfast', foodId: 'yam', grams: 80 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'skim_milk', grams: 250 },
+            { meal: 'snack', foodId: 'kiwi_fruit', grams: 150 },
+            { meal: 'snack', foodId: 'edamame', grams: 80 },
+            { meal: 'lunch', foodId: 'brown_rice', grams: 150 },
+            { meal: 'lunch', foodId: 'shrimp_peeled', grams: 150 },
+            { meal: 'lunch', foodId: 'asparagus', grams: 160 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'two_grain_rice', grams: 120 },
+            { meal: 'dinner', foodId: 'basa_fish', grams: 150 },
+            { meal: 'dinner', foodId: 'winter_melon', grams: 200 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_ec_autumn_1600',
+          name: '华东秋季鲜美鲈鱼减脂 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'east', regionLabel: '华东地区', season: 'autumn', kcalTier: 1600,
+          goalTag: '标准减脂 / 优质水产',
+          desc: '《成人肥胖食养指南》华东秋季 1600kcal 示范：早餐虾仁小馄饨配蛋，午餐清蒸鲈鱼配糙米芦笋，晚餐香菇油菜配瘦肉蒸芋头。',
+          oilSaltTip: '全天油 18g · 江南菜肴烹饪切忌额外放白糖提鲜',
+          herbTip: '秋季配鸭梨、蒸芋头、香菇滋阴润燥。',
+          dishes: {
+            breakfast: '清汤虾仁小馄饨 + 水煮蛋 + 无糖豆浆',
+            snack: '鸭梨 + 原味巴旦木',
+            lunch: '糙米饭 + 清蒸鲈鱼/鳕鱼 + 白灼芦笋 + 香菇',
+            dinner: '蒸芋头 + 猪里脊肉 + 清炒菠菜/油菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'shrimp_wonton', grams: 240 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 250 },
+            { meal: 'snack', foodId: 'pear', grams: 180 },
+            { meal: 'snack', foodId: 'almonds', grams: 12 },
+            { meal: 'lunch', foodId: 'brown_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'cod_fish', grams: 160 },
+            { meal: 'lunch', foodId: 'asparagus', grams: 160 },
+            { meal: 'lunch', foodId: 'shiitake', grams: 100 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 8 },
+            { meal: 'dinner', foodId: 'taro_steamed', grams: 180 },
+            { meal: 'dinner', foodId: 'pork_tenderloin', grams: 110 },
+            { meal: 'dinner', foodId: 'spinach', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 7 }
+          ]
+        },
+        {
+          id: 'nhc_ec_winter_1600',
+          name: '华东冬季暖胃鱼汤减脂 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'east', regionLabel: '华东地区', season: 'winter', kcalTier: 1600,
+          goalTag: '减脂保肌 / 冬季温补',
+          desc: '《成人肥胖食养指南》华东冬季 1600kcal 示范：燕麦牛奶暖早餐，午餐鲫鱼豆腐汤配二米饭，晚餐香煎三文鱼配西兰花。',
+          oilSaltTip: '全天油 15g（三文鱼自带 Omega-3 优质脂肪，煎制无需多放油）',
+          herbTip: '冬季选鱼虾与核桃仁补充不饱和脂肪酸，抗寒护心血管。',
+          dishes: {
+            breakfast: '纯燕麦片 + 低脂牛奶 + 水煮蛋',
+            snack: '橙子 + 原味核桃仁',
+            lunch: '二米饭 + 鲫鱼豆腐汤 + 白灼广东菜心',
+            dinner: '糙米饭 + 香煎三文鱼 + 白灼西兰花'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'oatmeal_dry', grams: 45 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'snack', foodId: 'walnuts', grams: 12 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'crucian_carp', grams: 150 },
+            { meal: 'lunch', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'lunch', foodId: 'choy_sum', grams: 180 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 6 },
+            { meal: 'dinner', foodId: 'brown_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'salmon', grams: 120 },
+            { meal: 'dinner', foodId: 'broccoli', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 4 }
+          ]
+        },
+        {
+          id: 'nhc_cc_spring_1200',
+          name: '华中春季清淡米面轻减 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'central', regionLabel: '华中地区', season: 'spring', kcalTier: 1200,
+          goalTag: '小基数减脂 / 控油鲜香',
+          desc: '《成人肥胖食养指南》华中春季 1200kcal 示范：杂粮粥配水蒸蛋羹，午餐米饭配瘦肉炒西芹，晚餐蒸山药配清蒸草鱼。',
+          oilSaltTip: '全天油 14g · 华中家常小炒改宽油为“水油焖炒”控油提鲜',
+          herbTip: '春季配山药、橙子、时令绿叶菜疏肝健脾。',
+          dishes: {
+            breakfast: '杂粮粥 + 水蒸蛋羹 + 凉拌黄瓜',
+            snack: '橙子',
+            lunch: '白米饭 + 猪里脊炒西芹 + 清烫菠菜',
+            dinner: '铁棍山药 + 清蒸草鱼 + 白灼娃娃菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'multigrain_porridge', grams: 220 },
+            { meal: 'breakfast', foodId: 'steamed_egg_custard', grams: 130 },
+            { meal: 'breakfast', foodId: 'cucumber', grams: 120 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'lunch', foodId: 'white_rice', grams: 130 },
+            { meal: 'lunch', foodId: 'pork_tenderloin', grams: 95 },
+            { meal: 'lunch', foodId: 'celery_green', grams: 150 },
+            { meal: 'lunch', foodId: 'spinach', grams: 120 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'yam', grams: 150 },
+            { meal: 'dinner', foodId: 'grass_carp', grams: 120 },
+            { meal: 'dinner', foodId: 'baby_bokchoy', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_cc_summer_1400',
+          name: '华中夏季祛湿轻负担 · 1400 kcal（卫健委）',
+          source: 'nhc', region: 'central', regionLabel: '华中地区', season: 'summer', kcalTier: 1400,
+          goalTag: '标准减脂 / 夏季解暑',
+          desc: '《成人肥胖食养指南》华中夏季 1400kcal 示范：甜玉米配蛋奶，午餐清蒸巴沙鱼配凉拌木耳，晚餐赤小豆杂粮粥配白灼虾。',
+          oilSaltTip: '全天油 15g · 华中夏季湿热，减少辛辣重油夜宵，优选蒸煮凉拌',
+          herbTip: '赤小豆杂粮粥配冬瓜，健脾祛湿消水肿。',
+          dishes: {
+            breakfast: '甜玉米 + 水煮蛋 + 脱脂牛奶',
+            snack: '无糖酸奶 + 蓝莓',
+            lunch: '二米饭 + 清蒸巴沙鱼 + 凉拌黑木耳黄瓜',
+            dinner: '赤小豆杂粮粥 + 白灼大虾仁 + 清炖冬瓜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'corn_cob', grams: 160 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'skim_milk', grams: 250 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 120 },
+            { meal: 'snack', foodId: 'blueberry', grams: 80 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 150 },
+            { meal: 'lunch', foodId: 'basa_fish', grams: 160 },
+            { meal: 'lunch', foodId: 'wood_ear', grams: 80 },
+            { meal: 'lunch', foodId: 'cucumber', grams: 120 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'multigrain_porridge', grams: 220 },
+            { meal: 'dinner', foodId: 'shrimp_peeled', grams: 140 },
+            { meal: 'dinner', foodId: 'winter_melon', grams: 200 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 5 }
+          ]
+        },
+        {
+          id: 'nhc_cc_autumn_1600',
+          name: '华中秋季鱼米润燥餐 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'central', regionLabel: '华中地区', season: 'autumn', kcalTier: 1600,
+          goalTag: '标准减脂 / 均衡饱腹',
+          desc: '《成人肥胖食养指南》华中秋季 1600kcal 示范：全麦馒头配蛋豆浆，午餐二米饭配清炖草鱼香菇，晚餐蒸芋头配去皮鸡腿肉。',
+          oilSaltTip: '全天油 18g · 盐 < 5g · 鱼米之乡以淡水鱼和瘦禽为主力蛋白',
+          herbTip: '秋季配鸭梨、香菇、芋头滋阴润肺。',
+          dishes: {
+            breakfast: '全麦馒头 + 水煮蛋 + 无糖豆浆 + 圣女果',
+            snack: '鸭梨 + 原味巴旦木',
+            lunch: '二米饭 + 清炖草鱼 + 香菇炒油菜',
+            dinner: '蒸芋头 + 去皮鸡腿肉 + 白灼西兰花'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'steamed_bun', grams: 85 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 300 },
+            { meal: 'breakfast', foodId: 'cherry_tomato', grams: 100 },
+            { meal: 'snack', foodId: 'pear', grams: 180 },
+            { meal: 'snack', foodId: 'almonds', grams: 12 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'grass_carp', grams: 160 },
+            { meal: 'lunch', foodId: 'shiitake', grams: 100 },
+            { meal: 'lunch', foodId: 'spinach', grams: 160 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 8 },
+            { meal: 'dinner', foodId: 'taro_steamed', grams: 180 },
+            { meal: 'dinner', foodId: 'chicken_thigh', grams: 130 },
+            { meal: 'dinner', foodId: 'broccoli', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 7 }
+          ]
+        },
+        {
+          id: 'nhc_cc_winter_1600',
+          name: '华中冬季牛腱萝卜暖锅 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'central', regionLabel: '华中地区', season: 'winter', kcalTier: 1600,
+          goalTag: '减脂保肌 / 冬季暖胃',
+          desc: '《成人肥胖食养指南》华中冬季 1600kcal 示范：小米山药粥配蛋奶，午餐卤牛腱配白萝卜豆腐汤，晚餐杂粮饭配清蒸鲈鱼。',
+          oilSaltTip: '全天油 18g · 冬季炖汤撇油控盐，暖身不增脂',
+          herbTip: '白萝卜配牛肉健脾消食，山药暖胃益气。',
+          dishes: {
+            breakfast: '小米粥 + 铁棍山药 + 水煮蛋 + 低脂牛奶',
+            snack: '苹果 + 无糖酸奶',
+            lunch: '二米饭 + 卤牛腱子 + 白萝卜嫩豆腐汤 + 白灼西兰花',
+            dinner: '糙米饭 + 清蒸鲈鱼 + 清炒娃娃菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'rice_porridge', grams: 220 },
+            { meal: 'breakfast', foodId: 'yam', grams: 100 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'snack', foodId: 'apple', grams: 180 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 100 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'beef_shank', grams: 120 },
+            { meal: 'lunch', foodId: 'white_radish', grams: 160 },
+            { meal: 'lunch', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'lunch', foodId: 'broccoli', grams: 150 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'brown_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'cod_fish', grams: 140 },
+            { meal: 'dinner', foodId: 'baby_bokchoy', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_sw_spring_1200',
+          name: '西南春季鲜辣轻减脂 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'southwest', regionLabel: '西南地区', season: 'spring', kcalTier: 1200,
+          goalTag: '小基数减脂 / 控油鲜香',
+          desc: '《成人肥胖食养指南》西南春季 1200kcal 示范：用鲜小米辣/姜蒜醋提味替代红油重油，搭配嫩豆腐、瘦肉与莴笋丝。',
+          oilSaltTip: '全天油 13g · 西南减脂关键：戒红油锅底与泡菜高钠，用鲜椒蒜蓉提香',
+          herbTip: '春季配莴笋、猕猴桃、嫩豆腐清热爽口。',
+          dishes: {
+            breakfast: '杂粮粥 + 水煮蛋 + 无糖豆浆',
+            snack: '猕猴桃',
+            lunch: '二米饭 + 猪里脊炒莴笋丝 + 凉拌黄瓜',
+            dinner: '蒸红薯 + 嫩豆腐白灼虾仁 + 清烫菠菜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'multigrain_porridge', grams: 200 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 250 },
+            { meal: 'snack', foodId: 'kiwi_fruit', grams: 150 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 130 },
+            { meal: 'lunch', foodId: 'pork_tenderloin', grams: 90 },
+            { meal: 'lunch', foodId: 'celtuce_carrot', grams: 160 },
+            { meal: 'lunch', foodId: 'cucumber', grams: 100 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'sweet_potato', grams: 130 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'dinner', foodId: 'shrimp_peeled', grams: 120 },
+            { meal: 'dinner', foodId: 'spinach', grams: 150 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 5 }
+          ]
+        },
+        {
+          id: 'nhc_sw_winter_1600',
+          name: '西南冬季清汤暖锅减脂 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'southwest', regionLabel: '西南地区', season: 'winter', kcalTier: 1600,
+          goalTag: '标准减脂 / 冬季祛寒',
+          desc: '《成人肥胖食养指南》西南冬季 1600kcal 示范：蒸红薯蛋奶早餐，午餐瘦牛肉萝卜菌菇清汤锅，晚餐杂粮饭配嫩鸡胸炒西芹。',
+          oilSaltTip: '全天油 16g · 清汤锅蘸料用蒜泥+小米辣+醋+生抽，少香油麻酱',
+          herbTip: '西南冬季阴冷潮湿，用生姜、菌菇、白萝卜暖胃祛湿。',
+          dishes: {
+            breakfast: '蒸红薯 + 水煮蛋 + 低脂牛奶 + 凉拌木耳',
+            snack: '橙子 + 原味核桃仁',
+            lunch: '二米饭 + 瘦牛肉白萝卜金针菇清汤锅 + 娃娃菜',
+            dinner: '糙米饭 + 嫩煎鸡胸肉 + 清炒西芹香菇'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'sweet_potato', grams: 150 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'breakfast', foodId: 'wood_ear', grams: 60 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'snack', foodId: 'walnuts', grams: 12 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 150 },
+            { meal: 'lunch', foodId: 'beef_lean', grams: 120 },
+            { meal: 'lunch', foodId: 'white_radish', grams: 160 },
+            { meal: 'lunch', foodId: 'enoki', grams: 100 },
+            { meal: 'lunch', foodId: 'baby_bokchoy', grams: 150 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'brown_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'chicken_breast', grams: 130 },
+            { meal: 'dinner', foodId: 'celery_green', grams: 140 },
+            { meal: 'dinner', foodId: 'shiitake', grams: 80 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_sc_spring_1200',
+          name: '华南春季祛湿白灼轻减 · 1200 kcal（卫健委）',
+          source: 'nhc', region: 'south', regionLabel: '华南地区', season: 'spring', kcalTier: 1200,
+          goalTag: '小基数减脂 / 广式清淡',
+          desc: '《成人肥胖食养指南》华南春季 1200kcal 示范：蒸芋头配脱脂奶，午餐白灼大虾配广东菜心，晚餐清炖冬瓜巴沙鱼。',
+          oilSaltTip: '全天油 12g · 华南春季回南天湿气重，白灼清蒸最易坚持且低脂',
+          herbTip: '可配赤小豆、薏苡仁、茯苓煮水或杂粮粥健脾祛湿。',
+          dishes: {
+            breakfast: '蒸芋头 + 水煮蛋 + 脱脂牛奶',
+            snack: '苹果',
+            lunch: '糙米饭 + 白灼大虾仁 + 白灼广东菜心',
+            dinner: '赤小豆杂粮粥 + 清蒸巴沙鱼 + 清炖冬瓜'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'taro_steamed', grams: 140 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'skim_milk', grams: 250 },
+            { meal: 'snack', foodId: 'apple', grams: 180 },
+            { meal: 'lunch', foodId: 'brown_rice', grams: 130 },
+            { meal: 'lunch', foodId: 'shrimp_peeled', grams: 150 },
+            { meal: 'lunch', foodId: 'choy_sum', grams: 200 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 6 },
+            { meal: 'dinner', foodId: 'multigrain_porridge', grams: 200 },
+            { meal: 'dinner', foodId: 'basa_fish', grams: 140 },
+            { meal: 'dinner', foodId: 'winter_melon', grams: 200 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 5 }
+          ]
+        },
+        {
+          id: 'nhc_sc_autumn_1600',
+          name: '华南秋季润肺清汤减脂 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'south', regionLabel: '华南地区', season: 'autumn', kcalTier: 1600,
+          goalTag: '标准减脂 / 广式煲汤',
+          desc: '《成人肥胖食养指南》华南秋季 1600kcal 示范：早餐虾仁小馄饨配蛋，午餐清蒸鳕鱼配冬瓜海米汤，晚餐去皮鸡腿肉配白灼菜心。',
+          oilSaltTip: '全天油 15g · 老火汤改清炖快汤，撇净油花且先喝清汤再吃菜肉',
+          herbTip: '秋季配鸭梨、冬瓜、海米润肺生津。',
+          dishes: {
+            breakfast: '清汤虾仁小馄饨 + 水煮蛋 + 无糖豆浆',
+            snack: '鸭梨 + 无糖酸奶',
+            lunch: '二米饭 + 清蒸鳕鱼/鲈鱼 + 冬瓜海米汤 + 白灼菜心',
+            dinner: '糙米饭 + 去皮鸡腿肉 + 白灼西兰花'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'shrimp_wonton', grams: 240 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'soy_milk', grams: 250 },
+            { meal: 'snack', foodId: 'pear', grams: 180 },
+            { meal: 'snack', foodId: 'greek_yogurt', grams: 120 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'cod_fish', grams: 160 },
+            { meal: 'lunch', foodId: 'winter_melon', grams: 180 },
+            { meal: 'lunch', foodId: 'dried_shrimp', grams: 10 },
+            { meal: 'lunch', foodId: 'choy_sum', grams: 180 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'brown_rice', grams: 140 },
+            { meal: 'dinner', foodId: 'chicken_thigh', grams: 140 },
+            { meal: 'dinner', foodId: 'broccoli', grams: 180 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
+        },
+        {
+          id: 'nhc_sc_winter_1600',
+          name: '华南冬季山药煲汤减脂 · 1600 kcal（卫健委）',
+          source: 'nhc', region: 'south', regionLabel: '华南地区', season: 'winter', kcalTier: 1600,
+          goalTag: '标准减脂 / 冬季滋润',
+          desc: '《成人肥胖食养指南》华南冬季 1600kcal 示范：全麦吐司蛋奶早餐，午餐铁棍山药白萝卜瘦肉汤，晚餐白灼大虾配广式菜心。',
+          oilSaltTip: '全天油 16g · 煲汤选纯瘦里脊或去皮禽肉，杜绝猪骨厚油层',
+          herbTip: '华南冬季温补而不燥，铁棍山药配橙子健脾益气。',
+          dishes: {
+            breakfast: '全麦吐司 + 水煮蛋 + 低脂牛奶',
+            snack: '橙子 + 原味巴旦木',
+            lunch: '二米饭 + 猪里脊山药白萝卜汤 + 白灼西兰花',
+            dinner: '糙米饭 + 白灼大虾仁 + 白灼广东菜心 + 嫩豆腐'
+          },
+          items: [
+            { meal: 'breakfast', foodId: 'whole_wheat_bread', grams: 76 },
+            { meal: 'breakfast', foodId: 'boiled_egg', grams: 55 },
+            { meal: 'breakfast', foodId: 'lowfat_milk', grams: 250 },
+            { meal: 'snack', foodId: 'orange_citrus', grams: 180 },
+            { meal: 'snack', foodId: 'almonds', grams: 12 },
+            { meal: 'lunch', foodId: 'two_grain_rice', grams: 160 },
+            { meal: 'lunch', foodId: 'pork_tenderloin', grams: 120 },
+            { meal: 'lunch', foodId: 'yam', grams: 120 },
+            { meal: 'lunch', foodId: 'white_radish', grams: 150 },
+            { meal: 'lunch', foodId: 'broccoli', grams: 160 },
+            { meal: 'lunch', foodId: 'olive_oil', grams: 7 },
+            { meal: 'dinner', foodId: 'brown_rice', grams: 130 },
+            { meal: 'dinner', foodId: 'shrimp_peeled', grams: 150 },
+            { meal: 'dinner', foodId: 'choy_sum', grams: 180 },
+            { meal: 'dinner', foodId: 'soft_tofu', grams: 100 },
+            { meal: 'dinner', foodId: 'olive_oil', grams: 6 }
+          ]
         }
       ];
+
+      const SEASON_LABELS = {
+        all: '全部季节',
+        spring: '春季',
+        summer: '夏季',
+        autumn: '秋季',
+        winter: '冬季'
+      };
 
       const DIET_FLAVOR_LABELS = {
         balanced: '均衡家常（大众适配）',
@@ -3386,27 +4447,49 @@
       };
 
       const DIET_TEMPLATE_META = {
-        nhc_ne_1200: { flavors: ['balanced', 'savory'], staples: ['mixed', 'noodle', 'rice'], goals: ['std_cut', 'mild_cut'] },
-        nhc_ne_1400: { flavors: ['savory', 'balanced'], staples: ['noodle', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_ne_1600: { flavors: ['savory', 'balanced'], staples: ['rice', 'noodle', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'] },
-        nhc_nw_1200: { flavors: ['balanced', 'light'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_nw_1400: { flavors: ['savory', 'balanced'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_nc_1400: { flavors: ['balanced', 'savory'], staples: ['noodle', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_nc_1800: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp', 'lean_bulk'] },
-        nhc_ec_1200: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_ec_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_ec_1750: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'] },
-        nhc_cc_1400: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_sw_1400: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_sw_1700: { flavors: ['savory', 'quick'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'] },
-        nhc_sc_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        nhc_sc_1800: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'] },
-        tpl_1500: { flavors: ['light', 'quick', 'balanced'], staples: ['low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'] },
-        tpl_1600_nosnack: { flavors: ['light', 'balanced', 'quick'], staples: ['low_gi', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], nativeNoSnack: true },
-        tpl_1800_office: { flavors: ['quick', 'savory', 'balanced'], staples: ['rice', 'noodle', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'] },
-        tpl_1900: { flavors: ['balanced', 'light', 'quick'], staples: ['rice', 'low_gi', 'mixed'], goals: ['mild_cut', 'recomp', 'lean_bulk'] },
-        tpl_2200_regional_bulk: { flavors: ['balanced', 'savory'], staples: ['rice', 'noodle', 'mixed'], goals: ['recomp', 'lean_bulk'] },
-        tpl_2400: { flavors: ['balanced', 'quick'], staples: ['rice', 'mixed'], goals: ['lean_bulk'] }
+        nhc_ne_1200: { flavors: ['balanced', 'savory'], staples: ['mixed', 'noodle', 'rice'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_ne_1400: { flavors: ['savory', 'balanced'], staples: ['noodle', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'winter' },
+        nhc_ne_1600: { flavors: ['savory', 'balanced'], staples: ['rice', 'noodle', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'spring' },
+        nhc_ne_summer_1400: { flavors: ['balanced', 'light'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_ne_autumn_1200: { flavors: ['balanced', 'savory'], staples: ['low_gi', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'autumn' },
+        nhc_ne_autumn_1400: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'autumn' },
+        nhc_nw_1200: { flavors: ['balanced', 'light'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_nw_1400: { flavors: ['savory', 'balanced'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_nw_summer_1400: { flavors: ['light', 'balanced'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_nw_autumn_1200: { flavors: ['savory', 'balanced'], staples: ['low_gi', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'autumn' },
+        nhc_nw_winter_1600: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        nhc_nc_1400: { flavors: ['balanced', 'savory'], staples: ['noodle', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_nc_1800: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp', 'lean_bulk'], season: 'all' },
+        nhc_nc_spring_1200: { flavors: ['light', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_nc_summer_1400: { flavors: ['light', 'balanced'], staples: ['noodle', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_nc_autumn_1600: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'autumn' },
+        nhc_nc_winter_1600: { flavors: ['savory', 'balanced'], staples: ['noodle', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        nhc_ec_1200: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_ec_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_ec_1750: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'all' },
+        nhc_ec_summer_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_ec_autumn_1600: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'autumn' },
+        nhc_ec_winter_1600: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        nhc_cc_1400: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_cc_spring_1200: { flavors: ['balanced', 'light'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_cc_summer_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_cc_autumn_1600: { flavors: ['balanced', 'savory'], staples: ['rice', 'noodle', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'autumn' },
+        nhc_cc_winter_1600: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        nhc_sw_1400: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_sw_1700: { flavors: ['savory', 'quick'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'autumn' },
+        nhc_sw_spring_1200: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_sw_winter_1600: { flavors: ['savory', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        nhc_sc_1400: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'summer' },
+        nhc_sc_1800: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'all' },
+        nhc_sc_spring_1200: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'spring' },
+        nhc_sc_autumn_1600: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'autumn' },
+        nhc_sc_winter_1600: { flavors: ['light', 'balanced'], staples: ['rice', 'low_gi', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'winter' },
+        tpl_1500: { flavors: ['light', 'quick', 'balanced'], staples: ['low_gi', 'mixed'], goals: ['std_cut', 'mild_cut'], season: 'all' },
+        tpl_1600_nosnack: { flavors: ['light', 'balanced', 'quick'], staples: ['low_gi', 'rice', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], nativeNoSnack: true, season: 'all' },
+        tpl_1800_office: { flavors: ['quick', 'savory', 'balanced'], staples: ['rice', 'noodle', 'mixed'], goals: ['std_cut', 'mild_cut', 'recomp'], season: 'all' },
+        tpl_1900: { flavors: ['balanced', 'light', 'quick'], staples: ['rice', 'low_gi', 'mixed'], goals: ['mild_cut', 'recomp', 'lean_bulk'], season: 'all' },
+        tpl_2200_regional_bulk: { flavors: ['balanced', 'savory'], staples: ['rice', 'noodle', 'mixed'], goals: ['recomp', 'lean_bulk'], season: 'all' },
+        tpl_2400: { flavors: ['balanced', 'quick'], staples: ['rice', 'mixed'], goals: ['lean_bulk'], season: 'all' }
       };
 
       // =========================================================
@@ -3590,7 +4673,21 @@
         selectedFoodGrams: 180,
         selectedMeal: 'dinner',
         historyExId: 'barbell_bench_press',
-        recipeFilters: { region: 'all', kcalTier: 'all', snackFilter: 'all', importMode: 'replace', scaleToTarget: false },
+        recipeFilters: { region: 'all', season: 'all', kcalTier: 'all', snackFilter: 'all', importMode: 'replace', scaleToTarget: false },
+        photoScan: {
+          dataUrl: '',
+          base64: '',
+          mimeType: 'image/jpeg',
+          colorStats: null,
+          scene: 'chinese_box',
+          meal: 'lunch',
+          recognizing: false,
+          modeUsed: '',
+          note: '',
+          error: '',
+          showConfig: false,
+          items: []
+        },
         navyWaist: 84,
         navyNeck: 38,
         navyHip: 95,
@@ -4130,6 +5227,580 @@
           disconnect: disconnect,
           checkUrlPairingHash: checkUrlPairingHash,
           initAutoListeners: initAutoListeners
+        };
+      })();
+
+      // =========================================================
+      // 6C. Diet Photo Recognition Engine (Offline Smart Estimate + AI Vision API)
+      // =========================================================
+      const VISION_CFG_KEY = 'fitcraft_vision_cfg_v1';
+      const VISION_PROVIDERS = {
+        gemini: {
+          label: 'Google Gemini（免费额度 · 推荐）',
+          url: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
+          model: 'gemini-2.5-flash',
+          keyHint: '填写 Google AI Studio API Key（AIza...）',
+          setupUrl: 'https://aistudio.google.com/apikey'
+        },
+        zhipu: {
+          label: '智谱 GLM-4V-Flash（国内直连 · 免费）',
+          url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+          model: 'glm-4v-flash',
+          keyHint: '填写智谱开放平台 API Key',
+          setupUrl: 'https://open.bigmodel.cn/'
+        },
+        qwen: {
+          label: '阿里云百炼 · 通义千问 VL（国内直连）',
+          url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+          model: 'qwen-vl-plus',
+          keyHint: '填写阿里云百炼 DashScope API Key（sk-...）',
+          setupUrl: 'https://bailian.console.aliyun.com/'
+        },
+        custom: {
+          label: '自定义 OpenAI 兼容视觉接口',
+          url: 'https://api.openai.com/v1/chat/completions',
+          model: 'gpt-4o-mini',
+          keyHint: '填写对应服务商的 API Key',
+          setupUrl: ''
+        }
+      };
+
+      const PHOTO_SCENES = {
+        chinese_box: { label: '中式快餐 / 外卖盒饭 / 食堂打菜', hint: '自动包含主食、肉蛋主菜、配菜及隐形烹调油估算' },
+        fitness_bowl: { label: '健身轻食 / 减脂便当 / 沙拉碗', hint: '偏向高蛋白低脂肉蛋、杂粮薯类与水煮/烤时蔬' },
+        home_dishes: { label: '家常小炒 / 米饭配菜', hint: '偏向米饭 + 番茄炒蛋/炒肉片/清炒时蔬组合' },
+        noodle_soup: { label: '粉面 / 饺子 / 汤面主食', hint: '自动区分汤面/粉面主食与配肉青菜重量' },
+        breakfast_set: { label: '早餐蛋奶 / 燕麦全麦包', hint: '偏向鸡蛋、牛奶/豆浆、全麦主食与水果组合' }
+      };
+
+      const FoodPhotoAI = (function () {
+        let cfg = loadCfg();
+
+        function defaultCfg() {
+          return {
+            provider: 'zhipu',
+            apiKey: '',
+            model: VISION_PROVIDERS.zhipu.model,
+            endpoint: VISION_PROVIDERS.zhipu.url
+          };
+        }
+
+        function loadCfg() {
+          try {
+            const raw = localStorage.getItem(VISION_CFG_KEY);
+            if (!raw) return defaultCfg();
+            const parsed = JSON.parse(raw);
+            const provider = VISION_PROVIDERS[parsed.provider] ? parsed.provider : 'zhipu';
+            const preset = VISION_PROVIDERS[provider];
+            return {
+              provider: provider,
+              apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',
+              model: (typeof parsed.model === 'string' && parsed.model.trim()) ? parsed.model.trim() : preset.model,
+              endpoint: (typeof parsed.endpoint === 'string' && parsed.endpoint.trim()) ? parsed.endpoint.trim() : preset.url
+            };
+          } catch (e) {
+            return defaultCfg();
+          }
+        }
+
+        function saveConfig(next) {
+          const provider = VISION_PROVIDERS[next.provider] ? next.provider : cfg.provider;
+          const preset = VISION_PROVIDERS[provider];
+          cfg = {
+            provider: provider,
+            apiKey: String(next.apiKey || '').trim(),
+            model: String(next.model || '').trim() || preset.model,
+            endpoint: String(next.endpoint || '').trim() || preset.url
+          };
+          try { localStorage.setItem(VISION_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+          return getConfig();
+        }
+
+        function clearConfig() {
+          cfg = defaultCfg();
+          try { localStorage.removeItem(VISION_CFG_KEY); } catch (e) {}
+          return getConfig();
+        }
+
+        function getConfig() {
+          return Object.assign({}, cfg, { hasApiKey: Boolean(cfg.apiKey) });
+        }
+
+        function matchFoodByName(name) {
+          const clean = String(name || '').trim().toLowerCase();
+          if (!clean) return null;
+          const allFoods = getAllFoods();
+          // 1. Direct substring match
+          let best = allFoods.find(function (f) {
+            const base = f.name.split('（')[0].toLowerCase();
+            return clean === base || clean === f.name.toLowerCase() || clean.indexOf(base) !== -1 || base.indexOf(clean) !== -1;
+          });
+          if (best) return best;
+
+          // 2. Common Chinese dish keyword aliases
+          const aliases = [
+            { kw: ['米饭', '白饭', '大米'], id: 'white_rice' },
+            { kw: ['杂粮', '糙米', '二米饭', '黑米'], id: 'brown_rice' },
+            { kw: ['红薯', '地瓜', '番薯'], id: 'sweet_potato' },
+            { kw: ['玉米', '玉米棒'], id: 'corn' },
+            { kw: ['土豆', '马铃薯'], id: 'potato' },
+            { kw: ['馒头', '花卷'], id: 'mantou' },
+            { kw: ['全麦面包', '吐司', '全麦'], id: 'whole_wheat_bread' },
+            { kw: ['燕麦', '麦片'], id: 'oats' },
+            { kw: ['面条', '拉面', '牛肉面', '汤面', '拌面'], id: 'beef_noodle_clear' },
+            { kw: ['鸡胸', '鸡肉'], id: 'chicken_breast' },
+            { kw: ['鸡腿', '卤鸡腿', '烤鸡腿'], id: 'chicken_thigh' },
+            { kw: ['牛肉', '牛腱', '牛腩', '肥牛'], id: 'beef_shank' },
+            { kw: ['猪里脊', '瘦肉', '炒肉', '肉片', '猪肉'], id: 'pork_tenderloin' },
+            { kw: ['虾仁', '大虾', '基围虾', '白灼虾'], id: 'shrimp' },
+            { kw: ['三文鱼'], id: 'salmon' },
+            { kw: ['巴沙鱼', '鲈鱼', '草鱼', '清蒸鱼', '鱼肉'], id: 'basa_fish' },
+            { kw: ['番茄炒蛋', '西红柿炒蛋'], id: 'stir_fry_tomato_egg' },
+            { kw: ['荷包蛋', '煎蛋'], id: 'fried_egg' },
+            { kw: ['鸡蛋', '水煮蛋', '茶叶蛋', '卤蛋'], id: 'boiled_egg' },
+            { kw: ['豆腐', '北豆腐', '卤豆腐'], id: 'tofu_firm' },
+            { kw: ['西兰花'], id: 'broccoli' },
+            { kw: ['菠菜'], id: 'spinach' },
+            { kw: ['生菜', '油麦菜', '青菜', '小白菜', '上海青', '菜心', '时蔬'], id: 'baby_bokchoy' },
+            { kw: ['黄瓜', '拍黄瓜'], id: 'cucumber' },
+            { kw: ['番茄', '西红柿', '圣女果'], id: 'tomato' },
+            { kw: ['牛奶', '纯牛奶', '低脂奶'], id: 'lowfat_milk' },
+            { kw: ['豆浆'], id: 'soy_milk' },
+            { kw: ['酸奶'], id: 'greek_yogurt' },
+            { kw: ['苹果'], id: 'apple' },
+            { kw: ['香蕉'], id: 'banana' },
+            { kw: ['烹调油', '炒菜油', '食用油', '油脂', '橄榄油'], id: 'olive_oil' }
+          ];
+          for (let i = 0; i < aliases.length; i++) {
+            const group = aliases[i];
+            if (group.kw.some(function (k) { return clean.indexOf(k) !== -1; })) {
+              const found = findFoodById(group.id);
+              if (found) return found;
+            }
+          }
+          return null;
+        }
+
+        function makePhotoUid(prefix) {
+          return (prefix || 'p') + '_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+        }
+
+        function buildItemFromFood(foodId, grams, portionHint, confidence) {
+          const fd = findFoodById(foodId) || FOODS[0];
+          return {
+            id: makePhotoUid('pi'),
+            name: fd.name.split('（')[0],
+            matchedFoodId: fd.id,
+            grams: Math.max(5, Math.round(grams / 5) * 5),
+            kcal100: Number(fd.kcal) || 0,
+            p100: Number(fd.p) || 0,
+            c100: Number(fd.c) || 0,
+            f100: Number(fd.f) || 0,
+            portionHint: portionHint || '',
+            confidence: confidence || '中'
+          };
+        }
+
+        function computeItemMacros(item) {
+          const g = Math.max(0, Number(item.grams) || 0);
+          const ratio = g / 100;
+          return {
+            grams: g,
+            kcal: Math.round((Number(item.kcal100) || 0) * ratio),
+            p: round1((Number(item.p100) || 0) * ratio),
+            c: round1((Number(item.c100) || 0) * ratio),
+            f: round1((Number(item.f100) || 0) * ratio)
+          };
+        }
+
+        function computeItemsSummary(items) {
+          const list = Array.isArray(items) ? items : [];
+          let kcal = 0, p = 0, c = 0, f = 0, totalGrams = 0;
+          list.forEach(function (it) {
+            const m = computeItemMacros(it);
+            kcal += m.kcal;
+            p += m.p;
+            c += m.c;
+            f += m.f;
+            totalGrams += m.grams;
+          });
+          return {
+            count: list.length,
+            totalGrams: Math.round(totalGrams),
+            kcal: Math.round(kcal),
+            p: round1(p),
+            c: round1(c),
+            f: round1(f)
+          };
+        }
+
+        function analyzeOfflineByImage(colorStats, scene) {
+          const st = colorStats || { greenPct: 0.18, warmPct: 0.30, whitePct: 0.28, redPct: 0.12 };
+          const sc = PHOTO_SCENES[scene] ? scene : 'chinese_box';
+          const items = [];
+          const vegGrams = clamp(Math.round((110 + st.greenPct * 260) / 10) * 10, 90, 260);
+          const riceGrams = clamp(Math.round((130 + st.whitePct * 210) / 10) * 10, 120, 260);
+          const meatGrams = clamp(Math.round((95 + st.warmPct * 180) / 10) * 10, 80, 200);
+
+          if (sc === 'fitness_bowl') {
+            items.push(buildItemFromFood('chicken_breast', clamp(meatGrams + 15, 110, 200), '约 1 掌心主蛋白', '离线估算'));
+            items.push(buildItemFromFood(st.warmPct > 0.28 ? 'sweet_potato' : 'brown_rice', clamp(riceGrams - 20, 110, 200), '约 1 拳头复合碳水', '离线估算'));
+            items.push(buildItemFromFood('broccoli', clamp(vegGrams + 10, 120, 240), '约 1.5–2 拳绿叶时蔬', '离线估算'));
+            if (st.whitePct > 0.18) {
+              items.push(buildItemFromFood('boiled_egg', 55, '约 1 个水煮蛋', '离线估算'));
+            }
+          } else if (sc === 'home_dishes') {
+            items.push(buildItemFromFood('white_rice', riceGrams, '约 1 中碗熟米饭', '离线估算'));
+            if (st.redPct >= 0.10) {
+              items.push(buildItemFromFood('stir_fry_tomato_egg', 170, '约半盘番茄炒蛋', '离线估算'));
+            }
+            items.push(buildItemFromFood('pork_tenderloin', meatGrams, '约 1 份瘦肉/禽肉主菜', '离线估算'));
+            items.push(buildItemFromFood('spinach', vegGrams, '约 1 份清炒时蔬', '离线估算'));
+            items.push(buildItemFromFood('olive_oil', 10, '家常炒菜烹调油估算', '离线估算'));
+          } else if (sc === 'noodle_soup') {
+            items.push(buildItemFromFood('beef_noodle_clear', clamp(Math.round((420 + st.whitePct * 180) / 10) * 10, 400, 560), '约 1 标准碗粉面含汤', '离线估算'));
+            items.push(buildItemFromFood('beef_shank', clamp(Math.round(meatGrams * 0.65 / 10) * 10, 50, 120), '碗内肉片/加肉估算', '离线估算'));
+            items.push(buildItemFromFood('baby_bokchoy', clamp(Math.round(vegGrams * 0.7 / 10) * 10, 70, 160), '碗内烫青菜估算', '离线估算'));
+          } else if (sc === 'breakfast_set') {
+            items.push(buildItemFromFood('boiled_egg', 110, '约 2 个鸡蛋', '离线估算'));
+            items.push(buildItemFromFood('whole_wheat_bread', 75, '约 2 片全麦主食', '离线估算'));
+            items.push(buildItemFromFood('lowfat_milk', 250, '约 1 盒牛奶/豆浆', '离线估算'));
+            if (st.redPct > 0.08 || st.greenPct > 0.14) {
+              items.push(buildItemFromFood('apple', 150, '约 1 个水果/配菜', '离线估算'));
+            }
+          } else {
+            // chinese_box default
+            items.push(buildItemFromFood('white_rice', riceGrams, '约 1 盒/1 中碗米饭', '离线估算'));
+            items.push(buildItemFromFood(st.redPct > 0.14 ? 'chicken_thigh' : 'pork_tenderloin', meatGrams, '约 1 份主菜肉类', '离线估算'));
+            items.push(buildItemFromFood(st.greenPct >= 0.16 ? 'baby_bokchoy' : 'broccoli', vegGrams, '约 1–1.5 份蔬菜', '离线估算'));
+            items.push(buildItemFromFood('olive_oil', 12, '外卖/快餐隐形烹调油估算', '离线估算'));
+          }
+
+          return {
+            modeUsed: 'offline',
+            note: '当前为「免密钥离线视觉估算」：已结合照片色域比例（绿蔬 ' + Math.round(st.greenPct * 100) + '% · 肉菜 ' + Math.round(st.warmPct * 100) + '% · 浅色主食 ' + Math.round(st.whitePct * 100) + '%）与所选餐盘场景生成候选清单，您可在下方一键切换食材或微调克重；如需 AI 逐项精准看图识别，点击右上角配置免费 AI 视觉密钥即可。',
+            items: items
+          };
+        }
+
+        function parseVisionJsonResponse(rawText) {
+          let txt = String(rawText || '').trim();
+          const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          if (fenced && fenced[1]) txt = fenced[1].trim();
+          let parsed = null;
+          try {
+            parsed = JSON.parse(txt);
+          } catch (e) {
+            const objMatch = txt.match(/\{[\s\S]*\}/);
+            const arrMatch = txt.match(/\[[\s\S]*\]/);
+            const candidate = objMatch ? objMatch[0] : (arrMatch ? arrMatch[0] : '');
+            if (candidate) parsed = JSON.parse(candidate);
+          }
+          if (!parsed) throw new Error('模型返回内容无法解析为 JSON，请重试或手动微调');
+          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : []);
+          if (!rawList.length) throw new Error('未能从照片中识别出明确食物，请换一张更清晰的餐盘俯拍图');
+
+          const normalized = rawList.map(function (it) {
+            const rawName = String(it.name || it.food || '未命名食物').trim();
+            const matched = matchFoodByName(rawName);
+            const grams = clamp(Math.round(Number(it.grams || it.weight || 100) || 100), 5, 2500);
+            const hasKcal = it.kcal100 !== undefined && it.kcal100 !== null && !isNaN(Number(it.kcal100)) && Number(it.kcal100) >= 0;
+            const kcal100 = hasKcal ? Math.round(Number(it.kcal100)) : (matched ? matched.kcal : 120);
+            const p100 = (it.p100 !== undefined && !isNaN(Number(it.p100))) ? round1(Number(it.p100)) : (matched ? matched.p : 6);
+            const c100 = (it.c100 !== undefined && !isNaN(Number(it.c100))) ? round1(Number(it.c100)) : (matched ? matched.c : 15);
+            const f100 = (it.f100 !== undefined && !isNaN(Number(it.f100))) ? round1(Number(it.f100)) : (matched ? matched.f : 4);
+            return {
+              id: makePhotoUid('pi'),
+              name: rawName,
+              matchedFoodId: matched ? matched.id : '',
+              grams: grams,
+              kcal100: kcal100,
+              p100: p100,
+              c100: c100,
+              f100: f100,
+              portionHint: String(it.portionHint || it.portion || '').trim(),
+              confidence: String(it.confidence || 'AI 识别').trim()
+            };
+          });
+          return {
+            note: String((!Array.isArray(parsed) && parsed.note) || 'AI 已识别出照片中的食物种类与大致克重，请核对分量并按需微调。').trim(),
+            items: normalized
+          };
+        }
+
+        async function analyzeWithAI(base64, mimeType, scene) {
+          if (!cfg.apiKey) throw new Error('尚未配置 AI 视觉 API Key');
+          const sceneLabel = (PHOTO_SCENES[scene] && PHOTO_SCENES[scene].label) || '中式日常餐食';
+          const prompt = [
+            '你是一名专业中国注册营养师与健身饮食分析师。请仔细识别这张餐食照片中的每一种食物（用餐场景参考：' + sceneLabel + '），并结合餐盘/碗/筷子比例估算每种食物的可食部克重（g）及每 100g 的营养成分。',
+            '如果属于中式炒菜/外卖，请适当评估烹调油或将油脂体现在对应菜品的每 100g 热量中，避免严重低估。',
+            '请严格只输出纯 JSON，不要包含任何多余解释，JSON 结构如下：',
+            '{"note":"一句话总结这顿饭的营养特点与热量估算依据","items":[{"name":"食物中文名","grams":150,"kcal100":130,"p100":10.5,"c100":15.0,"f100":3.2,"portionHint":"约1中碗/1掌心","confidence":"高"}]}'
+          ].join('\n');
+
+          let rawText = '';
+          if (cfg.provider === 'gemini') {
+            const urlTemplate = cfg.endpoint || VISION_PROVIDERS.gemini.url;
+            const url = urlTemplate.replace('{model}', encodeURIComponent(cfg.model || 'gemini-2.5-flash')) +
+              (urlTemplate.indexOf('?') === -1 ? '?key=' : '&key=') + encodeURIComponent(cfg.apiKey);
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{
+                  parts: [
+                    { text: prompt },
+                    { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64 } }
+                  ]
+                }],
+                generationConfig: { temperature: 0.2 }
+              })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              throw new Error((data.error && data.error.message) || ('Gemini 接口错误 HTTP ' + res.status));
+            }
+            const parts = data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts;
+            rawText = Array.isArray(parts) ? parts.map(function (p) { return p.text || ''; }).join('\n') : '';
+          } else {
+            const url = cfg.endpoint || (VISION_PROVIDERS[cfg.provider] && VISION_PROVIDERS[cfg.provider].url) || VISION_PROVIDERS.zhipu.url;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + cfg.apiKey
+              },
+              body: JSON.stringify({
+                model: cfg.model || (VISION_PROVIDERS[cfg.provider] && VISION_PROVIDERS[cfg.provider].model) || 'glm-4v-flash',
+                temperature: 0.2,
+                messages: [{
+                  role: 'user',
+                  content: [
+                    { type: 'text', text: prompt },
+                    { type: 'image_url', image_url: { url: 'data:' + (mimeType || 'image/jpeg') + ';base64,' + base64 } }
+                  ]
+                }]
+              })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              throw new Error((data.error && data.error.message) || data.message || ('视觉接口错误 HTTP ' + res.status));
+            }
+            const content = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+            rawText = Array.isArray(content) ? content.map(function (c) { return c.text || ''; }).join('\n') : String(content || '');
+          }
+
+          const parsed = parseVisionJsonResponse(rawText);
+          return {
+            modeUsed: 'ai',
+            note: parsed.note,
+            items: parsed.items
+          };
+        }
+
+        function compressImageFile(file) {
+          return new Promise(function (resolve, reject) {
+            if (!file) { reject(new Error('未选择图片文件')); return; }
+            const reader = new FileReader();
+            reader.onerror = function () { reject(new Error('读取照片失败，请重试')); };
+            reader.onload = function (ev) {
+              const rawDataUrl = ev.target && ev.target.result;
+              if (!rawDataUrl) { reject(new Error('图片数据为空')); return; }
+              const img = new Image();
+              img.onerror = function () { reject(new Error('无法解码图片，请选择 JPG/PNG/WebP 照片')); };
+              img.onload = function () {
+                try {
+                  const maxSide = 1024;
+                  let w = img.naturalWidth || img.width || 640;
+                  let h = img.naturalHeight || img.height || 480;
+                  if (w > maxSide || h > maxSide) {
+                    const scale = maxSide / Math.max(w, h);
+                    w = Math.max(1, Math.round(w * scale));
+                    h = Math.max(1, Math.round(h * scale));
+                  }
+                  const canvas = document.createElement('canvas');
+                  canvas.width = w;
+                  canvas.height = h;
+                  const ctx = canvas.getContext('2d');
+                  ctx.drawImage(img, 0, 0, w, h);
+                  const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
+                  const base64 = compressedUrl.split(',')[1] || '';
+
+                  // Sample 48x48 pixels for offline color distribution estimate
+                  const sCanvas = document.createElement('canvas');
+                  sCanvas.width = 48;
+                  sCanvas.height = 48;
+                  const sCtx = sCanvas.getContext('2d');
+                  sCtx.drawImage(img, 0, 0, 48, 48);
+                  const pixels = sCtx.getImageData(0, 0, 48, 48).data;
+                  let green = 0, warm = 0, white = 0, red = 0, total = 48 * 48;
+                  for (let i = 0; i < pixels.length; i += 4) {
+                    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+                    if (g > r + 14 && g > b + 12 && g > 55) green++;
+                    else if (r > 185 && g > 180 && b > 165 && Math.abs(r - g) < 28) white++;
+                    else if (r > 150 && r > g + 35 && r > b + 40) red++;
+                    else if (r > 105 && g > 65 && b < r - 18) warm++;
+                  }
+                  resolve({
+                    dataUrl: compressedUrl,
+                    base64: base64,
+                    mimeType: 'image/jpeg',
+                    colorStats: {
+                      greenPct: round1(green / total * 100) / 100,
+                      warmPct: round1(warm / total * 100) / 100,
+                      whitePct: round1(white / total * 100) / 100,
+                      redPct: round1(red / total * 100) / 100
+                    }
+                  });
+                } catch (err) {
+                  reject(new Error('压缩图片失败：' + err.message));
+                }
+              };
+              img.src = rawDataUrl;
+            };
+            reader.readAsDataURL(file);
+          });
+        }
+
+        async function analyzeCurrentPhoto() {
+          const ps = uiState.photoScan;
+          if (!ps.base64 && !ps.dataUrl) {
+            const offline = analyzeOfflineByImage(ps.colorStats, ps.scene);
+            ps.modeUsed = offline.modeUsed;
+            ps.note = offline.note;
+            ps.error = '';
+            ps.items = offline.items;
+            return offline;
+          }
+          ps.recognizing = true;
+          ps.error = '';
+          const bodyEl = document.getElementById('modal-body');
+          if (bodyEl && document.getElementById('photo-food-modal-root')) {
+            bodyEl.innerHTML = renderPhotoFoodModalBody();
+          }
+
+          try {
+            let result;
+            if (cfg.apiKey) {
+              result = await analyzeWithAI(ps.base64, ps.mimeType, ps.scene);
+            } else {
+              result = analyzeOfflineByImage(ps.colorStats, ps.scene);
+            }
+            ps.modeUsed = result.modeUsed;
+            ps.note = result.note;
+            ps.items = result.items;
+            ps.error = '';
+            return result;
+          } catch (err) {
+            const fallback = analyzeOfflineByImage(ps.colorStats, ps.scene);
+            ps.modeUsed = 'offline';
+            ps.items = fallback.items;
+            ps.note = fallback.note;
+            ps.error = 'AI 识别暂未成功（' + (err.message || '网络/密钥异常') + '），已自动切换为离线估算清单，您可以直接手动修改食物与克重。';
+            return fallback;
+          } finally {
+            ps.recognizing = false;
+            const bodyAfter = document.getElementById('modal-body');
+            if (bodyAfter && document.getElementById('photo-food-modal-root')) {
+              bodyAfter.innerHTML = renderPhotoFoodModalBody();
+            }
+          }
+        }
+
+        function commitPhotoItemsToLog(dateStr, mealKey, items) {
+          const dStr = dateStr || uiState.nutritionDate || getLocalDateStr();
+          const meal = MEAL_NAMES[mealKey] ? mealKey : 'lunch';
+          const valid = (Array.isArray(items) ? items : []).filter(function (it) {
+            return String(it.name || '').trim() && Number(it.grams) > 0;
+          });
+          if (!valid.length) {
+            showToast('请至少保留一项克重大于 0 的食物再入账');
+            return { added: 0, kcal: 0 };
+          }
+
+          if (!appState.nutritionLogs[dStr]) appState.nutritionLogs[dStr] = [];
+          if (!Array.isArray(appState.customFoods)) appState.customFoods = [];
+          let addedKcal = 0;
+
+          valid.forEach(function (it) {
+            const cleanName = String(it.name || '').trim();
+            const grams = Math.max(1, Math.round(Number(it.grams) || 0));
+            const kcal100 = Math.max(0, Math.round(Number(it.kcal100) || 0));
+            const p100 = Math.max(0, round1(Number(it.p100) || 0));
+            const c100 = Math.max(0, round1(Number(it.c100) || 0));
+            const f100 = Math.max(0, round1(Number(it.f100) || 0));
+
+            let targetFoodId = '';
+            if (it.matchedFoodId) {
+              const matched = findFoodById(it.matchedFoodId);
+              if (
+                matched &&
+                Math.abs((Number(matched.kcal) || 0) - kcal100) <= 1 &&
+                Math.abs((Number(matched.p) || 0) - p100) <= 0.2 &&
+                Math.abs((Number(matched.c) || 0) - c100) <= 0.2 &&
+                Math.abs((Number(matched.f) || 0) - f100) <= 0.2 &&
+                cleanName === matched.name.split('（')[0]
+              ) {
+                targetFoodId = matched.id;
+              }
+            }
+
+            if (!targetFoodId) {
+              const existingCustom = appState.customFoods.find(function (cf) {
+                return cf.name === cleanName &&
+                  Math.abs((Number(cf.kcal) || 0) - kcal100) <= 1 &&
+                  Math.abs((Number(cf.p) || 0) - p100) <= 0.2 &&
+                  Math.abs((Number(cf.c) || 0) - c100) <= 0.2 &&
+                  Math.abs((Number(cf.f) || 0) - f100) <= 0.2;
+              });
+              if (existingCustom) {
+                targetFoodId = existingCustom.id;
+              } else {
+                targetFoodId = makePhotoUid('cf_photo');
+                appState.customFoods.push({
+                  id: targetFoodId,
+                  name: cleanName,
+                  category: 'fast',
+                  kcal: kcal100,
+                  p: p100,
+                  c: c100,
+                  f: f100,
+                  portions: [{ label: grams + 'g（拍照入账）', grams: grams }]
+                });
+              }
+            }
+
+            appState.nutritionLogs[dStr].push({
+              id: makePhotoUid('n'),
+              meal: meal,
+              foodId: targetFoodId,
+              grams: grams
+            });
+            addedKcal += Math.round(kcal100 * grams / 100);
+          });
+
+          appState.isDemoMode = false;
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('拍照识图入账成功：已添加 ' + valid.length + ' 项到' + MEAL_NAMES[meal] + '（共约 ' + addedKcal + ' kcal）');
+          return { added: valid.length, kcal: addedKcal };
+        }
+
+        return {
+          getConfig: getConfig,
+          saveConfig: saveConfig,
+          clearConfig: clearConfig,
+          matchFoodByName: matchFoodByName,
+          buildItemFromFood: buildItemFromFood,
+          computeItemMacros: computeItemMacros,
+          computeItemsSummary: computeItemsSummary,
+          analyzeOfflineByImage: analyzeOfflineByImage,
+          parseVisionJsonResponse: parseVisionJsonResponse,
+          analyzeWithAI: analyzeWithAI,
+          compressImageFile: compressImageFile,
+          analyzeCurrentPhoto: analyzeCurrentPhoto,
+          commitPhotoItemsToLog: commitPhotoItemsToLog
         };
       })();
 
@@ -5039,35 +6710,84 @@
         return streak;
       }
 
+      function getPlanEquipmentStats(plan) {
+        let total = 0, machine = 0, free = 0, body = 0;
+        (plan.days || []).forEach(function (d) {
+          (d.exercises || []).forEach(function (it) {
+            const ex = EXERCISE_MAP[it.exerciseId];
+            if (!ex || ex.muscle === 'warmup' || ex.muscle === 'stretch' || ex.muscle === 'cardio') return;
+            total++;
+            if (ex.equipment === 'machine') machine++;
+            else if (ex.equipment === 'barbell' || ex.equipment === 'dumbbell') free++;
+            else body++;
+          });
+        });
+        const denom = Math.max(1, total);
+        const machinePct = Math.round((machine / denom) * 100);
+        const freePct = Math.round((free / denom) * 100);
+        let styleLabel = plan.styleTag || '均衡混合';
+        if (!plan.styleTag) {
+          if (machinePct >= 60) styleLabel = '固定器械主导';
+          else if (freePct >= 70 && machinePct <= 15) styleLabel = '自由器械主导';
+          else if (freePct === 0 && machinePct === 0) styleLabel = '纯自重徒手';
+          else if (machinePct === 0) styleLabel = '纯哑铃/自重';
+          else styleLabel = '自由+器械均衡';
+        }
+        return { total: total, machinePct: machinePct, freePct: freePct, styleLabel: styleLabel };
+      }
+
       function getPlanMatchRanking(prefs) {
         return PLANS.map(function (plan) {
-          let score = 20;
+          const eqStats = getPlanEquipmentStats(plan);
+          let rawScore = 18;
           const reasons = [];
           if (plan.match.goals.indexOf(prefs.goal) !== -1) {
-            score += 20;
+            rawScore += 18;
             reasons.push('契合您的目标模式');
           }
           if (plan.match.levels.indexOf(prefs.level) !== -1) {
-            score += 15;
-            reasons.push('难度匹配当前训练经验');
+            rawScore += 14;
+            reasons.push('难度匹配当前经验');
           }
           if (plan.match.days.indexOf(Number(prefs.days)) !== -1) {
-            score += 20;
-            reasons.push('正好每周 ' + plan.daysPerWeek + ' 练日程');
+            rawScore += 20;
+            reasons.push('正好每周 ' + plan.daysPerWeek + ' 练');
           } else {
             const diff = Math.abs(plan.daysPerWeek - Number(prefs.days));
-            score -= diff * 8;
+            rawScore -= diff * 7;
           }
-          if (plan.match.equip.indexOf(prefs.equip) !== -1) {
-            score += 25;
+
+          // Equipment & style matching
+          if (prefs.equip === 'gym_machine') {
+            if (plan.match.equip.indexOf('gym_machine') !== -1 || eqStats.machinePct >= 60) {
+              rawScore += 32;
+              reasons.push('固定器械占比 ' + eqStats.machinePct + '%');
+            } else if (plan.match.equip.indexOf('gym') !== -1 && eqStats.machinePct >= 30) {
+              rawScore += 10;
+            } else {
+              rawScore -= 22;
+            }
+          } else if (prefs.equip === 'gym_free') {
+            if (plan.match.equip.indexOf('gym_free') !== -1 || (plan.match.equip.indexOf('gym') !== -1 && eqStats.freePct >= 70 && eqStats.machinePct <= 20)) {
+              rawScore += 32;
+              reasons.push('自由器械占比 ' + eqStats.freePct + '%');
+            } else if (plan.match.equip.indexOf('gym') !== -1 && eqStats.freePct >= 45) {
+              rawScore += 12;
+            } else if (plan.match.equip.indexOf('dumbbell') !== -1) {
+              rawScore += 8;
+            } else {
+              rawScore -= 22;
+            }
+          } else if (plan.match.equip.indexOf(prefs.equip) !== -1) {
+            rawScore += 26;
             reasons.push('完全适配您的场地器械');
           } else if (prefs.equip === 'gym') {
-            score += 5;
+            rawScore += 6;
           } else {
-            score -= 20;
+            rawScore -= 22;
           }
-          return { plan: plan, score: clamp(score, 10, 100), reasons: reasons };
-        }).sort(function (a, b) { return b.score - a.score; });
+          return { plan: plan, rawScore: rawScore, score: clamp(Math.round(rawScore), 15, 99), reasons: reasons, eqStats: eqStats };
+        }).sort(function (a, b) { return b.rawScore - a.rawScore; });
       }
 
       // =========================================================
@@ -5838,7 +7558,7 @@
       }
 
       function renderMealTemplatesModalBody() {
-        const rf = uiState.recipeFilters || { region: 'all', kcalTier: 'all', snackFilter: 'all', importMode: 'replace', scaleToTarget: false };
+        const rf = uiState.recipeFilters || { region: 'all', season: 'all', kcalTier: 'all', snackFilter: 'all', importMode: 'replace', scaleToTarget: false };
         const dStr = uiState.nutritionDate || getLocalDateStr();
         const targets = getEffectiveTargets(dStr);
         const isTrainDay = isDayTrainedInPlan(dStr);
@@ -5847,6 +7567,9 @@
 
         const filtered = MEAL_TEMPLATES.filter(function (tpl) {
           if (rf.region !== 'all' && tpl.region !== rf.region) return false;
+          const tplMeta = DIET_TEMPLATE_META[tpl.id] || {};
+          const tplSeason = tpl.season || tplMeta.season || 'all';
+          if (rf.season && rf.season !== 'all' && tplSeason !== rf.season) return false;
           if (rf.kcalTier !== 'all') {
             if (rf.kcalTier === '1200' && tpl.kcalTier !== 1200) return false;
             if (rf.kcalTier === '1400' && tpl.kcalTier !== 1400) return false;
@@ -5859,6 +7582,7 @@
         });
 
         const regionKeys = ['all', 'northeast', 'northwest', 'north', 'east', 'central', 'southwest', 'south', 'fitness'];
+        const seasonKeys = ['all', 'spring', 'summer', 'autumn', 'winter'];
         const kcalOptions = [
           { id: 'all', label: '全部热量' },
           { id: '1200', label: '1200 kcal (轻减)' },
@@ -5874,13 +7598,19 @@
 
         return '<div class="space-y-3">' +
           '<div class="card" style="padding:12px;background:var(--secondary);">' +
-            '<div class="fs-12 fw-600 mb-2">1. 地区 / 类型筛选（含国家卫健委七大地区食养食谱）</div>' +
+            '<div class="fs-12 fw-600 mb-2">1. 地区 / 类型筛选（含国家卫健委《成人肥胖食养指南》七大地区四季食谱）</div>' +
             '<div class="pill-row mb-2">' +
               regionKeys.map(function (rk) {
                 return '<button type="button" class="pill' + (rf.region === rk ? ' active' : '') + '" data-recipe-region="' + rk + '">' + REGION_LABELS[rk] + '</button>';
               }).join('') +
             '</div>' +
-            '<div class="fs-12 fw-600 mb-2">2. 热量区间、加餐模式与导入方式</div>' +
+            '<div class="fs-12 fw-600 mb-2">2. 季节食养筛选（春夏秋冬四季时令）</div>' +
+            '<div class="pill-row mb-2">' +
+              seasonKeys.map(function (sk) {
+                return '<button type="button" class="pill' + ((rf.season || 'all') === sk ? ' active' : '') + '" data-recipe-season="' + sk + '">' + SEASON_LABELS[sk] + '</button>';
+              }).join('') +
+            '</div>' +
+            '<div class="fs-12 fw-600 mb-2">3. 热量区间、加餐模式与导入方式</div>' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div class="pill-row">' +
                 kcalOptions.map(function (ko) {
@@ -5907,15 +7637,17 @@
 
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
             '<div class="fs-12 text-muted">共匹配 <strong>' + filtered.length + '</strong> 套科学减脂/增肌一日食谱（当前日期：' + dStr + '）</div>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-nhc-guide-inner">查看卫健委90kcal食物互换表</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-nhc-guide-inner">查看卫健委食养原则、辨证食药表与食物交换</button>' +
           '</div>' +
 
           (filtered.length === 0
-            ? '<div class="card text-muted fs-13" style="text-align:center;padding:24px;">该筛选条件下暂无组合，点击「全部热量」或「全部餐制」即可查看对应食谱。</div>'
+            ? '<div class="card text-muted fs-13" style="text-align:center;padding:24px;">该筛选条件下暂无组合，点击「全部季节」或「全部热量」即可查看对应食谱。</div>'
             : filtered.map(function (tpl) {
                 const adapted = rf.scaleToTarget ? adaptMealTemplate(tpl, targets, snackAdvice.needSnack, true) : null;
                 const totals = adapted ? adapted.totals : computeTemplateTotals(tpl);
                 const hasSnack = adapted ? adapted.hasSnack : tpl.items.some(function (x) { return x.meal === 'snack'; });
+                const tplMeta = DIET_TEMPLATE_META[tpl.id] || {};
+                const tplSeason = tpl.season || tplMeta.season || 'all';
                 const dishes = tpl.dishes || {};
                 const shownItems = adapted ? adapted.items : tpl.items;
                 return '<div class="card" style="background:var(--secondary);padding:14px;">' +
@@ -5924,6 +7656,7 @@
                       '<div class="flex flex-wrap items-center gap-2">' +
                         (tpl.source === 'nhc' ? '<span class="badge badge-primary">国家卫健委食养指南</span>' : '<span class="badge">健身 / 外食特化</span>') +
                         '<span class="badge">' + escapeHtml(tpl.regionLabel || '通用') + '</span>' +
+                        (tplSeason !== 'all' && SEASON_LABELS[tplSeason] ? '<span class="badge badge-success">' + escapeHtml(SEASON_LABELS[tplSeason]) + '</span>' : '') +
                         '<span class="badge">' + (hasSnack ? '含加餐' : '纯三餐无加餐') + '</span>' +
                         '<span class="badge tabular">' + (adapted && adapted.scaled ? '校准后 ' : '实算 ') + totals.kcal + ' kcal</span>' +
                       '</div>' +
@@ -6087,11 +7820,250 @@
               }).join('') +
             '</div>' +
           '</div>' +
+          '<div>' +
+            '<h4 class="fw-600 mb-2">中医五种肥胖证型食药物质推荐（《成人肥胖食养指南》表 1.2）</h4>' +
+            '<div class="grid grid-2" style="gap:8px">' +
+              (NHC_GUIDE_DATA.tcmSyndromes || []).map(function (sy) {
+                return '<div class="card" style="padding:10px 12px;">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                    '<span class="fw-600 fs-13 text-primary">' + escapeHtml(sy.name) + '</span>' +
+                    '<span class="badge">' + escapeHtml(sy.principle) + '</span>' +
+                  '</div>' +
+                  '<div class="fs-12 fw-600 mt-1">推荐食药物质：' + escapeHtml(sy.herbs) + '</div>' +
+                  '<div class="fs-12 text-muted mt-1"><strong>常见表现：</strong>' + escapeHtml(sy.signs) + '</div>' +
+                  '<div class="fs-12 text-muted mt-1"><strong>食养建议：</strong>' + escapeHtml(sy.dietTip) + '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
           '<div class="flex justify-end gap-2">' +
-            '<button type="button" class="btn btn-sm btn-primary" id="btn-open-meal-templates">前往七大地区食谱库一键导入</button>' +
+            '<button type="button" class="btn btn-sm btn-primary" id="btn-open-meal-templates">前往七大地区四季食谱库一键导入</button>' +
           '</div>' +
         '</div>';
-        openModal('国家卫健委减脂食养原则与食物交换表', '不会做食谱中的某道菜？按下方 90 kcal 等量交换即可自由替换', html);
+        openModal('国家卫健委《成人肥胖食养指南》原则、辨证食药表与食物交换', '含六大减脂核心原则、90 kcal 等量交换表与中医五种肥胖证型食药物质推荐', html);
+      }
+
+      function renderPhotoTotalSummaryInner() {
+        const ps = uiState.photoScan;
+        const sum = FoodPhotoAI.computeItemsSummary(ps.items);
+        const dStr = uiState.nutritionDate || getLocalDateStr();
+        const targets = getEffectiveTargets(dStr);
+        const todaySum = getDayNutritionSummary(dStr);
+        const afterRemain = targets.targetCalories - (todaySum.kcal + sum.kcal);
+        return (
+          '<div class="grid grid-4" style="gap:8px">' +
+            '<div style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;">' +
+              '<div class="fs-12 text-muted">本餐估算总热量</div>' +
+              '<div class="fw-700 tabular" style="font-size:18px;color:var(--primary)">' + sum.kcal + ' kcal</div>' +
+              '<div class="fs-12 tabular ' + (afterRemain >= 0 ? 'text-success' : 'text-error') + '">' + (afterRemain >= 0 ? '入账后余 ' + afterRemain + ' kcal' : '入账后超 ' + Math.abs(afterRemain) + ' kcal') + '</div>' +
+            '</div>' +
+            '<div style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;">' +
+              '<div class="fs-12 text-muted">蛋白质</div>' +
+              '<div class="fw-700 tabular" style="font-size:16px">' + sum.p + ' g</div>' +
+              '<div class="fs-12 text-muted tabular">总重约 ' + sum.totalGrams + 'g</div>' +
+            '</div>' +
+            '<div style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;">' +
+              '<div class="fs-12 text-muted">碳水化合物</div>' +
+              '<div class="fw-700 tabular" style="font-size:16px">' + sum.c + ' g</div>' +
+              '<div class="fs-12 text-muted tabular">共 ' + sum.count + ' 项食物</div>' +
+            '</div>' +
+            '<div style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:8px 10px;">' +
+              '<div class="fs-12 text-muted">脂肪</div>' +
+              '<div class="fw-700 tabular" style="font-size:16px">' + sum.f + ' g</div>' +
+              '<div class="fs-12 text-muted">可逐项微调克重</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function updatePhotoModalLiveTotals() {
+        const ps = uiState.photoScan;
+        const sumEl = document.getElementById('photo-total-summary');
+        if (sumEl) sumEl.innerHTML = renderPhotoTotalSummaryInner();
+        const commitBtn = document.getElementById('btn-photo-commit');
+        if (commitBtn) {
+          const sum = FoodPhotoAI.computeItemsSummary(ps.items);
+          commitBtn.textContent = '确认入账到【' + (MEAL_NAMES[ps.meal] || '午餐') + '】（共约 ' + sum.kcal + ' kcal）';
+        }
+      }
+
+      function renderPhotoFoodModalBody() {
+        const ps = uiState.photoScan;
+        const cfg = FoodPhotoAI.getConfig();
+        const providerMeta = VISION_PROVIDERS[cfg.provider] || VISION_PROVIDERS.zhipu;
+        const allFoods = getAllFoods();
+        const sum = FoodPhotoAI.computeItemsSummary(ps.items);
+        const mealsOrder = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+        const foodOptionsHtml = function (selectedId) {
+          return '<option value="">-- 自定义 / 从食物库速选覆盖 --</option>' +
+            allFoods.map(function (fd) {
+              return '<option value="' + fd.id + '"' + (selectedId === fd.id ? ' selected' : '') + '>' + escapeHtml(fd.name) + ' (' + fd.kcal + 'kcal/100g)</option>';
+            }).join('');
+        };
+
+        return '<div id="photo-food-modal-root" class="space-y-3">' +
+          // 1. Camera / Album / Scene / AI Vision Config Bar
+          '<div class="card" style="background:var(--secondary);padding:12px;">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                '<label class="btn btn-sm btn-primary" style="cursor:pointer;">拍照识图（调用相机）<input id="input-photo-camera" type="file" accept="image/*" capture="environment" style="display:none;"/></label>' +
+                '<label class="btn btn-sm btn-secondary" style="cursor:pointer;">从相册选图<input id="input-photo-album" type="file" accept="image/*" style="display:none;"/></label>' +
+                '<button type="button" class="btn btn-sm btn-secondary" id="btn-photo-reanalyze"' + (ps.recognizing ? ' disabled' : '') + '>' + (ps.recognizing ? '识别中...' : (ps.dataUrl ? '重新识别' : '按场景快速估算一餐')) + '</button>' +
+              '</div>' +
+              '<button type="button" class="btn btn-xs ' + (cfg.hasApiKey ? 'btn-secondary' : 'btn-primary') + '" id="btn-toggle-vision-cfg">' +
+                (cfg.hasApiKey ? ('AI 视觉已配置：' + escapeHtml(cfg.model) + ' ⚙') : '配置免费 AI 视觉模型（可选）⚙') +
+              '</button>' +
+            '</div>' +
+
+            '<div class="grid grid-2 mt-2" style="gap:10px">' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="photo-scene-select">用餐场景（提升识别与油脂估算准确度）</label>' +
+                '<select id="photo-scene-select" class="select">' +
+                  Object.keys(PHOTO_SCENES).map(function (sk) {
+                    return '<option value="' + sk + '"' + (ps.scene === sk ? ' selected' : '') + '>' + escapeHtml(PHOTO_SCENES[sk].label) + '</option>';
+                  }).join('') +
+                '</select>' +
+              '</div>' +
+              '<div class="form-group">' +
+                '<label class="form-label" for="photo-meal-select">入账餐次（日期：' + (uiState.nutritionDate || getLocalDateStr()) + '）</label>' +
+                '<select id="photo-meal-select" class="select">' +
+                  mealsOrder.map(function (mk) {
+                    return '<option value="' + mk + '"' + (ps.meal === mk ? ' selected' : '') + '>' + MEAL_NAMES[mk] + '</option>';
+                  }).join('') +
+                '</select>' +
+              '</div>' +
+            '</div>' +
+
+            (ps.showConfig
+              ? '<div class="card mt-2" style="padding:12px;background:var(--card);">' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                    '<div class="fw-600 fs-13">AI 视觉模型配置（仅保存在本机浏览器，不上传云同步）</div>' +
+                    (providerMeta.setupUrl ? '<a href="' + providerMeta.setupUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary">前往获取免费 API Key ↗</a>' : '') +
+                  '</div>' +
+                  '<div class="fs-12 text-muted mb-2">不配置密钥也能正常使用离线视觉估算并手动修改；配置智谱 GLM-4V-Flash（国内免费）或 Gemini 2.5 Flash 后，拍照将由多模态 AI 直接看图逐项识别食物名称、克重与营养素。</div>' +
+                  '<div class="grid grid-2" style="gap:8px">' +
+                    '<div class="form-group">' +
+                      '<label class="form-label" for="photo-vision-provider">视觉服务商</label>' +
+                      '<select id="photo-vision-provider" class="select">' +
+                        Object.keys(VISION_PROVIDERS).map(function (pk) {
+                          return '<option value="' + pk + '"' + (cfg.provider === pk ? ' selected' : '') + '>' + escapeHtml(VISION_PROVIDERS[pk].label) + '</option>';
+                        }).join('') +
+                      '</select>' +
+                    '</div>' +
+                    '<div class="form-group">' +
+                      '<label class="form-label" for="photo-vision-model">模型名称</label>' +
+                      '<input id="photo-vision-model" type="text" class="input input-sm" value="' + escapeHtml(cfg.model) + '"/>' +
+                    '</div>' +
+                    '<div class="form-group">' +
+                      '<label class="form-label" for="photo-vision-url">接口地址 (Endpoint)</label>' +
+                      '<input id="photo-vision-url" type="text" class="input input-sm" value="' + escapeHtml(cfg.endpoint) + '"/>' +
+                    '</div>' +
+                    '<div class="form-group">' +
+                      '<label class="form-label" for="photo-vision-key">API Key</label>' +
+                      '<input id="photo-vision-key" type="password" class="input input-sm" placeholder="' + escapeHtml(providerMeta.keyHint) + '" value="' + escapeHtml(cfg.apiKey) + '"/>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap justify-end gap-2 mt-2">' +
+                    '<button type="button" class="btn btn-xs btn-secondary" id="btn-clear-vision-cfg">清除密钥（切回离线估算）</button>' +
+                    '<button type="button" class="btn btn-xs btn-primary" id="btn-save-vision-cfg">保存配置</button>' +
+                  '</div>' +
+                '</div>'
+              : '') +
+          '</div>' +
+
+          // 2. Preview + Live Calorie Summary
+          '<div class="grid grid-2" style="gap:12px;align-items:stretch;">' +
+            '<div class="card" style="padding:10px;display:flex;align-items:center;justify-content:center;min-height:150px;background:var(--secondary);">' +
+              (ps.dataUrl
+                ? '<img src="' + ps.dataUrl + '" alt="待识别餐食照片" style="max-height:210px;max-width:100%;border-radius:8px;object-fit:contain;"/>'
+                : '<div class="text-muted fs-12" style="text-align:center;padding:12px;line-height:1.7;">' +
+                    '<div class="fw-600 fs-13" style="color:var(--fg);">拍摄或上传一张餐盘俯拍图</div>' +
+                    '<div>建议手机从正上方拍摄，让碗、筷子或餐盘边缘入镜，便于更准确估算克重。</div>' +
+                    '<div class="mt-1">也可直接点击上方「按场景快速估算一餐」立即编辑入账。</div>' +
+                  '</div>') +
+            '</div>' +
+            '<div class="card" style="padding:12px;background:var(--secondary);display:flex;flex-direction:column;justify-content:space-between;gap:8px;">' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                (ps.recognizing
+                  ? '<span class="badge badge-primary">正在识别食物种类与克重...</span>'
+                  : (ps.modeUsed === 'ai'
+                      ? '<span class="badge badge-success">AI 视觉模型已识别</span>'
+                      : (ps.items.length ? '<span class="badge badge-primary">离线视觉估算 · 可手动微调</span>' : '<span class="badge">等待上传照片</span>'))) +
+                '<span class="badge">' + escapeHtml((PHOTO_SCENES[ps.scene] && PHOTO_SCENES[ps.scene].label.split(' ')[0]) || '餐食') + '</span>' +
+              '</div>' +
+              (ps.error ? '<div class="fs-12 text-error" style="line-height:1.5;">' + escapeHtml(ps.error) + '</div>' : '') +
+              (ps.note ? '<div class="fs-12 text-muted" style="line-height:1.55;">' + escapeHtml(ps.note) + '</div>' : '<div class="fs-12 text-muted">识别完成后，每种食物的名称、克重（g）和每 100g 热量/宏量均支持实时手动修改，并自动汇总整餐热量。</div>') +
+              '<div id="photo-total-summary">' + renderPhotoTotalSummaryInner() + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          // 3. Editable Food Items List
+          '<div class="card" style="padding:12px;">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+              '<div>' +
+                '<div class="fw-600 fs-13">识别结果清单（支持手动修改食物种类、克重与每 100g 热量）</div>' +
+                '<div class="fs-12 text-muted">小技巧：1 个拳头米饭约 150g，1 掌心去骨肉约 100–120g，1 把炒青菜约 150g，外卖炒菜建议额外保留 10–15g 烹调油</div>' +
+              '</div>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-photo-add-item">+ 手动补加一项食物</button>' +
+            '</div>' +
+            (ps.items.length === 0
+              ? '<div class="fs-12 text-muted" style="text-align:center;padding:18px;background:var(--secondary);border-radius:8px;">暂无识别项，请点击上方「拍照识图 / 从相册选图」，或点击「+ 手动补加一项食物」。</div>'
+              : '<div class="space-y-2">' +
+                  ps.items.map(function (it, idx) {
+                    const m = FoodPhotoAI.computeItemMacros(it);
+                    return '<div style="background:var(--secondary);border:1px solid var(--card-border);border-radius:10px;padding:10px;">' +
+                      '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                        '<div class="flex flex-wrap items-center gap-2">' +
+                          '<span class="badge badge-primary">#' + (idx + 1) + '</span>' +
+                          (it.portionHint ? '<span class="badge">' + escapeHtml(it.portionHint) + '</span>' : '') +
+                          '<span class="fw-700 tabular fs-13" style="color:var(--primary)" data-photo-row-kcal="' + idx + '">' + m.kcal + ' kcal (P ' + m.p + 'g / C ' + m.c + 'g / F ' + m.f + 'g)</span>' +
+                        '</div>' +
+                        '<button type="button" class="btn btn-xs btn-danger" data-photo-del-item="' + idx + '">删除</button>' +
+                      '</div>' +
+                      '<div class="grid grid-3" style="gap:8px">' +
+                        '<div class="form-group">' +
+                          '<label class="form-label">食物名称（可直接修改）</label>' +
+                          '<input type="text" class="input input-sm" data-photo-field="name" data-photo-idx="' + idx + '" value="' + escapeHtml(it.name) + '"/>' +
+                        '</div>' +
+                        '<div class="form-group">' +
+                          '<label class="form-label">或从内置 86 种食物库替换</label>' +
+                          '<select class="select" style="padding:5px 8px;font-size:12px;" data-photo-map-food="' + idx + '">' +
+                            foodOptionsHtml(it.matchedFoodId) +
+                          '</select>' +
+                        '</div>' +
+                        '<div class="form-group">' +
+                          '<label class="form-label">估算重量 (g)</label>' +
+                          '<div class="flex items-center gap-1">' +
+                            '<input type="number" min="1" max="2500" step="5" class="input input-sm tabular" data-photo-field="grams" data-photo-idx="' + idx + '" value="' + it.grams + '"/>' +
+                            '<button type="button" class="btn btn-xs btn-secondary" data-photo-quick-grams="' + idx + ':50">50</button>' +
+                            '<button type="button" class="btn btn-xs btn-secondary" data-photo-quick-grams="' + idx + ':100">100</button>' +
+                            '<button type="button" class="btn btn-xs btn-secondary" data-photo-quick-grams="' + idx + ':150">150</button>' +
+                            '<button type="button" class="btn btn-xs btn-secondary" data-photo-quick-grams="' + idx + ':200">200</button>' +
+                          '</div>' +
+                        '</div>' +
+                      '</div>' +
+                      '<div class="grid grid-4 mt-2" style="gap:8px">' +
+                        '<div class="form-group"><label class="form-label">每100g 热量(kcal)</label><input type="number" min="0" max="900" step="1" class="input input-sm tabular" data-photo-field="kcal100" data-photo-idx="' + idx + '" value="' + it.kcal100 + '"/></div>' +
+                        '<div class="form-group"><label class="form-label">每100g 蛋白(g)</label><input type="number" min="0" max="100" step="0.1" class="input input-sm tabular" data-photo-field="p100" data-photo-idx="' + idx + '" value="' + it.p100 + '"/></div>' +
+                        '<div class="form-group"><label class="form-label">每100g 碳水(g)</label><input type="number" min="0" max="100" step="0.1" class="input input-sm tabular" data-photo-field="c100" data-photo-idx="' + idx + '" value="' + it.c100 + '"/></div>' +
+                        '<div class="form-group"><label class="form-label">每100g 脂肪(g)</label><input type="number" min="0" max="100" step="0.1" class="input input-sm tabular" data-photo-field="f100" data-photo-idx="' + idx + '" value="' + it.f100 + '"/></div>' +
+                      '</div>' +
+                    '</div>';
+                  }).join('') +
+                '</div>') +
+          '</div>' +
+
+          // 4. Footer Commit Bar
+          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
+            '<div class="fs-12 text-muted">确认后将自动批量写入当日饮食账本并计入每日热量预算</div>' +
+            '<button type="button" class="btn btn-primary" id="btn-photo-commit"' + (ps.items.length === 0 ? ' disabled' : '') + '>确认入账到【' + (MEAL_NAMES[ps.meal] || '午餐') + '】（共约 ' + sum.kcal + ' kcal）</button>' +
+          '</div>' +
+        '</div>';
+      }
+
+      function openPhotoFoodModal() {
+        openModal('拍照识图估算热量', '支持手机直接拍照或相册上传，识别食物种类与克重，并可随时手动修改后一键入账', renderPhotoFoodModalBody());
       }
 
       // =========================================================
@@ -6449,9 +8421,11 @@
                     '<option value="5"' + (Number(prefs.days) === 5 ? ' selected' : '') + '>每周 5 天</option>' +
                     '<option value="6"' + (Number(prefs.days) === 6 ? ' selected' : '') + '>每周 6 天</option>' +
                   '</select></div>' +
-                '<div class="form-group"><label class="form-label" for="match-equip">4. 场地与器械</label>' +
+                '<div class="form-group"><label class="form-label" for="match-equip">4. 场地与器械偏好</label>' +
                   '<select id="match-equip" class="select">' +
-                    '<option value="gym"' + (prefs.equip === 'gym' ? ' selected' : '') + '>商业健身房（器械齐全）</option>' +
+                    '<option value="gym"' + (prefs.equip === 'gym' ? ' selected' : '') + '>商业健身房（自由+器械均衡）</option>' +
+                    '<option value="gym_machine"' + (prefs.equip === 'gym_machine' ? ' selected' : '') + '>健身房 · 偏向固定器械（轨迹稳/护关节）</option>' +
+                    '<option value="gym_free"' + (prefs.equip === 'gym_free' ? ' selected' : '') + '>健身房 · 偏向自由器械（杠铃哑铃为主）</option>' +
                     '<option value="dumbbell"' + (prefs.equip === 'dumbbell' ? ' selected' : '') + '>居家可调哑铃</option>' +
                     '<option value="home_no_eq"' + (prefs.equip === 'home_no_eq' ? ' selected' : '') + '>纯居家无器械</option>' +
                   '</select></div>' +
@@ -6460,17 +8434,23 @@
               '<div class="grid grid-3 mt-3" style="gap:12px">' +
                 ranked.map(function (item, idx) {
                   const p = item.plan;
+                  const eq = item.eqStats || getPlanEquipmentStats(p);
                   const isActive = p.id === activePlanId;
                   const isSelected = p.id === previewPlan.id;
                   return (
-                    '<div class="card" style="padding:14px;' + (isSelected ? 'border-color:var(--primary);border-width:2px;' : '') + '">' +
-                      '<div class="flex items-center justify-between gap-2">' +
-                        (idx === 0 ? '<span class="badge badge-primary">最推荐 · 匹配度 ' + item.score + '%</span>' : '<span class="badge">匹配度 ' + item.score + '%</span>') +
-                        (isActive ? '<span class="badge badge-success">当前启用中</span>' : '') +
+                    '<div class="card" style="padding:14px;display:flex;flex-direction:column;justify-content:space-between;' + (isSelected ? 'border-color:var(--primary);border-width:2px;' : '') + '">' +
+                      '<div>' +
+                        '<div class="flex flex-wrap items-center justify-between gap-1">' +
+                          '<div class="flex flex-wrap items-center gap-1">' +
+                            (idx === 0 ? '<span class="badge badge-primary">最推荐 · 匹配度 ' + item.score + '%</span>' : '<span class="badge">匹配度 ' + item.score + '%</span>') +
+                            '<span class="badge">' + escapeHtml(eq.styleLabel) + '</span>' +
+                          '</div>' +
+                          (isActive ? '<span class="badge badge-success">当前启用中</span>' : '') +
+                        '</div>' +
+                        '<div class="fw-600 mt-2" style="font-size:14px">' + escapeHtml(p.name) + '</div>' +
+                        '<div class="fs-12 text-muted mt-1">' + escapeHtml(p.subtitle) + '</div>' +
+                        '<div class="fs-12 text-muted mt-2 tabular">固定器械 ' + eq.machinePct + '% · 自由重量 ' + eq.freePct + '% · ' + (item.reasons.length ? item.reasons.slice(0, 2).join(' · ') : escapeHtml(p.equipLabel)) + '</div>' +
                       '</div>' +
-                      '<div class="fw-600 mt-2" style="font-size:14px">' + escapeHtml(p.name) + '</div>' +
-                      '<div class="fs-12 text-muted mt-1">' + escapeHtml(p.subtitle) + '</div>' +
-                      '<div class="fs-12 text-muted mt-2">' + (item.reasons.length ? item.reasons.join(' · ') : escapeHtml(p.equipLabel)) + '</div>' +
                       '<div class="flex gap-2 mt-3">' +
                         '<button type="button" class="btn btn-xs btn-secondary" data-preview-plan="' + p.id + '">查看课表</button>' +
                         (!isActive ? '<button type="button" class="btn btn-xs btn-primary" data-activate-plan="' + p.id + '">启用此方案</button>' : '') +
@@ -6485,8 +8465,9 @@
             '<div class="card">' +
               '<div class="card-header">' +
                 '<div>' +
-                  '<div class="flex items-center gap-2">' +
+                  '<div class="flex flex-wrap items-center gap-2">' +
                     '<h3 class="card-title">' + escapeHtml(previewPlan.name) + '</h3>' +
+                    '<span class="badge badge-primary">' + escapeHtml(getPlanEquipmentStats(previewPlan).styleLabel) + '</span>' +
                     (previewPlan.id === activePlanId ? '<span class="badge badge-success">正在执行</span>' : '') +
                   '</div>' +
                   '<p class="card-sub">' + escapeHtml(previewPlan.rationale) + '</p>' +
@@ -7004,9 +8985,10 @@
                   '<span class="badge' + (isTrainDay ? ' badge-primary' : '') + '">' + (isTrainDay ? '训练日配额' : '休息日配额') + '</span>' +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2">' +
+                  '<button type="button" class="btn btn-sm btn-primary" id="btn-open-photo-food">拍照识图记一餐</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-yesterday">复制昨日饮食</button>' +
-                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-nhc-guide">卫健委减脂原则 &amp; 食物交换表</button>' +
-                  '<button type="button" class="btn btn-sm btn-primary" id="btn-open-meal-templates">卫健委 &amp; 健身食谱库 (' + MEAL_TEMPLATES.length + '套)</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-nhc-guide">卫健委食养指南 &amp; 辨证交换表</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-meal-templates">卫健委四季食谱库 (' + MEAL_TEMPLATES.length + '套)</button>' +
                 '</div>' +
               '</div>' +
 
@@ -7208,7 +9190,10 @@
                 '<div class="card">' +
                   '<div class="card-header">' +
                     '<div><h3 class="card-title">极速添食面板</h3><p class="card-sub">内置 86 种中式家常、卫健委推荐与常见外食食材</p></div>' +
-                    '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-custom-food">+ 自定义食物</button>' +
+                    '<div class="flex flex-wrap gap-1">' +
+                      '<button type="button" class="btn btn-xs btn-primary" id="btn-open-photo-food-quick">拍照识图</button>' +
+                      '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-custom-food">+ 自定义食物</button>' +
+                    '</div>' +
                   '</div>' +
 
                   '<div class="form-group mb-2">' +
@@ -8232,6 +10217,7 @@
         }
         if (target.hasAttribute('data-open-recipe-region')) {
           uiState.recipeFilters.region = target.getAttribute('data-open-recipe-region') || 'all';
+          uiState.recipeFilters.season = 'all';
           uiState.recipeFilters.kcalTier = 'all';
           uiState.recipeFilters.snackFilter = 'all';
           openMealTemplatesModal();
@@ -8244,6 +10230,76 @@
         if (target.hasAttribute('data-recipe-region')) {
           uiState.recipeFilters.region = target.getAttribute('data-recipe-region');
           document.getElementById('modal-body').innerHTML = renderMealTemplatesModalBody();
+          return;
+        }
+        if (target.hasAttribute('data-recipe-season')) {
+          uiState.recipeFilters.season = target.getAttribute('data-recipe-season') || 'all';
+          document.getElementById('modal-body').innerHTML = renderMealTemplatesModalBody();
+          return;
+        }
+        // Diet Photo Recognition Actions
+        if (target.id === 'btn-open-photo-food' || target.id === 'btn-open-photo-food-quick') {
+          uiState.photoScan.meal = uiState.selectedMeal || 'lunch';
+          openPhotoFoodModal();
+          return;
+        }
+        if (target.id === 'btn-toggle-vision-cfg') {
+          uiState.photoScan.showConfig = !uiState.photoScan.showConfig;
+          document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          return;
+        }
+        if (target.id === 'btn-save-vision-cfg') {
+          const prov = (document.getElementById('photo-vision-provider') && document.getElementById('photo-vision-provider').value) || 'zhipu';
+          const model = (document.getElementById('photo-vision-model') && document.getElementById('photo-vision-model').value) || '';
+          const endpoint = (document.getElementById('photo-vision-url') && document.getElementById('photo-vision-url').value) || '';
+          const apiKey = (document.getElementById('photo-vision-key') && document.getElementById('photo-vision-key').value) || '';
+          FoodPhotoAI.saveConfig({ provider: prov, model: model, endpoint: endpoint, apiKey: apiKey });
+          uiState.photoScan.showConfig = false;
+          document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          showToast(apiKey.trim() ? 'AI 视觉模型配置已保存到本机！拍照或点击「重新识别」即可生效' : '已保存（未填密钥，将使用离线估算）');
+          return;
+        }
+        if (target.id === 'btn-clear-vision-cfg') {
+          FoodPhotoAI.clearConfig();
+          uiState.photoScan.showConfig = false;
+          document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          showToast('已清除本机 AI 视觉密钥，已切换回离线估算模式');
+          return;
+        }
+        if (target.id === 'btn-photo-reanalyze') {
+          FoodPhotoAI.analyzeCurrentPhoto().then(function () {
+            const mb = document.getElementById('modal-body');
+            if (mb && document.getElementById('photo-food-modal-root')) {
+              mb.innerHTML = renderPhotoFoodModalBody();
+            }
+          });
+          return;
+        }
+        if (target.id === 'btn-photo-add-item') {
+          uiState.photoScan.items.push(FoodPhotoAI.buildItemFromFood('white_rice', 150, '手动新增', '手动'));
+          document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          return;
+        }
+        if (target.hasAttribute('data-photo-del-item')) {
+          const idx = Number(target.getAttribute('data-photo-del-item'));
+          if (!isNaN(idx) && idx >= 0 && idx < uiState.photoScan.items.length) {
+            uiState.photoScan.items.splice(idx, 1);
+            document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          }
+          return;
+        }
+        if (target.hasAttribute('data-photo-quick-grams')) {
+          const parts = target.getAttribute('data-photo-quick-grams').split(':');
+          const idx = Number(parts[0]);
+          const g = Number(parts[1]);
+          if (!isNaN(idx) && uiState.photoScan.items[idx] && g > 0) {
+            uiState.photoScan.items[idx].grams = g;
+            document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+          }
+          return;
+        }
+        if (target.id === 'btn-photo-commit') {
+          FoodPhotoAI.commitPhotoItemsToLog(uiState.nutritionDate, uiState.photoScan.meal, uiState.photoScan.items);
           return;
         }
         if (target.hasAttribute('data-recipe-kcal')) {
@@ -8532,6 +10588,78 @@
           document.getElementById('modal-body').innerHTML = renderMealTemplatesModalBody();
           return;
         }
+        if ((t.id === 'input-photo-camera' || t.id === 'input-photo-album') && t.files && t.files[0]) {
+          const file = t.files[0];
+          uiState.photoScan.recognizing = true;
+          uiState.photoScan.error = '';
+          const mbLoading = document.getElementById('modal-body');
+          if (mbLoading && document.getElementById('photo-food-modal-root')) {
+            mbLoading.innerHTML = renderPhotoFoodModalBody();
+          }
+          FoodPhotoAI.compressImageFile(file).then(function (imgData) {
+            uiState.photoScan.dataUrl = imgData.dataUrl;
+            uiState.photoScan.base64 = imgData.base64;
+            uiState.photoScan.mimeType = imgData.mimeType;
+            uiState.photoScan.colorStats = imgData.colorStats;
+            return FoodPhotoAI.analyzeCurrentPhoto();
+          }).catch(function (err) {
+            uiState.photoScan.recognizing = false;
+            uiState.photoScan.error = err.message || '图片处理失败';
+            const mbErr = document.getElementById('modal-body');
+            if (mbErr && document.getElementById('photo-food-modal-root')) {
+              mbErr.innerHTML = renderPhotoFoodModalBody();
+            }
+          });
+          return;
+        }
+        if (t.id === 'photo-scene-select') {
+          uiState.photoScan.scene = t.value || 'chinese_box';
+          if (uiState.photoScan.modeUsed === 'offline' || !FoodPhotoAI.getConfig().hasApiKey) {
+            FoodPhotoAI.analyzeCurrentPhoto().then(function () {
+              const mb = document.getElementById('modal-body');
+              if (mb && document.getElementById('photo-food-modal-root')) {
+                mb.innerHTML = renderPhotoFoodModalBody();
+              }
+            });
+          }
+          return;
+        }
+        if (t.id === 'photo-meal-select') {
+          uiState.photoScan.meal = t.value || 'lunch';
+          updatePhotoModalLiveTotals();
+          return;
+        }
+        if (t.id === 'photo-vision-provider') {
+          const prov = t.value;
+          const preset = VISION_PROVIDERS[prov];
+          if (preset) {
+            const mEl = document.getElementById('photo-vision-model');
+            const uEl = document.getElementById('photo-vision-url');
+            const kEl = document.getElementById('photo-vision-key');
+            if (mEl) mEl.value = preset.model;
+            if (uEl) uEl.value = preset.url;
+            if (kEl) kEl.placeholder = preset.keyHint;
+          }
+          return;
+        }
+        if (t.hasAttribute('data-photo-map-food')) {
+          const idx = Number(t.getAttribute('data-photo-map-food'));
+          const foodId = t.value;
+          const item = uiState.photoScan.items[idx];
+          if (item && foodId) {
+            const fd = findFoodById(foodId);
+            if (fd) {
+              item.matchedFoodId = fd.id;
+              item.name = fd.name.split('（')[0];
+              item.kcal100 = Number(fd.kcal) || 0;
+              item.p100 = Number(fd.p) || 0;
+              item.c100 = Number(fd.c) || 0;
+              item.f100 = Number(fd.f) || 0;
+              document.getElementById('modal-body').innerHTML = renderPhotoFoodModalBody();
+            }
+          }
+          return;
+        }
         if (t.id === 'food-meal-select') {
           uiState.selectedMeal = t.value;
           return;
@@ -8566,6 +10694,25 @@
 
       document.addEventListener('input', function (ev) {
         const t = ev.target;
+        if (t.hasAttribute('data-photo-field')) {
+          const field = t.getAttribute('data-photo-field');
+          const idx = Number(t.getAttribute('data-photo-idx'));
+          const item = uiState.photoScan.items[idx];
+          if (item) {
+            if (field === 'name') {
+              item.name = t.value;
+            } else {
+              item[field] = Math.max(0, Number(t.value) || 0);
+            }
+            const m = FoodPhotoAI.computeItemMacros(item);
+            const rowEl = document.querySelector('[data-photo-row-kcal="' + idx + '"]');
+            if (rowEl) {
+              rowEl.textContent = m.kcal + ' kcal (P ' + m.p + 'g / C ' + m.c + 'g / F ' + m.f + 'g)';
+            }
+            updatePhotoModalLiveTotals();
+          }
+          return;
+        }
         if (t.id === 'ex-search') {
           uiState.exFilters.search = t.value;
           renderApp();
