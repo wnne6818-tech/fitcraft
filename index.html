@@ -3255,6 +3255,66 @@
       ];
 
       // =========================================================
+      // 4B. Cardio & Ball-Sports Catalog (27 Sports + Custom)
+      // =========================================================
+      const CARDIO_CATEGORIES = {
+        ball: '🏐 球类运动',
+        run_walk: '🏃 跑步健走',
+        gym_machine: '🚴 器械有氧',
+        outdoor_water: '🏊 骑行水上',
+        home_hiit: '🔥 居家燃脂',
+        custom: '✏️ 自定义有氧'
+      };
+
+      const CARDIO_INTENSITIES = {
+        light: { label: '轻松休闲', mult: 0.8, desc: '呼吸顺畅、可轻松交谈（Zone 1–2）' },
+        moderate: { label: '中等对抗 / 常规', mult: 1.0, desc: '微微出汗、心率稳定（燃脂主力 Zone 2–3）' },
+        vigorous: { label: '高强度竞技 / 冲刺', mult: 1.25, desc: '大汗淋漓、间歇高心率（Zone 4–5）' }
+      };
+
+      const CARDIO_SPORTS = [
+        // 球类运动 (10)
+        { id: 'air_volleyball', category: 'ball', name: '气排球', icon: '🏐', met: 4.8, defaultMin: 60, desc: '全身移动、弹跳扣杀与接发球间歇，对肩肘膝冲击比硬排更柔和' },
+        { id: 'volleyball', category: 'ball', name: '排球（硬排/沙滩排球）', icon: '🏐', met: 5.5, defaultMin: 60, desc: '连续起跳拦网、扑救折返与爆发挥臂，提升下肢爆发与反应速度' },
+        { id: 'badminton', category: 'ball', name: '羽毛球', icon: '🏸', met: 6.0, defaultMin: 60, desc: '高频米字步急停蹬跨与高远球抽杀，燃脂与心肺区间兼具' },
+        { id: 'basketball', category: 'ball', name: '篮球（半场/全场）', icon: '🏀', met: 7.5, defaultMin: 60, desc: '高强度冲刺、变向对抗与抢板弹跳，属于极佳的高耗能球类有氧' },
+        { id: 'table_tennis', category: 'ball', name: '乒乓球', icon: '🏓', met: 4.2, defaultMin: 45, desc: '快速步法移动与核心转体拉弧圈，适合中高频率轻负荷日常消耗' },
+        { id: 'tennis', category: 'ball', name: '网球', icon: '🎾', met: 7.0, defaultMin: 60, desc: '底线多拍往返与网前截击冲刺，兼顾下肢耐力与全身协调' },
+        { id: 'football', category: 'ball', name: '足球（5人/7人/11人制）', icon: '⚽', met: 8.0, defaultMin: 60, desc: '长距离跑动穿插无氧变向冲刺，显著拉高有氧耐力与净消耗' },
+        { id: 'pickleball', category: 'ball', name: '匹克球', icon: '🥎', met: 5.0, defaultMin: 60, desc: '节奏轻快、上手门槛友好的网前对抗运动，膝踝压力适中' },
+        { id: 'squash', category: 'ball', name: '壁球', icon: '🎾', met: 8.5, defaultMin: 45, desc: '高密度密闭场地折返跑与挥拍爆发，单位时间燃脂极高' },
+        { id: 'bowling_billiards', category: 'ball', name: '台球 / 保龄球（休闲球类）', icon: '🎱', met: 3.0, defaultMin: 60, desc: '偏低强度的站立走动与精准出杆/投球活动，适合恢复日轻量累计' },
+
+        // 跑步健走 (5)
+        { id: 'incline_walk', category: 'run_walk', name: '爬坡快走（坡度 8–12%）', icon: '⛰️', met: 5.5, defaultMin: 30, supportsDistance: true, desc: '经典低冲击 Zone 2 爬坡有氧，护膝且不干扰大重量下肢恢复' },
+        { id: 'brisk_walk', category: 'run_walk', name: '户外快走 / 健步走', icon: '🚶', met: 4.3, defaultMin: 45, supportsDistance: true, desc: '保持 5.5–6.5 km/h 快步频，适合日常刷步数与恢复日燃脂' },
+        { id: 'jogging', category: 'run_walk', name: '慢跑 / 跑步机（配速 6\'00"–7\'00"）', icon: '🏃', met: 8.0, defaultMin: 30, supportsDistance: true, desc: '稳定耐力心肺区跑步，注意步频保持 170+ 减轻膝关节冲击' },
+        { id: 'fast_run', category: 'run_walk', name: '中高速跑 / 间歇跑（配速 <5\'30"）', icon: '⚡', met: 10.5, defaultMin: 30, supportsDistance: true, desc: '高心率乳酸阈值与间歇冲刺跑，提升最大摄氧量与后燃效应' },
+        { id: 'hiking', category: 'run_walk', name: '登山 / 户外徒步', icon: '🥾', met: 6.5, defaultMin: 90, supportsDistance: true, desc: '长时累计爬升与户外全身耐力行进，下山注意护膝控速' },
+
+        // 器械有氧 (4)
+        { id: 'spin_bike', category: 'gym_machine', name: '动感单车 / 功率车', icon: '🚴', met: 7.0, defaultMin: 30, supportsDistance: true, desc: '零着地冲击的下肢有氧，适合大体重人士或练腿日前后心肺巩固' },
+        { id: 'elliptical', category: 'gym_machine', name: '椭圆机', icon: '🌀', met: 5.8, defaultMin: 30, supportsDistance: true, desc: '上下肢协调发力、轨迹平顺护膝，兼顾心肺与全身热消耗' },
+        { id: 'rowing_machine', category: 'gym_machine', name: '划船机', icon: '🚣', met: 7.8, defaultMin: 20, supportsDistance: true, desc: '蹬腿-核心-背部完整链条联动，调动约 80% 全身肌群参与' },
+        { id: 'stair_master', category: 'gym_machine', name: '楼梯机 / 登楼机', icon: '🪜', met: 8.5, defaultMin: 25, desc: '高密度髋伸与臀腿耐力攀登，单位时间心率提升极快' },
+
+        // 骑行水上 (4)
+        { id: 'outdoor_cycling', category: 'outdoor_water', name: '户外骑行（公路/山地车）', icon: '🚲', met: 7.2, defaultMin: 45, supportsDistance: true, desc: '中长途耐力拉练，建议保持 80–95 rpm 轻齿比高踏频保护膝盖' },
+        { id: 'swimming', category: 'outdoor_water', name: '游泳（蛙泳/自由泳）', icon: '🏊', met: 7.5, defaultMin: 40, supportsDistance: true, desc: '水浮力卸除关节压力，适合强化背肩心肺及全身协同消耗' },
+        { id: 'frisbee', category: 'outdoor_water', name: '飞盘（极限飞盘）', icon: '🥏', met: 6.8, defaultMin: 60, desc: '频繁跑位冲刺与急停接盘，团队配合趣味性与燃脂强度兼顾' },
+        { id: 'skating_ski', category: 'outdoor_water', name: '滑冰 / 轮滑 / 滑雪', icon: '⛷️', met: 6.8, defaultMin: 60, desc: '持续下肢等长控制与平衡重心转移，极佳的核心与髋稳定性训练' },
+
+        // 居家燃脂 (4)
+        { id: 'jump_rope', category: 'home_hiit', name: '跳绳', icon: '🪢', met: 10.0, defaultMin: 20, desc: '高效便携的爆发弹跳有氧，前脚掌轻落地面、微屈膝缓冲' },
+        { id: 'home_hiit', category: 'home_hiit', name: '居家 HIIT / 波比跳燃脂', icon: '🔥', met: 9.0, defaultMin: 20, desc: '短间歇高爆发循环（如 30s 运动/30s 休息），短时间拉升代谢率' },
+        { id: 'aerobics_dance', category: 'home_hiit', name: '燃脂操 / 尊巴 / 帕梅拉 / 有氧拳击', icon: '💃', met: 6.5, defaultMin: 35, desc: '音乐节拍驱动的全身连贯律动与出拳，轻松坚持中高心率' },
+        { id: 'yoga_pilates', category: 'home_hiit', name: '流瑜伽 / 普拉提 / 拉伸恢复', icon: '🧘', met: 3.2, defaultMin: 45, desc: '侧重呼吸控制、核心柔韧与练后神经系统放松修复' }
+      ];
+
+      const CARDIO_SPORT_MAP = Object.create(null);
+      CARDIO_SPORTS.forEach(function (sp) { CARDIO_SPORT_MAP[sp.id] = sp; });
+
+      // =========================================================
       // 5. Chinese Fitness Food Database (62 Foods) + 3 Meal Templates
       // =========================================================
       const FOOD_CATEGORIES = {
@@ -5559,6 +5619,19 @@
         selectedFoodGrams: 180,
         selectedMeal: 'dinner',
         historyExId: 'barbell_bench_press',
+        workoutHistoryFilter: 'all',
+        cardioDraft: {
+          category: 'ball',
+          sportId: 'air_volleyball',
+          intensity: 'moderate',
+          minutes: 60,
+          date: getLocalDateStr(),
+          distanceKm: '',
+          avgHr: '',
+          note: '',
+          customName: '',
+          customMet: 5.5
+        },
         recipeFilters: { region: 'all', season: 'all', kcalTier: 'all', snackFilter: 'all', importMode: 'replace', scaleToTarget: false },
         sleepDraft: {
           date: getLocalDateStr(),
@@ -7524,6 +7597,79 @@
         return counts;
       }
 
+      function calcCardioEstimate(baseMet, intensityKey, minutes, weightKg) {
+        const intObj = CARDIO_INTENSITIES[intensityKey] || CARDIO_INTENSITIES.moderate;
+        const mult = intObj.mult || 1.0;
+        const effMet = round1(Math.max(1, Number(baseMet) || 5.0) * mult);
+        const wt = Math.max(25, Number(weightKg) || Number(appState.profile.weight) || 70);
+        const mins = Math.max(1, Number(minutes) || 30);
+        const kcal = Math.round(effMet * wt * (mins / 60));
+        return { effMet: effMet, kcal: kcal, wt: wt, minutes: mins, intensityLabel: intObj.label };
+      }
+
+      function getCardioDraftMeta() {
+        const d = uiState.cardioDraft || { category: 'ball', sportId: 'air_volleyball', intensity: 'moderate', minutes: 60 };
+        const isCustom = d.category === 'custom';
+        const sport = isCustom ? null : (CARDIO_SPORT_MAP[d.sportId] || CARDIO_SPORTS[0]);
+        const name = isCustom ? ((d.customName || '').trim() || '自定义有氧运动') : sport.name;
+        const icon = isCustom ? '✨' : sport.icon;
+        const baseMet = isCustom ? Math.max(1, Number(d.customMet) || 5.5) : sport.met;
+        const desc = isCustom ? '根据自定义 MET 与当前体重实时核算热量消耗' : sport.desc;
+        const est = calcCardioEstimate(baseMet, d.intensity || 'moderate', d.minutes || (sport ? sport.defaultMin : 45), appState.profile.weight);
+        return { isCustom: isCustom, sport: sport, name: name, icon: icon, category: d.category, baseMet: baseMet, desc: desc, est: est };
+      }
+
+      function getWeeklyCardioSummary() {
+        const today = getLocalDateStr();
+        const cutoff = addDaysStr(today, -6);
+        let sessionsCount = 0;
+        let totalMin = 0;
+        let totalKcal = 0;
+        let todayMin = 0;
+        let todayKcal = 0;
+        const sportCounts = Object.create(null);
+
+        (appState.workouts || []).forEach(function (w) {
+          if (w.date < cutoff || w.date > today) return;
+          (w.cardio || []).forEach(function (c) {
+            const mins = Math.max(0, Number(c.minutes) || 0);
+            const kcal = Math.max(0, Number(c.kcal) || 0);
+            sessionsCount += 1;
+            totalMin += mins;
+            totalKcal += kcal;
+            if (w.date === today) {
+              todayMin += mins;
+              todayKcal += kcal;
+            }
+            const nm = c.name || '有氧运动';
+            sportCounts[nm] = (sportCounts[nm] || 0) + Math.max(1, mins);
+          });
+        });
+
+        let topSportName = '';
+        let bestScore = -1;
+        Object.keys(sportCounts).forEach(function (k) {
+          if (sportCounts[k] > bestScore) {
+            bestScore = sportCounts[k];
+            topSportName = k;
+          }
+        });
+        return { sessionsCount: sessionsCount, totalMin: totalMin, totalKcal: totalKcal, todayMin: todayMin, todayKcal: todayKcal, topSportName: topSportName, sportCounts: sportCounts };
+      }
+
+      function buildCardioOptgroupsHtml(selectedId) {
+        const selId = selectedId || 'air_volleyball';
+        const order = ['ball', 'run_walk', 'gym_machine', 'outdoor_water', 'home_hiit'];
+        return order.map(function (cat) {
+          const items = CARDIO_SPORTS.filter(function (s) { return s.category === cat; });
+          return '<optgroup label="' + escapeHtml(CARDIO_CATEGORIES[cat] || cat) + '">' +
+            items.map(function (s) {
+              return '<option value="' + escapeHtml(s.id) + '"' + (s.id === selId ? ' selected' : '') + '>' + escapeHtml(s.icon + ' ' + s.name + ' (MET ' + s.met + ')') + '</option>';
+            }).join('') +
+          '</optgroup>';
+        }).join('');
+      }
+
       function getDayMobilityGuides(dayObj) {
         if (!dayObj) return { warmups: ['wu_dynamic_full', 'wu_worlds_greatest'], stretches: ['st_fullbody_cooldown'] };
         const warmups = [];
@@ -9066,14 +9212,30 @@
       }
 
       function renderWorkoutHeatmapSvg(workouts) {
-        const map = Object.create(null);
+        const dayAgg = Object.create(null);
         (workouts || []).forEach(function (w) {
+          if (!dayAgg[w.date]) dayAgg[w.date] = { sets: 0, cardioMin: 0, cardioKcal: 0 };
+          const d = dayAgg[w.date];
           const totalSets = (w.exercises || []).reduce(function (s, ex) {
             return s + (ex.sets || []).filter(function (x) { return x.done; }).length;
           }, 0);
-          const hasCardio = (w.cardio || []).length > 0;
-          const level = totalSets >= 14 ? 3 : (totalSets >= 6 ? 2 : (totalSets > 0 || hasCardio ? 1 : 0));
-          map[w.date] = Math.max(map[w.date] || 0, level);
+          d.sets += totalSets;
+          (w.cardio || []).forEach(function (c) {
+            d.cardioMin += Number(c.minutes) || 0;
+            d.cardioKcal += Number(c.kcal) || 0;
+          });
+          if (w.type === 'cardio' && (w.cardio || []).length === 0) {
+            d.cardioMin += Number(w.durationMin) || 0;
+            d.cardioKcal += Number(w.caloriesBurned) || 0;
+          }
+        });
+
+        const map = Object.create(null);
+        Object.keys(dayAgg).forEach(function (dateStr) {
+          const d = dayAgg[dateStr];
+          const strengthLvl = d.sets >= 14 ? 3 : (d.sets >= 6 ? 2 : (d.sets > 0 ? 1 : 0));
+          const cardioLvl = (d.cardioMin >= 60 || d.cardioKcal >= 400) ? 3 : ((d.cardioMin >= 30 || d.cardioKcal >= 200) ? 2 : ((d.cardioMin > 0 || d.cardioKcal > 0) ? 1 : 0));
+          map[dateStr] = Math.max(strengthLvl, cardioLvl);
         });
 
         const today = getLocalDateStr();
@@ -9098,6 +9260,7 @@
             const dStr = addDaysStr(today, offset);
             const isFuture = dStr > today;
             const lvl = isFuture ? -1 : (map[dStr] || 0);
+            const agg = dayAgg[dStr];
             let fill = 'var(--secondary)';
             let op = '1';
             if (lvl === -1) { fill = 'var(--secondary)'; op = '0.35'; }
@@ -9107,7 +9270,8 @@
             const x = padL + col * (cellSize + gap);
             const y = padT + row * (cellSize + gap);
             const stroke = dStr === today ? 'stroke="var(--foreground)" stroke-width="1.8"' : '';
-            cells += '<rect x="' + x + '" y="' + y + '" width="' + cellSize + '" height="' + cellSize + '" rx="4" fill="' + fill + '" fill-opacity="' + op + '" ' + stroke + '><title>' + dStr + (lvl > 0 ? '：已完成训练（强度 ' + lvl + '/3）' : (isFuture ? '：未到日期' : '：休息/未打卡')) + '</title></rect>';
+            const cardioHint = agg && agg.cardioMin > 0 ? (' · 有氧 ' + agg.cardioMin + '分') : '';
+            cells += '<rect x="' + x + '" y="' + y + '" width="' + cellSize + '" height="' + cellSize + '" rx="4" fill="' + fill + '" fill-opacity="' + op + '" ' + stroke + '><title>' + dStr + (lvl > 0 ? '：已完成训练（强度 ' + lvl + '/3' + cardioHint + '）' : (isFuture ? '：未到日期' : '：休息/未打卡')) + '</title></rect>';
           }
         }
         return '<svg class="svg-chart" style="max-width:340px" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="8周训练坚持热力图">' + labels + cells + '</svg>';
@@ -10257,7 +10421,8 @@
         const plan = getPlanWithOverrides(appState.activePlanId);
         const todayPlanDay = plan.days[getWeekdayIndex(today)];
         const habit = appState.habits[today] || { waterMl: 0, steps: 0, sleepHours: 7.5 };
-        const todayLoggedWorkout = (appState.workouts || []).find(function (w) { return w.date === today; });
+        const todayWorkouts = (appState.workouts || []).filter(function (w) { return w.date === today; });
+        const todayLoggedWorkout = todayWorkouts[0] || null;
 
         // Dynamic smart advice
         const adviceList = [];
@@ -10267,8 +10432,9 @@
         } else {
           adviceList.push('今日蛋白质摄入进度良好（' + dayNutr.p + '/' + targets.proteinG + 'g），继续保持优质蛋白占比。');
         }
-        if (todayLoggedWorkout) {
-          adviceList.push('今日已完成「' + escapeHtml(todayLoggedWorkout.title) + '」训练，记得补充水分并保证 7.5 小时睡眠助力超量恢复。');
+        if (todayWorkouts.length > 0) {
+          const wTitles = todayWorkouts.map(function (w) { return escapeHtml(w.title); }).join(' + ');
+          adviceList.push('今日已完成「' + wTitles + '」（累计消耗约 ' + burnedToday + ' kcal），记得补充水分并保证 7.5 小时睡眠助力超量恢复。');
         } else if (todayPlanDay && !todayPlanDay.isRest) {
           adviceList.push('今日计划安排了「' + escapeHtml(todayPlanDay.title) + '」（含 ' + todayPlanDay.exercises.length + ' 个动作），点击「开始今日训练」即可直接按组打卡。');
         } else {
@@ -10339,8 +10505,9 @@
                 '</div>' +
                 '<div class="fw-600 mt-2" style="font-size:15px">' + escapeHtml(todayPlanDay.title) + '</div>' +
                 '<div class="fs-12 text-muted mt-1">' + (todayPlanDay.isRest ? escapeHtml(todayPlanDay.cardioTip) : ('共 ' + todayPlanDay.exercises.length + ' 个动作 · ' + escapeHtml(todayPlanDay.cardioTip))) + '</div>' +
-                '<div class="mt-3 flex gap-2">' +
+                '<div class="mt-3 flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-dash-start-workout">' + (appState.activeWorkout ? '继续当前训练' : (todayPlanDay.isRest ? '新建自由训练' : '加载并开始训练')) + '</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-dash-quick-cardio">有氧/球类打卡</button>' +
                 '</div>' +
               '</div>' +
 
@@ -10976,6 +11143,88 @@
         );
       }
 
+      function renderCardioCheckinCard() {
+        const d = uiState.cardioDraft || { category: 'ball', sportId: 'air_volleyball', intensity: 'moderate', minutes: 60, date: getLocalDateStr(), distanceKm: '', avgHr: '', note: '', customName: '', customMet: 5.5 };
+        const meta = getCardioDraftMeta();
+        const wk = getWeeklyCardioSummary();
+        const intKey = d.intensity || 'moderate';
+        const intObj = CARDIO_INTENSITIES[intKey] || CARDIO_INTENSITIES.moderate;
+        const quickMins = [20, 30, 45, 60, 90, 120];
+        const catSports = d.category !== 'custom'
+          ? CARDIO_SPORTS.filter(function (sp) { return sp.category === d.category; })
+          : [];
+
+        return (
+          '<div class="card" id="cardio-checkin-card">' +
+            '<div class="card-header">' +
+              '<div>' +
+                '<h3 class="card-title">有氧 / 球类运动打卡 <button type="button" class="term-help-btn" data-open-term="hiit_met" title="查看 MET 代谢当量与有氧说明">MET ?</button></h3>' +
+                '<p class="card-sub">涵盖气排球、羽毛球、篮球、跑步、游泳等 27 种项目 + 自定义 · 按体重与强度自动核算消耗并计入每日热量差</p>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1 items-center">' +
+                '<span class="badge badge-primary">近7天有氧：' + wk.sessionsCount + ' 次 · ' + wk.totalMin + ' 分钟 · -' + wk.totalKcal + ' kcal' + (wk.topSportName ? (' · 主项 ' + escapeHtml(wk.topSportName)) : '') + '</span>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="pill-row mb-2">' +
+              Object.keys(CARDIO_CATEGORIES).map(function (cat) {
+                return '<button type="button" class="pill' + (d.category === cat ? ' active' : '') + '" data-cardio-cat="' + cat + '">' + CARDIO_CATEGORIES[cat] + '</button>';
+              }).join('') +
+            '</div>' +
+
+            (d.category !== 'custom'
+              ? '<div class="flex flex-wrap gap-1 mb-2">' +
+                  catSports.map(function (sp) {
+                    const isSel = meta.sport && meta.sport.id === sp.id;
+                    return '<button type="button" class="btn btn-xs ' + (isSel ? 'btn-primary' : 'btn-secondary') + '" data-pick-cardio-sport="' + sp.id + '">' + sp.icon + ' ' + escapeHtml(sp.name) + ' <span style="opacity:0.8;">(MET ' + sp.met + ')</span></button>';
+                  }).join('') +
+                '</div>' +
+                '<div class="fs-12 text-muted mb-3" style="padding:8px 10px;border-radius:8px;background:var(--secondary);">' +
+                  meta.icon + ' <strong>' + escapeHtml(meta.name) + '</strong> · 基准 MET ' + meta.baseMet + ' · ' + escapeHtml(meta.desc) +
+                '</div>'
+              : '<div class="grid grid-2 mb-3" style="gap:10px;padding:10px;border-radius:8px;background:var(--secondary);">' +
+                  '<div class="form-group"><label class="form-label" for="cardio-custom-name">自定义项目名称*</label><input id="cardio-custom-name" type="text" class="input input-sm" placeholder="如：气排球双打对抗、攀岩、太极拳..." value="' + escapeHtml(d.customName || '') + '"/></div>' +
+                  '<div class="form-group"><label class="form-label" for="cardio-custom-met">代谢当量 MET（1–20）</label><input id="cardio-custom-met" type="number" min="1" max="20" step="0.1" class="input input-sm tabular" value="' + (Number(d.customMet) || 5.5) + '"/></div>' +
+                '</div>') +
+
+            '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+              '<div class="pill-row">' +
+                Object.keys(CARDIO_INTENSITIES).map(function (ik) {
+                  const iv = CARDIO_INTENSITIES[ik];
+                  return '<button type="button" class="pill' + (intKey === ik ? ' active' : '') + '" data-cardio-intensity="' + ik + '">' + iv.label + ' (×' + iv.mult + ')</button>';
+                }).join('') +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1 items-center">' +
+                '<span class="fs-12 text-muted">常用时长：</span>' +
+                quickMins.map(function (m) {
+                  return '<button type="button" class="btn btn-xs ' + (Number(d.minutes) === m ? 'btn-primary' : 'btn-secondary') + '" data-cardio-quick-min="' + m + '">' + m + '分</button>';
+                }).join('') +
+              '</div>' +
+            '</div>' +
+            '<div class="fs-12 text-muted mb-3">强度说明：' + escapeHtml(intObj.desc) + '</div>' +
+
+            '<div class="grid grid-4" style="gap:10px">' +
+              '<div class="form-group"><label class="form-label" for="cardio-date">打卡日期</label><input id="cardio-date" type="date" class="input input-sm tabular" value="' + escapeHtml(d.date || getLocalDateStr()) + '"/></div>' +
+              '<div class="form-group"><label class="form-label" for="cardio-minutes">运动时长 (分钟)</label><input id="cardio-minutes" type="number" min="1" max="480" step="5" class="input input-sm tabular" value="' + (Number(d.minutes) || 60) + '"/></div>' +
+              '<div class="form-group"><label class="form-label" for="cardio-distance">距离 (km，选填)</label><input id="cardio-distance" type="number" min="0" max="300" step="0.1" placeholder="如 5.2" class="input input-sm tabular" value="' + escapeHtml(d.distanceKm || '') + '"/></div>' +
+              '<div class="form-group"><label class="form-label" for="cardio-hr">平均心率 (bpm，选填)</label><input id="cardio-hr" type="number" min="50" max="220" step="1" placeholder="如 138" class="input input-sm tabular" value="' + escapeHtml(d.avgHr || '') + '"/></div>' +
+            '</div>' +
+            '<div class="form-group mt-2">' +
+              '<label class="form-label" for="cardio-note">运动笔记 / 场次备注（选填）</label>' +
+              '<input id="cardio-note" type="text" class="input input-sm" placeholder="如：单位球馆打气排球 3 局、状态很轻快..." value="' + escapeHtml(d.note || '') + '"/>' +
+            '</div>' +
+
+            '<div class="mt-3 flex flex-wrap items-center justify-between gap-2" style="padding:10px 12px;border-radius:8px;background:var(--secondary);">' +
+              '<div class="fs-13 tabular" id="cardio-live-preview">预计消耗：<strong>' + meta.est.kcal + ' kcal</strong>（有效 MET ' + meta.est.effMet + ' · 按体重 ' + meta.est.wt + 'kg × ' + meta.est.minutes + ' 分钟）</div>' +
+              '<div class="flex flex-wrap gap-2">' +
+                (appState.activeWorkout ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-attach-cardio-to-aw">+ 追加到当前力量训练</button>' : '') +
+                '<button type="button" class="btn btn-sm btn-primary" id="btn-save-cardio-checkin">✓ 完成有氧打卡</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
       function renderWorkout() {
         const aw = appState.activeWorkout;
         const plan = getPlanWithOverrides(appState.activePlanId);
@@ -10987,20 +11236,26 @@
           activeSectionHtml =
             '<div class="card">' +
               '<div class="card-header">' +
-                '<div><h3 class="card-title">开始一次新的训练记录</h3><p class="card-sub">参照 Strong / Hevy 极简打卡逻辑：自动带出历史最佳重量并配组间倒计时</p></div>' +
+                '<div><h3 class="card-title">开始一次新的训练记录</h3><p class="card-sub">支持力量训练按组打卡、组间倒计时，以及气排球/球类/跑步等独立有氧打卡</p></div>' +
               '</div>' +
-              '<div class="grid grid-2" style="gap:12px">' +
+              '<div class="grid grid-3" style="gap:12px">' +
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge badge-primary">推荐 · 今日方案</div>' +
                   '<div class="fw-600 mt-2" style="font-size:15px">' + todayPlan.dayName + '：' + escapeHtml(todayPlan.title) + '</div>' +
-                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请点右侧创建空白训练' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟')) + '</div>' +
+                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请选自由训练或下方有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟')) + '</div>' +
                   '<div class="mt-3"><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div>' +
                 '</div>' +
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge">自由模式</div>' +
-                  '<div class="fw-600 mt-2" style="font-size:15px">自由编排力量 / 有氧训练</div>' +
-                  '<div class="fs-12 text-muted mt-1">随时从动作库挑选任意动作，支持自重、哑铃、杠铃、热身拉伸与有氧消耗计算</div>' +
+                  '<div class="fw-600 mt-2" style="font-size:15px">自由编排力量 / 混合训练</div>' +
+                  '<div class="fs-12 text-muted mt-1">随时从动作库挑选任意动作，支持自重、哑铃、杠铃、热身拉伸与练后有氧记录</div>' +
                   '<div class="mt-3"><button type="button" class="btn btn-sm btn-secondary" id="btn-start-blank-workout">+ 创建空白训练</button></div>' +
+                '</div>' +
+                '<div class="card" style="background:var(--secondary);">' +
+                  '<div class="badge badge-success">有氧 / 球类</div>' +
+                  '<div class="fw-600 mt-2" style="font-size:15px">气排球 / 球类 / 跑步有氧打卡</div>' +
+                  '<div class="fs-12 text-muted mt-1">无需先建力量课表，直接按项目、时长与对抗强度完成有氧打卡并计入每日消耗</div>' +
+                  '<div class="mt-3"><button type="button" class="btn btn-sm btn-primary" id="btn-jump-cardio-checkin">去有氧打卡 ↓</button></div>' +
                 '</div>' +
               '</div>' +
               renderMobilityGuidePanel(todayPlan) +
@@ -11105,21 +11360,22 @@
                   '</div>' +
                 '</div>' +
                 '<div class="card" style="padding:12px;">' +
-                  '<div class="fs-12 fw-600 mb-2">添加有氧记录（自动按体重估算消耗）<button type="button" class="term-help-btn" data-open-term="hiit_met" title="查看 MET 代谢当量与有氧说明">MET ?</button></div>' +
+                  '<div class="fs-12 fw-600 mb-2">追加有氧 / 球类运动到本次训练 <button type="button" class="term-help-btn" data-open-term="hiit_met" title="查看 MET 代谢当量与有氧说明">MET ?</button></div>' +
                   '<div class="flex flex-wrap gap-2">' +
-                    '<select id="aw-cardio-type" class="select" style="flex:1;min-width:130px;">' +
-                      '<option value="爬坡快走|5.5">爬坡快走 (MET 5.5)</option>' +
-                      '<option value="动感单车/功率车|7.0">动感单车 (MET 7.0)</option>' +
-                      '<option value="慢跑/跑步机|8.0">慢跑 (MET 8.0)</option>' +
-                      '<option value="划船机|7.8">划船机 (MET 7.8)</option>' +
-                      '<option value="居家HIIT|9.0">居家HIIT (MET 9.0)</option>' +
+                    '<select id="aw-cardio-type" class="select" style="flex:1;min-width:140px;">' +
+                      buildCardioOptgroupsHtml('air_volleyball') +
                     '</select>' +
-                    '<input id="aw-cardio-min" type="number" min="5" max="180" value="20" class="input tabular" style="width:74px;" aria-label="有氧分钟数"/>' +
+                    '<select id="aw-cardio-intensity" class="select" style="width:118px;">' +
+                      Object.keys(CARDIO_INTENSITIES).map(function (ik) {
+                        return '<option value="' + ik + '"' + (ik === 'moderate' ? ' selected' : '') + '>' + escapeHtml(CARDIO_INTENSITIES[ik].label.split(' ')[0]) + '</option>';
+                      }).join('') +
+                    '</select>' +
+                    '<input id="aw-cardio-min" type="number" min="1" max="360" value="30" class="input tabular" style="width:70px;" aria-label="有氧分钟数"/>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-aw-add-cardio">+ 记有氧</button>' +
                   '</div>' +
                   ((aw.cardio && aw.cardio.length)
                     ? '<div class="flex flex-wrap gap-1 mt-2">' + aw.cardio.map(function (c, cIdx) {
-                        return '<span class="badge badge-primary">' + escapeHtml(c.name) + ' ' + c.minutes + '分 (-' + c.kcal + ' kcal) <button type="button" data-del-aw-cardio="' + cIdx + '" style="border:none;background:none;cursor:pointer;padding:0 2px;">×</button></span>';
+                        return '<span class="badge badge-primary">' + escapeHtml(c.name) + (c.intensityLabel ? ('(' + escapeHtml(c.intensityLabel.split(' ')[0]) + ')') : '') + ' ' + c.minutes + '分 (-' + c.kcal + ' kcal) <button type="button" data-del-aw-cardio="' + cIdx + '" style="border:none;background:none;cursor:pointer;padding:0 2px;">×</button></span>';
                       }).join('') + '</div>'
                     : '') +
                 '</div>' +
@@ -11129,9 +11385,22 @@
 
         // Strength curve & history logs
         const historySorted = (appState.workouts || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); });
+        const histFilter = uiState.workoutHistoryFilter || 'all';
+        const filteredHistory = historySorted.filter(function (w) {
+          if (histFilter === 'all') return true;
+          const sc = (w.exercises || []).reduce(function (s, item) {
+            return s + (item.sets || []).filter(function (x) { return x.done; }).length;
+          }, 0);
+          const hc = (w.cardio || []).length > 0 || w.type === 'cardio';
+          if (histFilter === 'strength') return sc > 0;
+          if (histFilter === 'cardio') return hc;
+          return true;
+        });
+
         return (
           '<div class="space-y-4">' +
             activeSectionHtml +
+            renderCardioCheckinCard() +
             '<div class="split-layout">' +
               '<div class="card">' +
                 '<div class="card-header">' +
@@ -11147,23 +11416,56 @@
 
               '<div class="card">' +
                 '<div class="card-header">' +
-                  '<div><h3 class="card-title">过往训练档案 (' + historySorted.length + ' 次)</h3><p class="card-sub">完整记录你的每一次汗水与重量突破</p></div>' +
+                  '<div><h3 class="card-title">过往训练档案 (' + filteredHistory.length + ' / ' + historySorted.length + ' 次)</h3><p class="card-sub">完整记录你的力量突破与有氧 / 球类打卡</p></div>' +
+                  '<div class="pill-row">' +
+                    '<button type="button" class="pill' + (histFilter === 'all' ? ' active' : '') + '" data-workout-hist-filter="all">全部</button>' +
+                    '<button type="button" class="pill' + (histFilter === 'strength' ? ' active' : '') + '" data-workout-hist-filter="strength">力量</button>' +
+                    '<button type="button" class="pill' + (histFilter === 'cardio' ? ' active' : '') + '" data-workout-hist-filter="cardio">有氧/球类</button>' +
+                  '</div>' +
                 '</div>' +
-                (historySorted.length === 0
-                  ? '<div class="text-muted fs-13" style="padding:24px 0;text-align:center;">暂无已保存训练记录</div>'
+                (filteredHistory.length === 0
+                  ? '<div class="text-muted fs-13" style="padding:24px 0;text-align:center;">该筛选下暂无已保存训练记录</div>'
                   : '<div class="space-y-2">' +
-                      historySorted.slice(0, 12).map(function (w) {
+                      filteredHistory.slice(0, 15).map(function (w) {
                         const setsCount = (w.exercises || []).reduce(function (s, item) {
                           return s + (item.sets || []).filter(function (x) { return x.done; }).length;
                         }, 0);
                         const vol = Math.round((w.exercises || []).reduce(function (s, item) {
                           return s + (item.sets || []).reduce(function (ss, x) { return x.done ? ss + (x.weight || 0) * (x.reps || 0) : ss; }, 0);
                         }, 0));
+                        const cardioList = w.cardio || [];
+                        const hasCardio = cardioList.length > 0 || w.type === 'cardio';
+                        const hasStrength = setsCount > 0;
+                        const isCardioOnly = hasCardio && !hasStrength;
+                        const typeBadge = isCardioOnly
+                          ? '<span class="badge badge-success">有氧/球类</span>'
+                          : (hasCardio ? '<span class="badge badge-primary">力量+有氧</span>' : '<span class="badge">力量</span>');
+                        const cardioText = cardioList.map(function (c) {
+                          const parts = [escapeHtml(c.name)];
+                          if (c.intensityLabel) parts.push(escapeHtml(c.intensityLabel.split(' ')[0]));
+                          parts.push(c.minutes + '分');
+                          if (c.distanceKm) parts.push(c.distanceKm + 'km');
+                          if (c.avgHr) parts.push(c.avgHr + 'bpm');
+                          return parts.join(' · ');
+                        }).join('；');
+
                         return (
                           '<div class="card" style="padding:10px 12px;background:var(--secondary);">' +
                             '<div class="flex items-center justify-between gap-2">' +
-                              '<div><div class="fw-600 fs-13">' + escapeHtml(w.title) + '</div><div class="fs-12 text-muted tabular">' + w.date + ' · ' + w.durationMin + '分钟 · ' + setsCount + '组 · 容量 ' + vol + 'kg · -' + w.caloriesBurned + ' kcal</div></div>' +
-                              '<button type="button" class="btn btn-xs btn-danger" data-del-workout="' + w.id + '">删除</button>' +
+                              '<div style="min-width:0;flex:1">' +
+                                '<div class="flex flex-wrap items-center gap-1">' +
+                                  typeBadge +
+                                  '<span class="fw-600 fs-13">' + escapeHtml(w.title) + '</span>' +
+                                '</div>' +
+                                (isCardioOnly
+                                  ? '<div class="fs-12 text-muted tabular mt-1">' + w.date + ' · ' + (cardioText || (w.durationMin + '分钟')) + ' · -' + w.caloriesBurned + ' kcal</div>'
+                                  : '<div class="fs-12 text-muted tabular mt-1">' + w.date + ' · ' + w.durationMin + '分钟 · ' + setsCount + '组 · 容量 ' + vol + 'kg · -' + w.caloriesBurned + ' kcal</div>' +
+                                    (cardioList.length ? '<div class="flex flex-wrap gap-1 mt-1">' + cardioList.map(function (c) {
+                                      return '<span class="badge badge-success">' + escapeHtml(c.name) + ' ' + c.minutes + '分 (-' + c.kcal + ' kcal)</span>';
+                                    }).join('') + '</div>' : '')) +
+                                (w.note ? '<div class="fs-12 text-muted mt-1">备注：' + escapeHtml(w.note) + '</div>' : '') +
+                              '</div>' +
+                              '<button type="button" class="btn btn-xs btn-danger" style="flex-shrink:0;" data-del-workout="' + w.id + '">删除</button>' +
                             '</div>' +
                           '</div>'
                         );
@@ -12214,6 +12516,7 @@
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-body-csv">导出体重维度 CSV</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-workout-csv">导出训练与有氧 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-nutr-csv">导出饮食明细 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-sleep-csv">导出睡眠记录 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-posture-csv">导出体态评估 CSV</button>' +
@@ -12717,6 +13020,13 @@
           }
           return;
         }
+        if (target.id === 'btn-dash-quick-cardio') {
+          uiState.activeTab = 'workout';
+          renderApp();
+          const cardEl = document.getElementById('cardio-checkin-card');
+          if (cardEl && cardEl.scrollIntoView) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
 
         // Calculator Apply
         if (target.id === 'btn-apply-calc') {
@@ -12810,7 +13120,7 @@
           return;
         }
 
-        // Active Workout Actions
+        // Active Workout & Cardio Check-in Actions
         if (target.id === 'btn-load-today-workout') {
           startWorkoutFromPlan(appState.activePlanId, getWeekdayIndex(getLocalDateStr()));
           return;
@@ -12819,6 +13129,146 @@
           appState.activeWorkout = { id: 'w_' + Date.now(), date: getLocalDateStr(), title: '自由力量/有氧训练', startedAt: Date.now(), exercises: [], cardio: [] };
           persistState();
           renderApp();
+          return;
+        }
+        if (target.id === 'btn-jump-cardio-checkin') {
+          const cardEl = document.getElementById('cardio-checkin-card');
+          if (cardEl && cardEl.scrollIntoView) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          const minEl = document.getElementById('cardio-minutes');
+          if (minEl) minEl.focus();
+          return;
+        }
+        if (target.hasAttribute('data-cardio-cat')) {
+          const cat = target.getAttribute('data-cardio-cat') || 'ball';
+          uiState.cardioDraft.category = cat;
+          if (cat !== 'custom') {
+            const curSp = CARDIO_SPORT_MAP[uiState.cardioDraft.sportId];
+            if (!curSp || curSp.category !== cat) {
+              const firstSp = CARDIO_SPORTS.find(function (s) { return s.category === cat; }) || CARDIO_SPORTS[0];
+              if (firstSp) {
+                uiState.cardioDraft.sportId = firstSp.id;
+                uiState.cardioDraft.minutes = firstSp.defaultMin;
+              }
+            }
+          }
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-pick-cardio-sport')) {
+          const spId = target.getAttribute('data-pick-cardio-sport');
+          const sp = CARDIO_SPORT_MAP[spId];
+          if (sp) {
+            uiState.cardioDraft.sportId = sp.id;
+            uiState.cardioDraft.category = sp.category;
+            uiState.cardioDraft.minutes = sp.defaultMin;
+          }
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-cardio-intensity')) {
+          uiState.cardioDraft.intensity = target.getAttribute('data-cardio-intensity') || 'moderate';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-cardio-quick-min')) {
+          uiState.cardioDraft.minutes = Math.max(1, Number(target.getAttribute('data-cardio-quick-min')) || 30);
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-workout-hist-filter')) {
+          uiState.workoutHistoryFilter = target.getAttribute('data-workout-hist-filter') || 'all';
+          renderApp();
+          return;
+        }
+        if (target.id === 'btn-save-cardio-checkin' || target.id === 'btn-attach-cardio-to-aw') {
+          const d = uiState.cardioDraft;
+          const dateEl = document.getElementById('cardio-date');
+          const minEl = document.getElementById('cardio-minutes');
+          const distEl = document.getElementById('cardio-distance');
+          const hrEl = document.getElementById('cardio-hr');
+          const noteEl = document.getElementById('cardio-note');
+          const cnEl = document.getElementById('cardio-custom-name');
+          const cmEl = document.getElementById('cardio-custom-met');
+          if (dateEl && dateEl.value) d.date = dateEl.value;
+          if (minEl && Number(minEl.value) > 0) d.minutes = Math.max(1, Number(minEl.value));
+          if (distEl) d.distanceKm = distEl.value;
+          if (hrEl) d.avgHr = hrEl.value;
+          if (noteEl) d.note = noteEl.value;
+          if (cnEl) d.customName = cnEl.value;
+          if (cmEl && Number(cmEl.value) > 0) d.customMet = Math.max(1, Number(cmEl.value));
+
+          if (d.category === 'custom' && !(d.customName || '').trim()) {
+            showToast('请输入自定义有氧项目名称');
+            if (cnEl) cnEl.focus();
+            return;
+          }
+          const meta = getCardioDraftMeta();
+          const distNum = Number(d.distanceKm);
+          const hrNum = Number(d.avgHr);
+          const noteStr = (d.note || '').trim();
+          const dateStr = d.date || getLocalDateStr();
+          const cardioItem = {
+            sportId: meta.isCustom ? 'custom' : meta.sport.id,
+            category: d.category,
+            name: meta.name,
+            intensity: d.intensity || 'moderate',
+            intensityLabel: meta.est.intensityLabel,
+            minutes: meta.est.minutes,
+            met: meta.est.effMet,
+            kcal: meta.est.kcal,
+            distanceKm: distNum > 0 ? round1(distNum) : '',
+            avgHr: hrNum > 0 ? Math.round(hrNum) : '',
+            note: noteStr
+          };
+
+          if (target.id === 'btn-attach-cardio-to-aw') {
+            if (!appState.activeWorkout) return;
+            if (!Array.isArray(appState.activeWorkout.cardio)) appState.activeWorkout.cardio = [];
+            appState.activeWorkout.cardio.push(cardioItem);
+            d.note = '';
+            d.distanceKm = '';
+            d.avgHr = '';
+            persistState();
+            renderApp();
+            showToast('已追加有氧：' + cardioItem.name + ' ' + cardioItem.minutes + '分钟 (-' + cardioItem.kcal + ' kcal)');
+            return;
+          }
+
+          appState.workouts.push({
+            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            type: 'cardio',
+            date: dateStr,
+            title: meta.name + ' · 有氧打卡',
+            durationMin: cardioItem.minutes,
+            caloriesBurned: cardioItem.kcal,
+            exercises: [],
+            cardio: [cardioItem],
+            note: noteStr
+          });
+          d.note = '';
+          d.distanceKm = '';
+          d.avgHr = '';
+          persistState();
+          renderApp();
+
+          const wkAfter = getWeeklyCardioSummary();
+          openModal('有氧运动打卡完成！', dateStr + ' · ' + meta.icon + ' ' + meta.name,
+            '<div class="space-y-3">' +
+              '<div class="grid grid-3" style="gap:10px">' +
+                '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">运动时长</div><div class="fs-20 fw-700 tabular">' + cardioItem.minutes + ' 分钟</div></div>' +
+                '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">强度 · MET</div><div class="fs-16 fw-700 tabular">' + escapeHtml(cardioItem.intensityLabel.split(' ')[0]) + ' · ' + cardioItem.met + '</div></div>' +
+                '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">-' + cardioItem.kcal + ' kcal</div></div>' +
+              '</div>' +
+              ((cardioItem.distanceKm || cardioItem.avgHr || noteStr)
+                ? '<div class="fs-12 text-muted">' +
+                    (cardioItem.distanceKm ? ('距离：' + cardioItem.distanceKm + ' km　') : '') +
+                    (cardioItem.avgHr ? ('平均心率：' + cardioItem.avgHr + ' bpm　') : '') +
+                    (noteStr ? ('备注：' + escapeHtml(noteStr)) : '') +
+                  '</div>'
+                : '') +
+              '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-13">近 7 天累计有氧 <strong>' + wkAfter.sessionsCount + '</strong> 次，共 <strong>' + wkAfter.totalMin + ' 分钟</strong> / <strong>-' + wkAfter.totalKcal + ' kcal</strong>，已自动同步至每日热量支出与坚持热力图！</div></div>' +
+            '</div>'
+          );
           return;
         }
         if (target.id === 'btn-cancel-workout') {
@@ -12838,17 +13288,37 @@
         }
         if (target.id === 'btn-aw-add-cardio') {
           const sel = document.getElementById('aw-cardio-type');
+          const intSel = document.getElementById('aw-cardio-intensity');
           const minInput = document.getElementById('aw-cardio-min');
           if (!sel || !minInput || !appState.activeWorkout) return;
-          const parts = sel.value.split('|');
-          const name = parts[0], met = Number(parts[1]);
-          const minutes = Math.max(1, Number(minInput.value) || 20);
-          const wt = Number(appState.profile.weight) || 70;
-          const kcal = Math.round(met * wt * (minutes / 60));
-          appState.activeWorkout.cardio.push({ name: name, minutes: minutes, met: met, kcal: kcal });
+          const intKey = (intSel && intSel.value) || 'moderate';
+          const sp = CARDIO_SPORT_MAP[sel.value];
+          let sportId = 'custom', category = 'custom', name = '', baseMet = 5.5;
+          if (sp) {
+            sportId = sp.id;
+            category = sp.category;
+            name = sp.name;
+            baseMet = sp.met;
+          } else {
+            const parts = String(sel.value || '').split('|');
+            name = parts[0] || '有氧运动';
+            baseMet = Number(parts[1]) || 5.5;
+          }
+          const minutes = Math.max(1, Number(minInput.value) || 30);
+          const est = calcCardioEstimate(baseMet, intKey, minutes, appState.profile.weight);
+          appState.activeWorkout.cardio.push({
+            sportId: sportId,
+            category: category,
+            name: name,
+            intensity: intKey,
+            intensityLabel: est.intensityLabel,
+            minutes: est.minutes,
+            met: est.effMet,
+            kcal: est.kcal
+          });
           persistState();
           renderApp();
-          showToast('已记录有氧：' + name + ' ' + minutes + '分钟 (-' + kcal + ' kcal)');
+          showToast('已记录有氧：' + name + ' ' + est.minutes + '分钟 (-' + est.kcal + ' kcal)');
           return;
         }
         if (target.hasAttribute('data-del-aw-cardio')) {
@@ -12910,9 +13380,12 @@
               return st.done ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
             }, 0);
           }, 0));
-          const cardioKcal = (aw.cardio || []).reduce(function (s, c) { return s + (Number(c.kcal) || 0); }, 0);
+          const cardioList = aw.cardio || [];
+          const cardioKcal = cardioList.reduce(function (s, c) { return s + (Number(c.kcal) || 0); }, 0);
+          const cardioMinTotal = cardioList.reduce(function (s, c) { return s + (Number(c.minutes) || 0); }, 0);
           const totalKcal = Math.round(doneSets * 11 + totalVol * 0.015) + cardioKcal;
-          const durationMin = Math.max(15, Math.round((Date.now() - (aw.startedAt || Date.now())) / 60000));
+          const elapsedMin = Math.max(15, Math.round((Date.now() - (aw.startedAt || Date.now())) / 60000));
+          const durationMin = doneSets > 0 ? elapsedMin : Math.max(cardioMinTotal || 15, elapsedMin);
 
           // Check PRs
           const prs = [];
@@ -12933,12 +13406,13 @@
 
           appState.workouts.push({
             id: aw.id,
+            type: doneSets > 0 ? 'strength' : 'cardio',
             date: aw.date,
             title: aw.title,
             durationMin: durationMin,
             caloriesBurned: totalKcal,
             exercises: aw.exercises,
-            cardio: aw.cardio
+            cardio: cardioList
           });
           appState.activeWorkout = null;
           uiState.timer.visible = false;
@@ -12954,6 +13428,13 @@
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">总训练容量</div><div class="fs-20 fw-700 tabular">' + totalVol + ' kg</div></div>' +
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">' + totalKcal + ' kcal</div></div>' +
               '</div>' +
+              (cardioList.length
+                ? '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted mb-1">包含有氧 / 球类运动：</div><div class="flex flex-wrap gap-1">' +
+                    cardioList.map(function (c) {
+                      return '<span class="badge badge-success">' + escapeHtml(c.name) + ' ' + c.minutes + '分 (-' + c.kcal + ' kcal)</span>';
+                    }).join('') +
+                  '</div></div>'
+                : '') +
               (prs.length ? '<div class="card" style="border-color:var(--success);padding:12px;"><div class="fw-600 text-success">恭喜刷新个人力量纪录 (PR)！</div><ul style="margin:6px 0 0;padding-left:18px" class="fs-13">' + prs.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' : '<div class="fs-13 text-muted">表现稳健！已同步计入本周肌群容量热力图与每日热量消耗。</div>') +
             '</div>'
           );
@@ -13650,6 +14131,43 @@
           showToast('已导出身体维度 CSV 表格');
           return;
         }
+        if (target.id === 'btn-export-workout-csv') {
+          const rows = ['日期,类型,标题,时长(分),力量有效组数,总容量(kg),有氧项目明细,估算消耗(kcal),备注'];
+          (appState.workouts || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (w) {
+            const setsCount = (w.exercises || []).reduce(function (s, item) {
+              return s + (item.sets || []).filter(function (x) { return x.done; }).length;
+            }, 0);
+            const vol = Math.round((w.exercises || []).reduce(function (s, item) {
+              return s + (item.sets || []).reduce(function (ss, x) { return x.done ? ss + (x.weight || 0) * (x.reps || 0) : ss; }, 0);
+            }, 0));
+            const cardioList = w.cardio || [];
+            const typeLabel = (cardioList.length > 0 && setsCount === 0 || w.type === 'cardio')
+              ? '有氧/球类'
+              : (cardioList.length > 0 ? '力量+有氧' : '力量');
+            const cardioDetail = cardioList.map(function (c) {
+              const p = [c.name];
+              if (c.intensityLabel) p.push(c.intensityLabel.split(' ')[0]);
+              p.push(c.minutes + '分钟');
+              if (c.distanceKm) p.push(c.distanceKm + 'km');
+              if (c.avgHr) p.push(c.avgHr + 'bpm');
+              return p.join('/');
+            }).join(' | ');
+            rows.push([
+              w.date,
+              typeLabel,
+              '"' + String(w.title || '').replace(/"/g, '""') + '"',
+              w.durationMin || 0,
+              setsCount,
+              vol,
+              '"' + String(cardioDetail).replace(/"/g, '""') + '"',
+              w.caloriesBurned || 0,
+              '"' + String(w.note || '').replace(/"/g, '""') + '"'
+            ].join(','));
+          });
+          downloadTextFile('fitcraft-workouts-' + getLocalDateStr() + '.csv', '\uFEFF' + rows.join('\n'), 'text/csv;charset=utf-8');
+          showToast('已导出训练与有氧 CSV 表格');
+          return;
+        }
         if (target.id === 'btn-export-nutr-csv') {
           const rows = ['日期,餐次,食物,份量(g),热量(kcal),蛋白质(g),碳水(g),脂肪(g)'];
           Object.keys(appState.nutritionLogs || {}).sort().forEach(function (d) {
@@ -14042,6 +14560,10 @@
           renderApp();
           return;
         }
+        if (t.id === 'cardio-date') {
+          uiState.cardioDraft.date = t.value || getLocalDateStr();
+          return;
+        }
         // Nutrition date, diet preferences & meal select
         if (t.id === 'nutr-date-input') {
           uiState.nutritionDate = t.value || getLocalDateStr();
@@ -14252,6 +14774,23 @@
         }
         if (t.id === 'sleep-note') {
           uiState.sleepDraft.note = t.value || '';
+          return;
+        }
+        if (t.id === 'cardio-minutes' || t.id === 'cardio-custom-met' || t.id === 'cardio-custom-name' || t.id === 'cardio-distance' || t.id === 'cardio-hr' || t.id === 'cardio-note') {
+          const d = uiState.cardioDraft;
+          if (t.id === 'cardio-minutes') d.minutes = Math.max(1, Number(t.value) || 0);
+          else if (t.id === 'cardio-custom-met') d.customMet = Math.max(1, Number(t.value) || 0);
+          else if (t.id === 'cardio-custom-name') d.customName = t.value || '';
+          else if (t.id === 'cardio-distance') d.distanceKm = t.value || '';
+          else if (t.id === 'cardio-hr') d.avgHr = t.value || '';
+          else if (t.id === 'cardio-note') d.note = t.value || '';
+          if (t.id === 'cardio-minutes' || t.id === 'cardio-custom-met') {
+            const meta = getCardioDraftMeta();
+            const prevEl = document.getElementById('cardio-live-preview');
+            if (prevEl) {
+              prevEl.innerHTML = '预计消耗：<strong>' + meta.est.kcal + ' kcal</strong>（有效 MET ' + meta.est.effMet + ' · 按体重 ' + meta.est.wt + 'kg × ' + meta.est.minutes + ' 分钟）';
+            }
+          }
           return;
         }
         if (t.hasAttribute('data-photo-field')) {
