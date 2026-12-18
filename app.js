@@ -218,6 +218,7 @@
         DIET_SNACK_LABELS, DIET_TEMPLATE_META
       } = window.FitCraftData;
       const INSIGHTS = window.FitCraftInsights || {};
+      const PRO = window.FitCraftPro || {};
 
       // =========================================================
       // 6. Demo Seed Generator & State Initialization
@@ -820,7 +821,33 @@
         },
         barbellTool: { targetKg: 60, barKg: 20, exIdx: -1 },
         editingWorkoutId: '',
-        editingFoodEntryId: ''
+        editingFoodEntryId: '',
+        heatmapDays: 91,
+        labelScan: {
+          tab: 'label',
+          barcode: '',
+          rawText: '',
+          loading: false,
+          error: '',
+          note: '',
+          name: '',
+          grams: 100,
+          kcal100: 0,
+          p100: 0,
+          c100: 0,
+          f100: 0,
+          category: 'snack'
+        },
+        grocery: {
+          source: 'recommended',
+          days: 7,
+          scaleToTarget: true
+        },
+        healthImport: {
+          rawText: '',
+          parsed: null,
+          error: ''
+        }
       };
 
       function persistState(opts) {
@@ -2156,6 +2183,64 @@
           };
         }
 
+        async function analyzeNutritionLabel(base64, mimeType) {
+          const activeCfg = getConfig();
+          if (!activeCfg.apiKey) throw new Error('尚未配置 AI API Key');
+          const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
+          if (keyHint) throw new Error(keyHint);
+          if (isBlockedDirectZhipu(activeCfg)) throw new Error('智谱官方接口缺少浏览器 CORS 响应头，网页端直连会被拦截');
+
+          const prompt = [
+            '你是一位食品安全与营养标签 OCR 识别专家。请读取这张包装食品背面的「营养成分表」和品名，提取每 100g/100ml 对应的热量和三大营养素；如果原表按「每份」标示，请自动折算成每 100g/100ml，并把能量从千焦(kJ)换算成千卡(kcal，1 kcal = 4.184 kJ)。',
+            '严格只输出纯 JSON，不要其他解释：',
+            '{"name":"产品名称(如未看清填包装食品)","grams":100,"kcal100":150,"p100":12.0,"c100":18.0,"f100":3.5,"note":"简要说明换算过程"}'
+          ].join('\n');
+
+          let rawText = '';
+          try {
+            if (activeCfg.provider === 'gemini') {
+              rawText = await callGeminiAPI(activeCfg, [
+                { text: prompt },
+                { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64 } }
+              ], true);
+            } else {
+              rawText = await callOpenAICompatible(activeCfg, [{
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
+                  { type: 'image_url', image_url: { url: 'data:' + (mimeType || 'image/jpeg') + ';base64,' + base64 } }
+                ]
+              }], true);
+            }
+          } catch (err) {
+            throw new Error(diagnoseVisionError(err, activeCfg));
+          }
+
+          let txt = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+          const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          if (fenced && fenced[1]) txt = fenced[1].trim();
+          let obj = null;
+          try {
+            obj = JSON.parse(txt);
+          } catch (e) {
+            const m = txt.match(/\{[\s\S]*\}/);
+            if (m) obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
+          }
+          if (!obj || typeof obj !== 'object') throw new Error('成分表返回格式无效，可手动核对或改用下方文字解析');
+          const kcal100 = obj.kcal100 !== undefined
+            ? Math.round(Number(obj.kcal100) || 0)
+            : (obj.kj100 !== undefined ? Math.round((Number(obj.kj100) || 0) / 4.184) : 0);
+          return {
+            name: String(obj.name || '包装食品').trim() || '包装食品',
+            grams: clamp(Math.round(Number(obj.grams) || 100), 5, 2500),
+            kcal100: clamp(kcal100, 0, 950),
+            p100: clamp(round1(Number(obj.p100) || 0), 0, 100),
+            c100: clamp(round1(Number(obj.c100) || 0), 0, 100),
+            f100: clamp(round1(Number(obj.f100) || 0), 0, 100),
+            note: String(obj.note || 'AI 已识别包装营养成分表并折算为每 100g 数值')
+          };
+        }
+
         return {
           getConfig: getConfig,
           saveConfig: saveConfig,
@@ -2173,6 +2258,7 @@
           analyzeOfflineByImage: analyzeOfflineByImage,
           parseVisionJsonResponse: parseVisionJsonResponse,
           analyzeWithAI: analyzeWithAI,
+          analyzeNutritionLabel: analyzeNutritionLabel,
           lookupFoodByNameWithAI: lookupFoodByNameWithAI,
           compressImageFile: compressImageFile,
           analyzeCurrentPhoto: analyzeCurrentPhoto,
@@ -2685,7 +2771,19 @@
       }
 
       function getEffectiveTargets(dateStr) {
-        return CalcEngine.calculateTargets(appState.profile, isDayTrainedInPlan(dateStr || getLocalDateStr()));
+        const dStr = dateStr || getLocalDateStr();
+        const res = CalcEngine.calculateTargets(appState.profile, isDayTrainedInPlan(dStr));
+        if (appState.cycleMode && appState.cycleMode.enabled && appState.cycleMode.autoAdjustCalories && PRO.computeCyclePhase) {
+          const cp = PRO.computeCyclePhase(appState.cycleMode, dStr);
+          if (cp && cp.kcalDelta > 0) {
+            res.targetCalories += cp.kcalDelta;
+            res.carbsG += Math.round((cp.kcalDelta * 0.7) / 4);
+            res.fatG += Math.round((cp.kcalDelta * 0.3) / 9);
+            res.cycleKcalDelta = cp.kcalDelta;
+            res.cyclePhaseLabel = cp.shortLabel;
+          }
+        }
+        return res;
       }
 
       function getTodayBurnedCalories(dateStr) {
@@ -2704,7 +2802,7 @@
           (w.exercises || []).forEach(function (item) {
             const ex = EXERCISE_MAP[item.exerciseId];
             if (!ex) return;
-            const doneSets = (item.sets || []).filter(function (s) { return s.done; }).length;
+            const doneSets = (item.sets || []).filter(function (s) { return s.done && s.setType !== 'warmup'; }).length;
             if (doneSets <= 0) return;
             if (counts[ex.muscle] !== undefined) counts[ex.muscle] += doneSets;
             (ex.secondaryMuscles || []).forEach(function (sec) {
@@ -3270,7 +3368,7 @@
           (w.exercises || []).forEach(function (item) {
             if (item.exerciseId !== exerciseId) return;
             (item.sets || []).forEach(function (s) {
-              if (!s.done) return;
+              if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
               const wt = Number(s.weight) || 0;
               const rp = Number(s.reps) || 0;
               const est = CalcEngine.estimate1RM(wt, rp).avg;
@@ -5643,6 +5741,9 @@
         const cPct = clamp(Math.round((dayNutr.c / Math.max(1, targets.carbsG)) * 100), 0, 100);
         const fPct = clamp(Math.round((dayNutr.f / Math.max(1, targets.fatG)) * 100), 0, 100);
         const streak = computeStreakDays();
+        const dashMeso = (PRO.computeMesocycleStatus && appState.mesocycle && appState.mesocycle.enabled)
+          ? PRO.computeMesocycleStatus(buildInsightsContext())
+          : null;
 
         return (
           '<div class="space-y-4">' +
@@ -5654,6 +5755,7 @@
                     '<div class="fs-12 text-muted">今日热量预算</div>' +
                     '<div class="fs-24 fw-700 tabular mt-1">' + dayNutr.kcal + ' <span class="fs-12 text-muted fw-600">/ ' + targets.targetCalories + '</span></div>' +
                     '<div class="fs-12 text-muted mt-1 tabular">运动消耗 -' + burnedToday + ' · 净摄入 ' + netCal + ' kcal</div>' +
+                    (targets.cycleKcalDelta > 0 ? '<div class="mt-1"><span class="badge badge-warning">🌸 ' + escapeHtml(targets.cyclePhaseLabel || '生理期') + ' +' + targets.cycleKcalDelta + ' kcal</span></div>' : '') +
                   '</div>' +
                   renderCalorieRingSvg(dayNutr.kcal, targets.targetCalories) +
                 '</div>' +
@@ -5683,6 +5785,7 @@
                   (todayLoggedWorkout ? '<span class="badge badge-success">今日已打卡</span>' : (todayPlanDay.isRest ? '<span class="badge">休息恢复</span>' : '<span class="badge badge-primary">待完成</span>')) +
                 '</div>' +
                 '<div class="fw-600 mt-2" style="font-size:15px">' + escapeHtml(todayPlanDay.title) + '</div>' +
+                (dashMeso ? '<div class="mt-1"><span class="badge ' + (dashMeso.isDeload ? 'badge-warning' : 'badge-primary') + '">' + (dashMeso.isDeload ? '🛌 减载周 (-20%)' : ('📅 大周期 W' + dashMeso.currentWeek + '/' + dashMeso.totalWeeks)) + '</span></div>' : '') +
                 '<div class="fs-12 text-muted mt-1">' + (todayPlanDay.isRest ? escapeHtml(todayPlanDay.cardioTip) : ('共 ' + todayPlanDay.exercises.length + ' 个动作 · ' + escapeHtml(todayPlanDay.cardioTip))) + '</div>' +
                 '<div class="mt-3 flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-dash-start-workout">' + (appState.activeWorkout ? '继续当前训练' : (todayPlanDay.isRest ? '新建自由训练' : '加载并开始训练')) + '</button>' +
@@ -5931,6 +6034,9 @@
                 '</div>' +
               '</div>' +
             '</div>' +
+            (PRO.computeCyclePhase && PRO.renderCycleModeCardHtml
+              ? PRO.renderCycleModeCardHtml(PRO.computeCyclePhase(appState.cycleMode, getLocalDateStr()), appState.cycleMode)
+              : '') +
           '</div>'
         );
       }
@@ -6163,6 +6269,9 @@
                 ) +
               '</div>' +
             '</div>' +
+            (PRO.computeMesocycleStatus && PRO.renderMesocycleCardHtml
+              ? PRO.renderMesocycleCardHtml(PRO.computeMesocycleStatus(buildInsightsContext()), appState.mesocycle)
+              : '') +
           '</div>'
         );
       }
@@ -6543,20 +6652,30 @@
               '</div>' +
             '</div>';
         } else {
+          const wCtx = buildInsightsContext();
           const assessCtx = INSIGHTS.computeAssessmentWeightContext
-            ? INSIGHTS.computeAssessmentWeightContext(buildInsightsContext())
+            ? INSIGHTS.computeAssessmentWeightContext(wCtx)
+            : null;
+          const mesoStatus = (PRO.computeMesocycleStatus && appState.mesocycle && appState.mesocycle.enabled)
+            ? PRO.computeMesocycleStatus(wCtx)
+            : null;
+          const cyclePhase = (PRO.computeCyclePhase && appState.cycleMode && appState.cycleMode.enabled)
+            ? PRO.computeCyclePhase(appState.cycleMode, aw.date || getLocalDateStr())
             : null;
           const doneSetsCount = aw.exercises.reduce(function (s, item) {
-            return s + item.sets.filter(function (x) { return x.done; }).length;
+            return s + item.sets.filter(function (x) { return x.done && x.setType !== 'warmup'; }).length;
+          }, 0);
+          const doneWarmupCount = aw.exercises.reduce(function (s, item) {
+            return s + item.sets.filter(function (x) { return x.done && x.setType === 'warmup'; }).length;
           }, 0);
           const totalSetsAll = aw.exercises.reduce(function (s, item) {
-            return s + (item.sets ? item.sets.length : 0);
+            return s + (item.sets ? item.sets.filter(function (x) { return x.setType !== 'warmup'; }).length : 0);
           }, 0);
           const donePct = totalSetsAll > 0 ? clamp(Math.round((doneSetsCount / totalSetsAll) * 100), 0, 100) : 0;
           const isMob = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
           const totalVol = Math.round(aw.exercises.reduce(function (s, item) {
             return s + item.sets.reduce(function (ss, st) {
-              return st.done ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
+              return (st.done && st.setType !== 'warmup') ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
             }, 0);
           }, 0));
           const cardioKcal = (aw.cardio || []).reduce(function (s, c) { return s + (Number(c.kcal) || 0); }, 0);
@@ -6576,7 +6695,7 @@
               '<div class="card-header">' +
                 '<div style="flex:1;min-width:200px">' +
                   '<input id="active-workout-title" type="text" class="input fw-600" value="' + escapeHtml(aw.title) + '" style="max-width:340px;"/>' +
-                  '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 已完成 ' + doneSetsCount + ' 组 · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
+                  '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 有效组 ' + doneSetsCount + ' 组' + (doneWarmupCount > 0 ? (' (+' + doneWarmupCount + '热身)') : '') + ' · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
                   (totalSetsAll > 0
                     ? '<div class="mt-2">' +
                         '<div class="flex justify-between fs-12 tabular mb-1"><span class="text-muted">组数完成进度</span><span class="fw-600 text-primary">' + doneSetsCount + ' / ' + totalSetsAll + ' 组 (' + donePct + '%)</span></div>' +
@@ -6601,6 +6720,18 @@
                     '</div>' +
                   '</div>'
                 : '') +
+              ((mesoStatus || cyclePhase)
+                ? '<div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="padding:8px 12px;border-radius:8px;background:var(--accent);border:1px solid var(--primary);">' +
+                    '<div class="fs-12 space-y-1">' +
+                      (mesoStatus ? ('<div>' + (mesoStatus.isDeload ? '🛌 <strong>周期减载周已生效：</strong>' : '📅 <strong>大周期第 ' + mesoStatus.currentWeek + '/' + mesoStatus.totalWeeks + ' 周：</strong>') + escapeHtml(mesoStatus.reason) + '</div>') : '') +
+                      (cyclePhase ? ('<div>🌸 <strong>生理周期自适应（第 ' + cyclePhase.cycleDay + ' 天 · ' + escapeHtml(cyclePhase.shortLabel) + '）：</strong>' + escapeHtml(cyclePhase.workoutAdvice) + '</div>') : '') +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-1">' +
+                      (mesoStatus ? '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="plans">调周期</button>' : '') +
+                      (cyclePhase ? '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">调经期设置</button>' : '') +
+                    '</div>' +
+                  '</div>'
+                : '') +
               '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
                 '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
                 '<div class="fold-panel-body space-y-3">' +
@@ -6616,12 +6747,27 @@
                       const ex = EXERCISE_MAP[item.exerciseId];
                       if (!ex) return '';
                       const best = getWorkoutBestRecord(item.exerciseId);
+                      const lastPerf = PRO.getLastExercisePerformance
+                        ? PRO.getLastExercisePerformance(appState.workouts, item.exerciseId, { excludeId: aw.id })
+                        : null;
+                      const prog = PRO.evaluateDoubleProgression
+                        ? PRO.evaluateDoubleProgression(lastPerf, ex, item.targetReps || ex.defaultReps)
+                        : { shouldIncrease: false };
+                      let workingSeq = 0;
                       return (
                         '<div class="card" style="background:var(--secondary);padding:12px;">' +
                           '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
-                            '<div>' +
+                            '<div style="flex:1;min-width:200px;">' +
                               '<button type="button" class="btn btn-xs btn-secondary fw-600" data-open-ex="' + ex.id + '">' + (exIdx + 1) + '. ' + escapeHtml(ex.name) + '</button>' +
                               '<span class="fs-12 text-muted" style="margin-left:8px;">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
+                              (lastPerf
+                                ? '<div class="ghost-perf-bar">' +
+                                    '<span>👻 <strong>上次（' + escapeHtml(lastPerf.date) + '）：</strong>' + escapeHtml(lastPerf.summaryText) + '</span>' +
+                                    (prog && prog.shouldIncrease
+                                      ? '<button type="button" class="btn btn-xs btn-success-soft" data-apply-prog-weight="' + exIdx + ':' + prog.suggestedWeight + '" title="' + escapeHtml(prog.reason) + '">📈 ' + escapeHtml(prog.badgeText) + '</button>'
+                                      : '') +
+                                  '</div>'
+                                : '') +
                               (item.weightBasis
                                 ? '<div class="fs-12 text-muted mt-1">⚖️ 推荐配重：' +
                                     (Number(item.recommendedWeight) > 0 ? ('<strong>' + item.recommendedWeight + 'kg</strong>（' + escapeHtml(item.weightUnit || '配重') + ' · ') : '<strong>徒手自重</strong>（') +
@@ -6651,11 +6797,15 @@
                             '</div>' +
                           '</div>' +
                           '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
-                            '<table class="workout-sets-table"><thead><tr><th>组</th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th class="col-e1rm">预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
+                            '<table class="workout-sets-table"><thead><tr><th>组 <span class="fs-11 text-muted fw-500">(点切换)</span></th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th class="col-e1rm">预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
                               item.sets.map(function (st, sIdx) {
-                                const e1rm = CalcEngine.estimate1RM(st.weight, st.reps).avg;
-                                return '<tr style="' + (st.done ? 'background:var(--accent);' : '') + '">' +
-                                  '<td class="tabular fw-600">' + (sIdx + 1) + '</td>' +
+                                const sType = st.setType || 'working';
+                                if (sType === 'working') workingSeq++;
+                                const typeBadgeTxt = sType === 'warmup' ? 'W' : (sType === 'drop' ? 'D' : (sType === 'superset' ? 'S' : String(workingSeq)));
+                                const show1RM = sType !== 'warmup' && sType !== 'drop';
+                                const e1rm = show1RM ? CalcEngine.estimate1RM(st.weight, st.reps).avg : 0;
+                                return '<tr style="' + (st.done ? 'background:var(--accent);' : (sType === 'warmup' ? 'opacity:0.86;' : '')) + '">' +
+                                  '<td><button type="button" class="set-type-btn set-type-' + escapeHtml(sType) + '" data-cycle-set-type="' + exIdx + ':' + sIdx + '" title="点击切换组类型：正式组 / 热身组(W) / 递减组(D) / 超级组(S)">' + escapeHtml(typeBadgeTxt) + '</button></td>' +
                                   '<td><input type="number" min="0" step="0.5" class="input input-sm tabular set-num-input" style="width:76px" data-set-field="weight" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.weight + '"/></td>' +
                                   '<td><input type="number" min="0" step="1" class="input input-sm tabular set-num-input" style="width:66px" data-set-field="reps" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.reps + '"/></td>' +
                                   '<td><input type="number" min="5" max="10" step="0.5" class="input input-sm tabular set-num-input" style="width:62px" data-set-field="rpe" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + (st.rpe || 8) + '"/></td>' +
@@ -6669,6 +6819,8 @@
                           '<div class="mt-2 flex flex-wrap justify-between items-center gap-2">' +
                             '<div class="flex flex-wrap gap-1">' +
                               '<button type="button" class="btn btn-xs btn-secondary" data-add-set="' + exIdx + '">+ 加一组</button>' +
+                              '<button type="button" class="btn btn-xs btn-secondary" data-add-warmup-set="' + exIdx + '">+ 热身W</button>' +
+                              '<button type="button" class="btn btn-xs btn-secondary" data-add-drop-set="' + exIdx + '">+ 递减D</button>' +
                               ((ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq')
                                 ? '<button type="button" class="btn btn-xs btn-secondary" data-step-aw-ex="' + exIdx + ':-1">-步进</button>' +
                                   '<button type="button" class="btn btn-xs btn-secondary" data-step-aw-ex="' + exIdx + ':1">+步进</button>'
@@ -6954,9 +7106,12 @@
                   '<input id="nutr-date-input" type="date" class="input input-sm tabular" style="width:136px;max-width:100%;" value="' + dStr + '"/>' +
                   '<button type="button" class="btn btn-sm btn-secondary" data-nutr-date-delta="1">后一天</button>' +
                   '<span class="badge' + (isTrainDay ? ' badge-primary' : '') + '">' + (isTrainDay ? '训练日配额' : '休息日配额') + '</span>' +
+                  (targets.cycleKcalDelta > 0 ? '<span class="badge badge-warning">🌸 ' + escapeHtml(targets.cyclePhaseLabel || '生理期') + ' +' + targets.cycleKcalDelta + ' kcal缓冲</span>' : '') +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-open-photo-food">拍照识图记一餐</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-label-scanner">🏷️ 扫条码/成分表</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-grocery-list">🛒 买菜清单</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-jump-food-adder">+ 极速添食 ↓</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-yesterday">复制昨日饮食</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-nhc-guide">卫健委食养指南 &amp; 辨证交换表</button>' +
@@ -7405,7 +7560,10 @@
               '<div class="card">' +
                 '<div class="card-header">' +
                   '<div><h3 class="card-title">每日睡眠记录打卡</h3><p class="card-sub">支持跨午夜自动计算时长，保存后自动同步到总览仪表盘与云端</p></div>' +
-                  '<span class="badge badge-primary tabular" id="sleep-duration-preview">预计睡眠 ' + previewHrs + ' 小时</span>' +
+                  '<div class="flex flex-wrap items-center gap-1">' +
+                    '<span class="badge badge-primary tabular" id="sleep-duration-preview">预计睡眠 ' + previewHrs + ' 小时</span>' +
+                    '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-health-import">⌚ 导入手表 CSV</button>' +
+                  '</div>' +
                 '</div>' +
                 '<div class="grid grid-3" style="gap:10px">' +
                   '<div class="form-group"><label class="form-label" for="sleep-date">醒来日期</label><input id="sleep-date" type="date" class="input tabular" value="' + escapeHtml(draft.date) + '"/></div>' +
@@ -7929,6 +8087,7 @@
                   '<div class="flex flex-wrap gap-2">' +
                     '<button type="button" class="btn btn-sm btn-secondary" id="btn-export-json">导出完整 JSON 备份</button>' +
                     '<label class="btn btn-sm btn-secondary" style="cursor:pointer;">导入 JSON 恢复<input id="input-import-json" type="file" accept=".json,application/json" style="display:none;"/></label>' +
+                    '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-health-import">⌚ 导入手表健康 CSV</button>' +
                     '<button type="button" class="btn btn-sm btn-primary" id="btn-install-pwa-body">📲 安装为离线 App / 添加到主屏幕</button>' +
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
@@ -8021,9 +8180,15 @@
           uiState: uiState,
           EXERCISE_MAP: EXERCISE_MAP,
           FOOD_MAP: FOOD_MAP,
+          FOOD_CATEGORIES: FOOD_CATEGORIES,
+          MEAL_TEMPLATES: MEAL_TEMPLATES,
           CalcEngine: CalcEngine,
           getEffectiveTargets: getEffectiveTargets,
           getDayNutritionSummary: getDayNutritionSummary,
+          adaptMealTemplate: adaptMealTemplate,
+          getDietPlanRecommendations: getDietPlanRecommendations,
+          findFoodById: findFoodById,
+          getAllFoods: getAllFoods,
           getLocalDateStr: getLocalDateStr,
           addDaysStr: addDaysStr,
           getWeekdayIndex: getWeekdayIndex,
@@ -8307,6 +8472,45 @@
         openModal('修改食物克重', dStr + ' · ' + (MEAL_NAMES[entry.meal] || entry.meal), bodyHtml);
       }
 
+      function refreshLabelScannerModal() {
+        const mb = document.getElementById('modal-body');
+        if (mb && PRO.renderLabelScannerModalBody) {
+          mb.innerHTML = PRO.renderLabelScannerModalBody(uiState.labelScan, FoodPhotoAI.getConfig(), FOOD_CATEGORIES);
+        }
+      }
+
+      function openLabelScannerModal() {
+        if (!PRO.renderLabelScannerModalBody) return;
+        openModal('🏷️ 扫条码 / 包装成分表直录', '支持常见条码直查、成分表拍照 OCR 与离线千焦(kJ)→千卡换算', PRO.renderLabelScannerModalBody(uiState.labelScan, FoodPhotoAI.getConfig(), FOOD_CATEGORIES));
+      }
+
+      function refreshGroceryModal() {
+        const mb = document.getElementById('modal-body');
+        if (mb && PRO.buildWeeklyGroceryList && PRO.renderGroceryListModalBody) {
+          const data = PRO.buildWeeklyGroceryList(buildInsightsContext(), uiState.grocery);
+          mb.innerHTML = PRO.renderGroceryListModalBody(data, appState, uiState.grocery);
+        }
+      }
+
+      function openGroceryModal() {
+        if (!PRO.buildWeeklyGroceryList || !PRO.renderGroceryListModalBody) return;
+        if (PRO.ensureProState) PRO.ensureProState(appState);
+        const data = PRO.buildWeeklyGroceryList(buildInsightsContext(), uiState.grocery);
+        openModal('🛒 每周智能买菜采购清单', '根据推荐食谱或近期饮食一键统计克重与生鲜折算，超市边逛边勾选', PRO.renderGroceryListModalBody(data, appState, uiState.grocery));
+      }
+
+      function refreshHealthImportModal() {
+        const mb = document.getElementById('modal-body');
+        if (mb && PRO.renderHealthImportModalBody) {
+          mb.innerHTML = PRO.renderHealthImportModalBody(uiState.healthImport);
+        }
+      }
+
+      function openHealthImportModal() {
+        if (!PRO.renderHealthImportModalBody) return;
+        openModal('⌚ 导入手表健康 CSV（Apple / 华为 / 佳明）', '本地一键同步步数、睡眠时长、静息心率与体重记录，无隐私外传', PRO.renderHealthImportModalBody(uiState.healthImport));
+      }
+
       function renderApp() {
         updateHeaderSummary();
         updateTopNotices();
@@ -8440,20 +8644,27 @@
         if (!day) return;
         const wCtx = buildInsightsContext();
         const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
+        const mesoStatus = (PRO.computeMesocycleStatus && appState.mesocycle && appState.mesocycle.enabled)
+          ? PRO.computeMesocycleStatus(wCtx)
+          : null;
+        const isDeload = Boolean(mesoStatus && mesoStatus.isDeload);
+
         const exercises = day.exercises.map(function (item) {
-          const setsCount = Math.max(1, Number(item.sets) || 3);
+          const baseSets = Math.max(1, Number(item.sets) || 3);
+          const setsCount = isDeload ? Math.max(2, Math.round(baseSets * 0.6)) : baseSets;
           const repNum = parseInt(String(item.reps), 10) || 10;
-          const rpeNum = item.rpe || 8;
+          const rpeNum = isDeload ? 6.5 : (item.rpe || 8);
           const best = getWorkoutBestRecord(item.exerciseId);
           const rec = INSIGHTS.recommendExerciseWeight
             ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, repNum, rpeNum, { assessmentCtx: assessCtx, preferHistory: true })
             : { weight: (best.bestWeight > 0 ? best.bestWeight : 20), unit: '配重', source: 'fallback', modifiers: [], summary: '' };
           const sets = [];
           for (let i = 0; i < setsCount; i++) {
-            sets.push({ weight: rec.weight, reps: repNum, rpe: rpeNum, done: false });
+            sets.push({ weight: rec.weight, reps: repNum, rpe: rpeNum, setType: 'working', done: false });
           }
           return {
             exerciseId: item.exerciseId,
+            targetReps: String(item.reps || ''),
             coachCue: item.note || '',
             recommendedWeight: rec.weight,
             weightBasis: rec.summary,
@@ -8466,10 +8677,12 @@
         appState.activeWorkout = {
           id: 'w_' + Date.now(),
           date: getLocalDateStr(),
-          title: day.title,
+          title: day.title + (isDeload ? '（减载周）' : ''),
           warmup: day.warmup || '',
           stretch: day.stretch || '',
           startedAt: Date.now(),
+          isDeload: isDeload,
+          mesocycleWeek: mesoStatus ? mesoStatus.currentWeek : 0,
           weightProfileSummary: assessCtx ? assessCtx.summaryText : '',
           exercises: exercises,
           cardio: []
@@ -8477,7 +8690,7 @@
         persistState();
         uiState.activeTab = 'workout';
         renderApp();
-        showToast('已加载今日课表：' + day.title + (assessCtx ? ('（已按体重 ' + assessCtx.weightKg + 'kg 与评估自动配重）') : ''));
+        showToast('已加载今日课表：' + day.title + (isDeload ? '（减载周已自动降重 -20% / 精简组数）' : (assessCtx ? ('（已按体重 ' + assessCtx.weightKg + 'kg 与评估自动配重）') : '')));
       }
 
       function addExerciseToActiveWorkout(exerciseId) {
@@ -8506,10 +8719,11 @@
           : { weight: (ex.equipment === 'bodyweight' ? 0 : (best.bestWeight > 0 ? best.bestWeight : 20)), unit: '配重', source: 'fallback', modifiers: [], summary: '' };
         const sets = [];
         for (let i = 0; i < setsCount; i++) {
-          sets.push({ weight: rec.weight, reps: repNum, rpe: 8, done: false });
+          sets.push({ weight: rec.weight, reps: repNum, rpe: 8, setType: 'working', done: false });
         }
         appState.activeWorkout.exercises.push({
           exerciseId: exerciseId,
+          targetReps: String(ex.defaultReps || ''),
           recommendedWeight: rec.weight,
           weightBasis: rec.summary,
           weightUnit: rec.unit,
@@ -9225,12 +9439,72 @@
           showToast('已重算「' + (exMeta ? exMeta.name : item.exerciseId) + '」推荐重量：' + (rec0.weight > 0 ? (rec0.weight + ' kg（' + rec0.unit + '）') : '徒手自重'));
           return;
         }
+        if (target.hasAttribute('data-apply-prog-weight')) {
+          const parts = target.getAttribute('data-apply-prog-weight').split(':');
+          const exIdx = Number(parts[0]);
+          const nextWt = Math.max(0, Number(parts[1]) || 0);
+          const aw = appState.activeWorkout;
+          const item = aw && aw.exercises && aw.exercises[exIdx];
+          if (!item || nextWt <= 0) return;
+          (item.sets || []).forEach(function (st) {
+            if (st.done || st.setType === 'warmup') return;
+            st.weight = nextWt;
+          });
+          item.recommendedWeight = nextWt;
+          persistState();
+          renderApp();
+          showToast('已按双渐进超负荷规则调升本动作未完成正式组至 ' + nextWt + ' kg！');
+          return;
+        }
+        if (target.hasAttribute('data-cycle-set-type')) {
+          const parts = target.getAttribute('data-cycle-set-type').split(':');
+          const exIdx = Number(parts[0]), sIdx = Number(parts[1]);
+          const item = appState.activeWorkout && appState.activeWorkout.exercises && appState.activeWorkout.exercises[exIdx];
+          const st = item && item.sets && item.sets[sIdx];
+          if (!st) return;
+          const curT = st.setType || 'working';
+          const nextT = PRO.nextSetType ? PRO.nextSetType(curT) : (curT === 'working' ? 'warmup' : 'working');
+          st.setType = nextT;
+          persistState();
+          renderApp();
+          const tMeta = (PRO.SET_TYPES && PRO.SET_TYPES[nextT]) || { label: nextT };
+          showToast('第 ' + (sIdx + 1) + ' 组已切换为：' + tMeta.label);
+          return;
+        }
+        if (target.hasAttribute('data-add-warmup-set')) {
+          const exIdx = Number(target.getAttribute('data-add-warmup-set'));
+          const exItem = appState.activeWorkout && appState.activeWorkout.exercises && appState.activeWorkout.exercises[exIdx];
+          if (!exItem) return;
+          const workSet = (exItem.sets || []).find(function (s) { return s.setType !== 'warmup'; }) || exItem.sets[0] || { weight: 20, reps: 10 };
+          const wBase = Number(workSet.weight) || 0;
+          const warmWt = wBase > 0 ? Math.max(0, Math.round((wBase * 0.5) / 2.5) * 2.5) : 0;
+          let insertIdx = 0;
+          while (insertIdx < exItem.sets.length && exItem.sets[insertIdx].setType === 'warmup') insertIdx++;
+          exItem.sets.splice(insertIdx, 0, { weight: warmWt, reps: 10, rpe: 5.5, setType: 'warmup', done: false });
+          persistState();
+          renderApp();
+          showToast('已加入热身组 (W · ' + (warmWt > 0 ? (warmWt + 'kg × 10次') : '徒手') + ' · 不计入正式容量)');
+          return;
+        }
+        if (target.hasAttribute('data-add-drop-set')) {
+          const exIdx = Number(target.getAttribute('data-add-drop-set'));
+          const exItem = appState.activeWorkout && appState.activeWorkout.exercises && appState.activeWorkout.exercises[exIdx];
+          if (!exItem) return;
+          const lastSet = exItem.sets[exItem.sets.length - 1] || { weight: exItem.recommendedWeight || 20, reps: 10 };
+          const baseWt = Number(lastSet.weight) || 0;
+          const dropWt = baseWt > 0 ? Math.max(0, Math.round((baseWt * 0.75) / 2.5) * 2.5) : 0;
+          exItem.sets.push({ weight: dropWt, reps: Math.min(20, (Number(lastSet.reps) || 10) + 2), rpe: 9.5, setType: 'drop', done: false });
+          persistState();
+          renderApp();
+          showToast('已加入递减组 (D · ' + (dropWt > 0 ? (dropWt + 'kg') : '徒手') + ' · 计容量不计1RM)');
+          return;
+        }
         if (target.hasAttribute('data-add-set')) {
           const exIdx = Number(target.getAttribute('data-add-set'));
           const exItem = appState.activeWorkout.exercises[exIdx];
           const fallbackWt = exItem.recommendedWeight !== undefined ? exItem.recommendedWeight : 0;
           const lastSet = exItem.sets[exItem.sets.length - 1] || { weight: fallbackWt, reps: 10, rpe: 8 };
-          exItem.sets.push({ weight: lastSet.weight, reps: lastSet.reps, rpe: lastSet.rpe || 8, done: false });
+          exItem.sets.push({ weight: lastSet.weight, reps: lastSet.reps, rpe: lastSet.rpe || 8, setType: 'working', done: false });
           persistState();
           renderApp();
           return;
@@ -9272,7 +9546,7 @@
           const ex = EXERCISE_MAP[item.exerciseId];
           let changed = 0;
           (item.sets || []).forEach(function (st) {
-            if (st.done) return;
+            if (st.done || st.setType === 'warmup') return;
             const cur = Number(st.weight) || 0;
             let step = 2.5;
             if (ex && ex.equipment === 'dumbbell') step = (dir < 0 && cur <= 10) || (dir > 0 && cur < 10) ? 1 : 2;
@@ -9281,12 +9555,12 @@
             st.weight = nextWt;
             changed++;
           });
-          const firstUndone = (item.sets || []).find(function (s) { return !s.done; }) || (item.sets && item.sets[0]);
+          const firstUndone = (item.sets || []).find(function (s) { return !s.done && s.setType !== 'warmup'; }) || (item.sets && item.sets[0]);
           if (firstUndone) item.recommendedWeight = Number(firstUndone.weight) || 0;
           persistState();
           renderApp();
           if (changed > 0 && firstUndone) {
-            showToast('未完成组已微调至 ' + firstUndone.weight + ' kg');
+            showToast('未完成正式组已微调至 ' + firstUndone.weight + ' kg');
           }
           return;
         }
@@ -9295,15 +9569,15 @@
           const aw = appState.activeWorkout;
           const item = aw && aw.exercises && aw.exercises[exIdx];
           if (!item || !item.sets || item.sets.length === 0) return;
-          const s0 = item.sets[0];
-          item.sets.forEach(function (st, idx) {
-            if (idx === 0 || st.done) return;
+          const s0 = item.sets.find(function (s) { return s.setType !== 'warmup'; }) || item.sets[0];
+          item.sets.forEach(function (st) {
+            if (st === s0 || st.done || st.setType === 'warmup') return;
             st.weight = s0.weight;
             st.reps = s0.reps;
           });
           persistState();
           renderApp();
-          showToast('已按第 1 组（' + s0.weight + 'kg × ' + s0.reps + '次）同步剩余未完成组');
+          showToast('已按首组正式组（' + s0.weight + 'kg × ' + s0.reps + '次）同步剩余未完成组');
           return;
         }
         if (target.hasAttribute('data-swap-aw-ex')) {
@@ -9349,15 +9623,18 @@
           const aw = appState.activeWorkout;
           if (!aw) return;
           const doneSets = aw.exercises.reduce(function (s, item) {
-            return s + item.sets.filter(function (x) { return x.done; }).length;
+            return s + item.sets.filter(function (x) { return x.done && x.setType !== 'warmup'; }).length;
           }, 0);
-          if (doneSets === 0 && (aw.cardio || []).length === 0) {
+          const anyDoneAtAll = aw.exercises.some(function (item) {
+            return (item.sets || []).some(function (x) { return x.done; });
+          });
+          if (!anyDoneAtAll && (aw.cardio || []).length === 0) {
             showToast('请至少勾选完成一组动作或添加一条有氧记录');
             return;
           }
           const totalVol = Math.round(aw.exercises.reduce(function (s, item) {
             return s + item.sets.reduce(function (ss, st) {
-              return st.done ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
+              return (st.done && st.setType !== 'warmup') ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
             }, 0);
           }, 0));
           const cardioList = aw.cardio || [];
@@ -9367,13 +9644,13 @@
           const elapsedMin = Math.max(15, Math.round((Date.now() - (aw.startedAt || Date.now())) / 60000));
           const durationMin = doneSets > 0 ? elapsedMin : Math.max(cardioMinTotal || 15, elapsedMin);
 
-          // Check PRs
+          // Check PRs (exclude warmup and drop sets)
           const prs = [];
           aw.exercises.forEach(function (item) {
             const prevBest = getWorkoutBestRecord(item.exerciseId).best1RM;
             let sessionMax = 0;
             item.sets.forEach(function (s) {
-              if (s.done) {
+              if (s.done && s.setType !== 'warmup' && s.setType !== 'drop') {
                 const est = CalcEngine.estimate1RM(s.weight, s.reps).avg;
                 if (est > sessionMax) sessionMax = est;
               }
@@ -10893,6 +11170,395 @@
           closeModal();
           return;
         }
+
+        // Feature 5: Consistency Heatmap & Share Report Card
+        if (target.hasAttribute('data-heatmap-days')) {
+          uiState.heatmapDays = Number(target.getAttribute('data-heatmap-days')) === 364 ? 364 : 91;
+          renderApp();
+          return;
+        }
+        if (target.id === 'btn-open-share-card' && PRO.buildShareReportCardSvg) {
+          const ctx = buildInsightsContext();
+          const revDays = uiState.reviewDays === 30 ? 30 : 7;
+          const rev = INSIGHTS.computePeriodReview(ctx, revDays);
+          const adap = INSIGHTS.computeAdaptiveTDEE(ctx);
+          const hd = PRO.buildConsistencyHeatmapData(ctx, 91);
+          const gLabel = GOAL_PRESETS[appState.profile.goal] ? GOAL_PRESETS[appState.profile.goal].label.split('（')[0] : '增肌减脂重组';
+          const svgStr = PRO.buildShareReportCardSvg(rev, adap, hd, appState.profile, gLabel);
+          uiState._lastShareSvg = svgStr;
+          openModal('🎴 FitCraft 个人训练饮食战报卡', '支持导出 PNG 高清图或矢量 SVG 发朋友圈 / 打卡群', PRO.renderShareCardModalBody(svgStr, revDays));
+          return;
+        }
+        if (target.id === 'btn-copy-share-text') {
+          const ctx = buildInsightsContext();
+          const rev = INSIGHTS.computePeriodReview(ctx, uiState.reviewDays === 30 ? 30 : 7);
+          const adap = INSIGHTS.computeAdaptiveTDEE(ctx);
+          const txt = INSIGHTS.buildPlainTextReport(rev, adap);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () { showToast('已复制战报文本'); }).catch(function () { showToast('请手动在复盘页复制文字战报'); });
+          }
+          return;
+        }
+        if (target.id === 'btn-download-share-svg') {
+          const svgStr = uiState._lastShareSvg || '';
+          if (!svgStr) return;
+          try {
+            const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fitcraft-report-' + getLocalDateStr() + '.svg';
+            if (document.body && document.body.appendChild) document.body.appendChild(a);
+            if (a.click) a.click();
+            if (document.body && document.body.removeChild) document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            showToast('已开始下载 SVG 战报卡片');
+          } catch (e) { showToast('当前环境不支持下载文件'); }
+          return;
+        }
+        if (target.id === 'btn-download-share-png') {
+          const svgStr = uiState._lastShareSvg || '';
+          if (!svgStr) return;
+          try {
+            const svgBlob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+            const svgUrl = URL.createObjectURL(svgBlob);
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 720;
+                canvas.height = 960;
+                const c2d = canvas.getContext('2d');
+                c2d.drawImage(img, 0, 0, 720, 960);
+                URL.revokeObjectURL(svgUrl);
+                canvas.toBlob(function (pngBlob) {
+                  if (!pngBlob) { showToast('导出 PNG 失败，请改用 SVG'); return; }
+                  const pngUrl = URL.createObjectURL(pngBlob);
+                  const a = document.createElement('a');
+                  a.href = pngUrl;
+                  a.download = 'fitcraft-report-' + getLocalDateStr() + '.png';
+                  if (document.body && document.body.appendChild) document.body.appendChild(a);
+                  if (a.click) a.click();
+                  if (document.body && document.body.removeChild) document.body.removeChild(a);
+                  setTimeout(function () { URL.revokeObjectURL(pngUrl); }, 1000);
+                  showToast('已导出高清 PNG 战报图！');
+                }, 'image/png');
+              } catch (err2) {
+                showToast('渲染 PNG 失败，请尝试下载 SVG');
+              }
+            };
+            img.onerror = function () {
+              URL.revokeObjectURL(svgUrl);
+              showToast('浏览器转码 PNG 受限，请点击「下载矢量 SVG」');
+            };
+            img.src = svgUrl;
+          } catch (e) { showToast('当前环境不支持 PNG 导出'); }
+          return;
+        }
+
+        // Feature 3: Barcode & Nutrition Label OCR Scanner
+        if (target.id === 'btn-open-label-scanner') {
+          uiState.labelScan.error = '';
+          uiState.labelScan.note = '';
+          openLabelScannerModal();
+          return;
+        }
+        if (target.hasAttribute('data-label-tab')) {
+          uiState.labelScan.tab = target.getAttribute('data-label-tab') === 'barcode' ? 'barcode' : 'label';
+          uiState.labelScan.error = '';
+          refreshLabelScannerModal();
+          return;
+        }
+        if (target.id === 'btn-parse-label-text' && PRO.parseNutritionLabelText) {
+          const txtEl = document.getElementById('label-ocr-raw-text');
+          const raw = (txtEl && txtEl.value) || uiState.labelScan.rawText || '';
+          uiState.labelScan.rawText = raw;
+          const res = PRO.parseNutritionLabelText(raw);
+          if (!res.ok) {
+            uiState.labelScan.error = res.error || '未能解析成分表内容';
+            uiState.labelScan.note = '';
+          } else {
+            uiState.labelScan.error = '';
+            if (res.name) uiState.labelScan.name = res.name;
+            uiState.labelScan.grams = res.grams || 100;
+            uiState.labelScan.kcal100 = res.kcal100;
+            uiState.labelScan.p100 = res.p100;
+            uiState.labelScan.c100 = res.c100;
+            uiState.labelScan.f100 = res.f100;
+            uiState.labelScan.note = res.note;
+          }
+          refreshLabelScannerModal();
+          return;
+        }
+        if ((target.id === 'btn-lookup-barcode' || target.hasAttribute('data-barcode-preset')) && PRO.lookupBarcodeProduct) {
+          const code = target.hasAttribute('data-barcode-preset')
+            ? target.getAttribute('data-barcode-preset')
+            : (((document.getElementById('label-barcode-input') || {}).value) || uiState.labelScan.barcode || '');
+          uiState.labelScan.barcode = code;
+          uiState.labelScan.loading = true;
+          uiState.labelScan.error = '';
+          uiState.labelScan.note = '';
+          refreshLabelScannerModal();
+          PRO.lookupBarcodeProduct(code).then(function (res) {
+            uiState.labelScan.loading = false;
+            if (res && res.found && res.product) {
+              const p = res.product;
+              uiState.labelScan.name = p.name;
+              uiState.labelScan.grams = p.servingGrams || 100;
+              uiState.labelScan.kcal100 = p.kcal100;
+              uiState.labelScan.p100 = p.p100;
+              uiState.labelScan.c100 = p.c100;
+              uiState.labelScan.f100 = p.f100;
+              uiState.labelScan.category = p.category || 'snack';
+              uiState.labelScan.note = (res.source === 'local_preset' ? '已从内置常见包装食库匹配：' : '已从 OpenFoodFacts 匹配：') + p.name;
+            } else {
+              uiState.labelScan.error = (res && res.error) || '未查到该条码食品';
+            }
+            refreshLabelScannerModal();
+          });
+          return;
+        }
+        if (target.id === 'btn-label-save-only' || target.id === 'btn-label-save-and-log') {
+          const ls = uiState.labelScan;
+          const nm = (((document.getElementById('label-food-name') || {}).value) || ls.name || '').trim();
+          if (!nm) {
+            showToast('请填写食物名称后再保存');
+            return;
+          }
+          const grams = Math.max(1, Math.round(Number(((document.getElementById('label-food-grams') || {}).value) || ls.grams) || 100));
+          const kcal100 = Math.max(0, Math.round(Number(((document.getElementById('label-food-kcal') || {}).value) ?? ls.kcal100) || 0));
+          const p100 = Math.max(0, round1(Number(((document.getElementById('label-food-p') || {}).value) ?? ls.p100) || 0));
+          const c100 = Math.max(0, round1(Number(((document.getElementById('label-food-c') || {}).value) ?? ls.c100) || 0));
+          const f100 = Math.max(0, round1(Number(((document.getElementById('label-food-f') || {}).value) ?? ls.f100) || 0));
+          const cat = ((document.getElementById('label-food-cat') || {}).value) || ls.category || 'snack';
+
+          if (!Array.isArray(appState.customFoods)) appState.customFoods = [];
+          const cfId = 'cf_lbl_' + Date.now();
+          appState.customFoods.push({
+            id: cfId,
+            name: nm,
+            category: cat,
+            kcal: kcal100,
+            p: p100,
+            c: c100,
+            f: f100,
+            portions: [{ label: '1份 ' + grams + 'g', grams: grams }]
+          });
+
+          if (target.id === 'btn-label-save-and-log') {
+            const dStr = uiState.nutritionDate || getLocalDateStr();
+            if (!appState.nutritionLogs[dStr]) appState.nutritionLogs[dStr] = [];
+            appState.nutritionLogs[dStr].push({
+              id: generateId('nl'),
+              meal: uiState.selectedMeal || 'snack',
+              foodId: cfId,
+              grams: grams
+            });
+            appState.isDemoMode = false;
+          }
+          persistState();
+          closeModal();
+          renderApp();
+          showToast(target.id === 'btn-label-save-and-log'
+            ? ('已保存「' + nm + '」并记入今日' + (MEAL_NAMES[uiState.selectedMeal || 'snack'] || '餐次') + '（' + Math.round(kcal100 * grams / 100) + ' kcal）')
+            : ('已将「' + nm + '」存入自定义食物库'));
+          return;
+        }
+
+        // Feature 4: Weekly Smart Grocery List
+        if (target.id === 'btn-open-grocery-list') {
+          openGroceryModal();
+          return;
+        }
+        if (target.hasAttribute('data-grocery-source')) {
+          uiState.grocery.source = target.getAttribute('data-grocery-source') || 'recommended';
+          refreshGroceryModal();
+          return;
+        }
+        if (target.hasAttribute('data-grocery-days')) {
+          uiState.grocery.days = Number(target.getAttribute('data-grocery-days')) || 7;
+          refreshGroceryModal();
+          return;
+        }
+        if (target.hasAttribute('data-toggle-grocery-item')) {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const gid = target.getAttribute('data-toggle-grocery-item');
+          appState.groceryChecks[gid] = !appState.groceryChecks[gid];
+          persistState();
+          refreshGroceryModal();
+          return;
+        }
+        if (target.id === 'btn-add-grocery-custom') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const nmEl = document.getElementById('grocery-custom-name');
+          const qtyEl = document.getElementById('grocery-custom-qty');
+          const nm = (nmEl && nmEl.value.trim()) || '';
+          if (!nm) { showToast('请输入需要加购的物品名称'); return; }
+          appState.groceryCustomItems.push({
+            id: generateId('gc'),
+            name: nm,
+            qty: (qtyEl && qtyEl.value.trim()) || '1份',
+            checked: false
+          });
+          persistState();
+          refreshGroceryModal();
+          return;
+        }
+        if (target.hasAttribute('data-toggle-grocery-custom')) {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const gcid = target.getAttribute('data-toggle-grocery-custom');
+          const it = appState.groceryCustomItems.find(function (c) { return c.id === gcid; });
+          if (it) it.checked = !it.checked;
+          persistState();
+          refreshGroceryModal();
+          return;
+        }
+        if (target.hasAttribute('data-del-grocery-custom')) {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const gcid = target.getAttribute('data-del-grocery-custom');
+          appState.groceryCustomItems = appState.groceryCustomItems.filter(function (c) { return c.id !== gcid; });
+          persistState();
+          refreshGroceryModal();
+          return;
+        }
+        if (target.id === 'btn-reset-grocery-checks') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          appState.groceryChecks = {};
+          appState.groceryCustomItems.forEach(function (c) { c.checked = false; });
+          persistState();
+          refreshGroceryModal();
+          showToast('已重置采购勾选进度');
+          return;
+        }
+        if (target.id === 'btn-copy-grocery-list' && PRO.buildWeeklyGroceryList && PRO.formatGroceryPlainText) {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const data = PRO.buildWeeklyGroceryList(buildInsightsContext(), uiState.grocery);
+          const txt = PRO.formatGroceryPlainText(data, appState.groceryCustomItems);
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () {
+              showToast('已复制本周买菜采购清单到剪贴板！');
+            }).catch(function () { showToast('复制受限，请截图或直接对照勾买'); });
+          }
+          return;
+        }
+
+        // Feature 6: Watch / Health CSV Importer
+        if (target.id === 'btn-open-health-import') {
+          uiState.healthImport.error = '';
+          openHealthImportModal();
+          return;
+        }
+        if (target.id === 'btn-download-health-template' && PRO.getSampleHealthCsvTemplate) {
+          const csvTxt = '\uFEFF' + PRO.getSampleHealthCsvTemplate();
+          uiState.healthImport.rawText = PRO.getSampleHealthCsvTemplate();
+          const parsed = PRO.parseHealthCsvText(uiState.healthImport.rawText);
+          uiState.healthImport.parsed = parsed.ok ? parsed : null;
+          uiState.healthImport.error = '';
+          try {
+            const blob = new Blob([csvTxt], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fitcraft-health-template.csv';
+            if (document.body && document.body.appendChild) document.body.appendChild(a);
+            if (a.click) a.click();
+            if (document.body && document.body.removeChild) document.body.removeChild(a);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          } catch (e) {}
+          refreshHealthImportModal();
+          showToast('已填入并下载示例 CSV 模板，可直接预览合并或改写');
+          return;
+        }
+        if (target.id === 'btn-parse-health-csv' && PRO.parseHealthCsvText) {
+          const el = document.getElementById('health-csv-paste');
+          const raw = (el && el.value) || uiState.healthImport.rawText || '';
+          uiState.healthImport.rawText = raw;
+          const res = PRO.parseHealthCsvText(raw);
+          uiState.healthImport.parsed = res.ok ? res : null;
+          uiState.healthImport.error = res.ok ? '' : (res.error || '未能解析有效记录');
+          refreshHealthImportModal();
+          return;
+        }
+        if (target.id === 'btn-confirm-health-import' && PRO.applyImportedHealthRecords) {
+          const pRes = uiState.healthImport.parsed;
+          if (!pRes || !pRes.records || !pRes.records.length) {
+            showToast('请先解析出有效健康数据再确认导入');
+            return;
+          }
+          const summary = PRO.applyImportedHealthRecords(appState, pRes, getLocalDateStr);
+          appState.isDemoMode = false;
+          uiState.healthImport = { rawText: '', parsed: null, error: '' };
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('导入成功：已合并 ' + summary.habits + ' 天习惯/步数、' + summary.sleeps + ' 晚睡眠、' + summary.bodies + ' 条体重体脂！');
+          return;
+        }
+
+        // Feature 7: Mesocycle & Auto-Deload Controls
+        if (target.id === 'btn-save-mesocycle') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const enEl = document.getElementById('meso-enabled');
+          const wkEl = document.getElementById('meso-weeks');
+          const stEl = document.getElementById('meso-start-date');
+          const afEl = document.getElementById('meso-auto-fatigue');
+          appState.mesocycle.enabled = enEl ? enEl.checked : appState.mesocycle.enabled;
+          appState.mesocycle.totalWeeks = wkEl ? Math.max(4, Math.min(8, Number(wkEl.value) || 6)) : appState.mesocycle.totalWeeks;
+          appState.mesocycle.startDate = (stEl && stEl.value) || appState.mesocycle.startDate || getLocalDateStr();
+          appState.mesocycle.autoDeloadOnFatigue = afEl ? afEl.checked : appState.mesocycle.autoDeloadOnFatigue;
+          persistState();
+          renderApp();
+          showToast(appState.mesocycle.enabled ? ('已保存并启用 ' + appState.mesocycle.totalWeeks + ' 周周期化调度！') : '已保存周期设置（未启用）');
+          return;
+        }
+        if (target.id === 'btn-toggle-manual-deload') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          appState.mesocycle.enabled = true;
+          appState.mesocycle.manualDeloadWeek = !appState.mesocycle.manualDeloadWeek;
+          persistState();
+          renderApp();
+          showToast(appState.mesocycle.manualDeloadWeek ? '已进入本周减载保护（加载训练将自动降重 -20% / 减组 40%）' : '已退出手动减载周，恢复正常周期负荷');
+          return;
+        }
+        if (target.id === 'btn-reset-mesocycle') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          appState.mesocycle.startDate = getLocalDateStr();
+          appState.mesocycle.manualDeloadWeek = false;
+          persistState();
+          renderApp();
+          showToast('已将周期进度重置为今日（第 1 周开始）');
+          return;
+        }
+
+        // Feature 8: Female Cycle Adaptive Mode Controls
+        if (target.id === 'btn-cycle-period-today') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          appState.cycleMode.enabled = true;
+          appState.cycleMode.lastPeriodStart = getLocalDateStr();
+          persistState();
+          renderApp();
+          showToast('已记录今日为经期第 1 天，热量缓冲与护航配重已同步！');
+          return;
+        }
+        if (target.id === 'btn-save-cycle-mode') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          const enEl = document.getElementById('cycle-enabled');
+          const stEl = document.getElementById('cycle-last-start');
+          const lenEl = document.getElementById('cycle-length');
+          const pLenEl = document.getElementById('cycle-period-len');
+          const akEl = document.getElementById('cycle-auto-kcal');
+          const awEl = document.getElementById('cycle-auto-weight');
+          appState.cycleMode.enabled = enEl ? enEl.checked : appState.cycleMode.enabled;
+          appState.cycleMode.lastPeriodStart = (stEl && stEl.value) || appState.cycleMode.lastPeriodStart || getLocalDateStr();
+          appState.cycleMode.cycleLength = lenEl ? Math.max(21, Math.min(45, Number(lenEl.value) || 28)) : 28;
+          appState.cycleMode.periodLength = pLenEl ? Math.max(2, Math.min(10, Number(pLenEl.value) || 5)) : 5;
+          appState.cycleMode.autoAdjustCalories = akEl ? akEl.checked : true;
+          appState.cycleMode.autoAdjustWeights = awEl ? awEl.checked : true;
+          persistState();
+          renderApp();
+          showToast(appState.cycleMode.enabled ? '生理周期自适应模式已更新并生效' : '生理周期模式设置已保存（未启用）');
+          return;
+        }
       });
 
       // Change & Input Delegation
@@ -10984,11 +11650,16 @@
           const parts = t.getAttribute('data-toggle-set-done').split(':');
           const exIdx = Number(parts[0]), sIdx = Number(parts[1]);
           const item = appState.activeWorkout.exercises[exIdx];
-          item.sets[sIdx].done = t.checked;
+          const st = item.sets[sIdx];
+          st.done = t.checked;
           persistState();
           if (t.checked && uiState.timer.autoStartOnSet) {
             const ex = EXERCISE_MAP[item.exerciseId];
-            RestTimer.start((ex && ex.restSec) || 90);
+            const sType = st.setType || 'working';
+            let rSec = (ex && ex.restSec) || 90;
+            if (sType === 'warmup') rSec = Math.max(30, Math.round(rSec * 0.5));
+            else if (sType === 'drop') rSec = 30;
+            RestTimer.start(rSec, sType === 'drop' ? '递减组短歇倒计时' : (sType === 'warmup' ? '热身组过渡倒计时' : '组间休息倒计时'));
           }
           renderApp();
           return;
@@ -11190,6 +11861,63 @@
           });
           return;
         }
+        // Label & Barcode Scanner Photo Upload & Category
+        if (t.id === 'input-label-photo' && t.files && t.files[0]) {
+          const file = t.files[0];
+          const ls = uiState.labelScan;
+          ls.loading = true;
+          ls.error = '';
+          ls.note = '';
+          refreshLabelScannerModal();
+          FoodPhotoAI.compressImageFile(file).then(function (imgData) {
+            if (FoodPhotoAI.getConfig().hasApiKey && FoodPhotoAI.analyzeNutritionLabel) {
+              return FoodPhotoAI.analyzeNutritionLabel(imgData.base64, imgData.mimeType).then(function (parsed) {
+                ls.loading = false;
+                if (parsed.name) ls.name = parsed.name;
+                ls.grams = parsed.grams || 100;
+                ls.kcal100 = parsed.kcal100;
+                ls.p100 = parsed.p100;
+                ls.c100 = parsed.c100;
+                ls.f100 = parsed.f100;
+                ls.note = parsed.note || 'AI 已识别成分表数值，请核对后入账';
+                refreshLabelScannerModal();
+              });
+            } else {
+              ls.loading = false;
+              ls.error = '尚未配置 AI 视觉密钥：可在下方「方式 B」直接粘贴成分表文字进行离线 kJ/千卡 换算，或点击拍照识图配置密钥。';
+              refreshLabelScannerModal();
+            }
+          }).catch(function (err) {
+            ls.loading = false;
+            ls.error = '成分表识别失败：' + ((err && err.message) || '请改用下方文字粘贴解析');
+            refreshLabelScannerModal();
+          });
+          return;
+        }
+        if (t.id === 'label-food-cat') {
+          uiState.labelScan.category = t.value || 'snack';
+          return;
+        }
+        if (t.id === 'grocery-scale-toggle') {
+          uiState.grocery.scaleToTarget = Boolean(t.checked);
+          refreshGroceryModal();
+          return;
+        }
+        if (t.id === 'input-health-csv-file' && t.files && t.files[0]) {
+          const reader = new FileReader();
+          reader.onload = function (ev) {
+            const raw = String((ev && ev.target && ev.target.result) || '');
+            uiState.healthImport.rawText = raw;
+            if (PRO.parseHealthCsvText) {
+              const res = PRO.parseHealthCsvText(raw);
+              uiState.healthImport.parsed = res.ok ? res : null;
+              uiState.healthImport.error = res.ok ? '' : (res.error || 'CSV 解析失败');
+            }
+            refreshHealthImportModal();
+          };
+          reader.readAsText(t.files[0]);
+          return;
+        }
         // JSON Import
         if (t.id === 'input-import-json' && t.files && t.files[0]) {
           const reader = new FileReader();
@@ -11203,6 +11931,7 @@
               ensureSleepState(parsed);
               ensurePostureState(parsed);
               if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(parsed);
+              if (PRO.ensureProState) PRO.ensureProState(parsed);
               appState = parsed;
               applyTheme();
               persistState();
@@ -11266,6 +11995,37 @@
             const m = getEntryMacros(Object.assign({}, entry, { grams: gVal }));
             prevEl.innerHTML = '按 ' + gVal + 'g 合计：<strong>' + m.kcal + ' kcal</strong> · 蛋白 ' + m.p + 'g / 碳水 ' + m.c + 'g / 脂肪 ' + m.f + 'g';
           }
+          return;
+        }
+        if (t.id === 'label-ocr-raw-text') {
+          uiState.labelScan.rawText = t.value || '';
+          return;
+        }
+        if (t.id === 'label-barcode-input') {
+          uiState.labelScan.barcode = t.value || '';
+          return;
+        }
+        if (t.id === 'label-food-name') {
+          uiState.labelScan.name = t.value || '';
+          return;
+        }
+        if (t.id === 'label-food-grams' || t.id === 'label-food-kcal' || t.id === 'label-food-p' || t.id === 'label-food-c' || t.id === 'label-food-f') {
+          const ls = uiState.labelScan;
+          if (t.id === 'label-food-grams') ls.grams = Math.max(1, Number(t.value) || 0);
+          else if (t.id === 'label-food-kcal') ls.kcal100 = Math.max(0, Number(t.value) || 0);
+          else if (t.id === 'label-food-p') ls.p100 = Math.max(0, Number(t.value) || 0);
+          else if (t.id === 'label-food-c') ls.c100 = Math.max(0, Number(t.value) || 0);
+          else if (t.id === 'label-food-f') ls.f100 = Math.max(0, Number(t.value) || 0);
+          const lp = document.getElementById('label-live-preview');
+          if (lp) {
+            const gVal = Math.max(1, Number(ls.grams) || 100);
+            const r = gVal / 100;
+            lp.textContent = '当前份量 ' + gVal + 'g ≈ ' + Math.round((Number(ls.kcal100) || 0) * r) + ' kcal (P ' + round1((Number(ls.p100) || 0) * r) + 'g / C ' + round1((Number(ls.c100) || 0) * r) + 'g / F ' + round1((Number(ls.f100) || 0) * r) + 'g)';
+          }
+          return;
+        }
+        if (t.id === 'health-csv-paste') {
+          uiState.healthImport.rawText = t.value || '';
           return;
         }
         if (t.id === 'posture-note') {

@@ -1275,3 +1275,155 @@ th {
   background: rgba(217, 119, 6, 0.1);
   color: var(--foreground);
 }
+
+/* Pro Upgrades: Set Type Pills, Ghost Progression, Grocery, Heatmap, Mesocycle, Cycle Mode */
+.set-type-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease;
+}
+.set-type-btn:active {
+  transform: scale(0.95);
+}
+.set-type-btn.set-type-warmup {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #b45309;
+}
+.set-type-btn.set-type-drop {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.5);
+  color: #6d28d9;
+}
+.set-type-btn.set-type-superset {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.5);
+  color: #1d4ed8;
+}
+[data-theme="dark"] .set-type-btn.set-type-warmup { color: #fbbf24; }
+[data-theme="dark"] .set-type-btn.set-type-drop { color: #c4b5fd; }
+[data-theme="dark"] .set-type-btn.set-type-superset { color: #93c5fd; }
+
+.ghost-perf-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px dashed var(--card-border);
+  margin-top: 6px;
+  font-size: 12px;
+}
+.btn-success-soft {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: #047857;
+  font-weight: 600;
+}
+[data-theme="dark"] .btn-success-soft {
+  color: #34d399;
+}
+
+.heatmap-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
+.grocery-aisle {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+}
+.grocery-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+  color: var(--foreground);
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.grocery-row.checked {
+  opacity: 0.62;
+  background: var(--accent);
+}
+.grocery-row.checked .grocery-name {
+  text-decoration: line-through;
+}
+.grocery-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.meso-week-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+  gap: 8px;
+}
+.meso-week-card {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+}
+.meso-week-card.is-deload {
+  border-style: dashed;
+}
+.meso-week-card.active {
+  border-color: var(--primary);
+  border-width: 2px;
+  background: var(--accent);
+}
+
+.cycle-phase-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.cycle-phase-pill {
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--secondary);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+.cycle-phase-pill.active {
+  border-color: var(--primary);
+  background: var(--accent);
+  color: var(--primary);
+}
+
+@media (max-width: 639px) {
+  .meso-week-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cycle-phase-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

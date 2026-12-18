@@ -116,6 +116,9 @@
     if (st.profile && (st.profile.adaptiveKcalOffset === undefined || !isFinite(Number(st.profile.adaptiveKcalOffset)))) {
       st.profile.adaptiveKcalOffset = 0;
     }
+    if (g.FitCraftPro && g.FitCraftPro.ensureProState) {
+      g.FitCraftPro.ensureProState(st);
+    }
   }
 
   function safeRound1(v) {
@@ -156,13 +159,15 @@
       (w.exercises || []).forEach(function (item) {
         let best1 = 0;
         (item.sets || []).forEach(function (s) {
-          if (!s.done) return;
+          if (!s.done || s.setType === 'warmup') return;
           wSets += 1;
           const wt = Number(s.weight) || 0;
           const rp = Number(s.reps) || 0;
           totalVolKg += wt * rp;
-          const est = CalcEngine.estimate1RM(wt, rp).avg;
-          if (est > best1) best1 = est;
+          if (s.setType !== 'drop') {
+            const est = CalcEngine.estimate1RM(wt, rp).avg;
+            if (est > best1) best1 = est;
+          }
         });
         if (best1 > 0) {
           max1RmByEx[item.exerciseId] = Math.max(max1RmByEx[item.exerciseId] || 0, best1);
@@ -240,7 +245,7 @@
       if (w.date >= startDate) return;
       (w.exercises || []).forEach(function (item) {
         (item.sets || []).forEach(function (s) {
-          if (!s.done) return;
+          if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
           const est = CalcEngine.estimate1RM(s.weight, s.reps).avg;
           if (est > (priorBest[item.exerciseId] || 0)) priorBest[item.exerciseId] = est;
         });
@@ -552,7 +557,7 @@
       (w.exercises || []).forEach(function (item) {
         const ex = EXERCISE_MAP[item.exerciseId];
         if (!ex) return;
-        const doneSets = (item.sets || []).filter(function (s) { return s.done; });
+        const doneSets = (item.sets || []).filter(function (s) { return s.done && s.setType !== 'warmup'; });
         if (doneSets.length === 0) return;
         const avgRpe = doneSets.reduce(function (s, x) { return s + (Number(x.rpe) || 8); }, 0) / doneSets.length;
         const rpeMult = avgRpe >= 9 ? 1.2 : (avgRpe >= 8 ? 1.0 : 0.85);
@@ -1270,6 +1275,10 @@
       const review = computePeriodReview(ctx, reviewDays);
       const adaptive = computeAdaptiveTDEE(ctx);
       const cur = review.current;
+      const hmDays = uiState.heatmapDays === 364 ? 364 : 91;
+      const heatmapHtml = (g.FitCraftPro && g.FitCraftPro.buildConsistencyHeatmapData && g.FitCraftPro.renderHeatmapCardHtml)
+        ? g.FitCraftPro.renderHeatmapCardHtml(g.FitCraftPro.buildConsistencyHeatmapData(ctx, hmDays), hmDays)
+        : '';
       bodyHtml =
         '<div class="space-y-4">' +
           '<div class="card">' +
@@ -1283,6 +1292,7 @@
                   '<button type="button" class="pill' + (reviewDays === 7 ? ' active' : '') + '" data-review-days="7">近 7 天周报</button>' +
                   '<button type="button" class="pill' + (reviewDays === 30 ? ' active' : '') + '" data-review-days="30">近 30 天月报</button>' +
                 '</div>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-share-card">🎴 战报卡片</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-copy-period-report">复制文字战报</button>' +
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-gen-ai-coach-review"' + (uiState.aiReviewLoading ? ' disabled' : '') + '>' + (uiState.aiReviewLoading ? '生成中...' : '🤖 生成教练总结') + '</button>' +
               '</div>' +
@@ -1332,6 +1342,8 @@
               ? '<div class="card mt-3" style="background:var(--accent);padding:12px;white-space:pre-line;"><div class="fs-13" style="line-height:1.6;">' + safeEscape(uiState.aiReviewText) + '</div></div>'
               : '') +
           '</div>' +
+
+          heatmapHtml +
 
           // Adaptive TDEE Calibration Card
           '<div class="card" id="adaptive-tdee-card">' +
@@ -1704,7 +1716,7 @@
       (w.exercises || []).forEach(function (item) {
         if (item.exerciseId !== exerciseId) return;
         (item.sets || []).forEach(function (s) {
-          if (!s.done) return;
+          if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
           const wt = Number(s.weight) || 0;
           const rp = Number(s.reps) || 0;
           if (wt <= 0 || rp <= 0) return;
@@ -1804,7 +1816,33 @@
       modifiers.push('恢复微调 -5%');
     }
 
-    const totalMod = safeClamp(injMod * postureMod * recoveryMod, 0.65, 1.0);
+    // 4. Mesocycle & Auto-Deload modulator
+    let mesoMod = 1.0;
+    if (g.FitCraftPro && g.FitCraftPro.computeMesocycleStatus && ctx.appState && ctx.appState.mesocycle && ctx.appState.mesocycle.enabled) {
+      const meso = g.FitCraftPro.computeMesocycleStatus(ctx);
+      if (meso.isDeload) {
+        mesoMod = 0.80;
+        modifiers.push('周期减载 -20%');
+      } else if (meso.weightMult < 1) {
+        mesoMod = meso.weightMult;
+        modifiers.push('周期适应 ' + Math.round((meso.weightMult - 1) * 100) + '%');
+      } else if (meso.weightMult > 1 && injMod === 1.0 && recoveryMod === 1.0) {
+        mesoMod = meso.weightMult;
+        modifiers.push('峰值冲击 +2.5%');
+      }
+    }
+
+    // 5. Female Cycle Adaptive modulator
+    let cycleMod = 1.0;
+    if (g.FitCraftPro && g.FitCraftPro.computeCyclePhase && ctx.appState && ctx.appState.cycleMode && ctx.appState.cycleMode.enabled && ctx.appState.cycleMode.autoAdjustWeights) {
+      const cyc = g.FitCraftPro.computeCyclePhase(ctx.appState.cycleMode, ctx.getLocalDateStr ? ctx.getLocalDateStr() : undefined);
+      if (cyc.weightMult < 1) {
+        cycleMod = cyc.weightMult;
+        modifiers.push(cyc.shortLabel + '护航 ' + Math.round((cyc.weightMult - 1) * 100) + '%');
+      }
+    }
+
+    const totalMod = safeClamp(injMod * postureMod * recoveryMod * mesoMod * cycleMod, 0.55, 1.05);
     const weight = roundToGymIncrement(base1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
     const assessmentWeight = roundToGymIncrement(assess1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
 
