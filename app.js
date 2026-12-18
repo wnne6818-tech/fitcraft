@@ -798,6 +798,7 @@
           running: false,
           totalSec: 90,
           remainSec: 90,
+          endAt: 0,
           autoStartOnSet: true,
           vibrateEnabled: true,
           modeLabel: '组间休息倒计时',
@@ -818,7 +819,8 @@
           note: ''
         },
         barbellTool: { targetKg: 60, barKg: 20, exIdx: -1 },
-        editingWorkoutId: ''
+        editingWorkoutId: '',
+        editingFoodEntryId: ''
       };
 
       function persistState(opts) {
@@ -4806,20 +4808,49 @@
           const headerTxt = document.getElementById('header-timer-text');
           const startBtn = document.getElementById('btn-timer-start-pause');
           const vibBtn = document.getElementById('btn-timer-vibrate');
-          if (uiState.timer.visible) bar.classList.remove('hidden');
-          else bar.classList.add('hidden');
-          if (uiState.timer.finished) bar.classList.add('finished');
-          else bar.classList.remove('finished');
+          const progFill = document.getElementById('timer-progress-fill');
+          if (bar) {
+            if (uiState.timer.visible) bar.classList.remove('hidden');
+            else bar.classList.add('hidden');
+            if (uiState.timer.finished) bar.classList.add('finished');
+            else bar.classList.remove('finished');
+          }
           const formatted = formatMMSS(uiState.timer.remainSec);
-          disp.textContent = formatted;
+          if (disp) disp.textContent = formatted;
           if (modeLabel) modeLabel.textContent = uiState.timer.modeLabel || '组间休息倒计时';
-          headerTxt.textContent = uiState.timer.running ? formatted : '计时器';
-          startBtn.textContent = uiState.timer.running ? '暂停' : (uiState.timer.remainSec === 0 ? '重来' : '开始');
+          if (headerTxt) headerTxt.textContent = uiState.timer.running ? formatted : '计时器';
+          if (startBtn) startBtn.textContent = uiState.timer.running ? '暂停' : (uiState.timer.remainSec === 0 ? '重来' : '开始');
+          if (progFill) {
+            const pct = clamp(Math.round((Math.max(0, uiState.timer.remainSec) / Math.max(1, Number(uiState.timer.totalSec) || 90)) * 100), 0, 100);
+            progFill.style.width = pct + '%';
+          }
           if (vibBtn) {
             vibBtn.textContent = uiState.timer.vibrateEnabled ? '震动:开' : '震动:关';
             vibBtn.classList.toggle('btn-primary', !!uiState.timer.vibrateEnabled);
             vibBtn.classList.toggle('btn-secondary', !uiState.timer.vibrateEnabled);
           }
+        },
+        tick() {
+          if (!uiState.timer.running) return;
+          const nextRemain = Math.max(0, Math.ceil(((uiState.timer.endAt || Date.now()) - Date.now()) / 1000));
+          uiState.timer.remainSec = nextRemain;
+          if (nextRemain <= 0) {
+            uiState.timer.remainSec = 0;
+            uiState.timer.running = false;
+            uiState.timer.finished = true;
+            uiState.timer.endAt = 0;
+            if (uiState.timer.intervalId) {
+              clearInterval(uiState.timer.intervalId);
+              uiState.timer.intervalId = null;
+            }
+            playTimerChime();
+            triggerTimerVibration([240, 120, 240, 120, 360]);
+            const doneMsg = (uiState.timer.modeLabel && uiState.timer.modeLabel.indexOf('拉伸') !== -1)
+              ? '拉伸/热身计时结束！可换边或进入下一动作'
+              : '休息结束！准备下一组动作';
+            showToast(doneMsg);
+          }
+          this.syncDOM();
         },
         start(seconds, label) {
           unlockTimerAudio();
@@ -4836,28 +4867,19 @@
           uiState.timer.finished = false;
           if (uiState.timer.intervalId) clearInterval(uiState.timer.intervalId);
           uiState.timer.running = true;
+          uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
           uiState.timer.intervalId = setInterval(function () {
-            uiState.timer.remainSec--;
-            if (uiState.timer.remainSec <= 0) {
-              uiState.timer.remainSec = 0;
-              uiState.timer.running = false;
-              uiState.timer.finished = true;
-              clearInterval(uiState.timer.intervalId);
-              uiState.timer.intervalId = null;
-              playTimerChime();
-              triggerTimerVibration([240, 120, 240, 120, 360]);
-              const doneMsg = (uiState.timer.modeLabel && uiState.timer.modeLabel.indexOf('拉伸') !== -1)
-                ? '拉伸/热身计时结束！可换边或进入下一动作'
-                : '休息结束！准备下一组动作';
-              showToast(doneMsg);
-            }
-            RestTimer.syncDOM();
-          }, 1000);
+            RestTimer.tick();
+          }, 500);
           this.syncDOM();
         },
         pause() {
           stopTimerVibration();
+          if (uiState.timer.running && uiState.timer.endAt > 0) {
+            uiState.timer.remainSec = Math.max(0, Math.ceil((uiState.timer.endAt - Date.now()) / 1000));
+          }
           uiState.timer.running = false;
+          uiState.timer.endAt = 0;
           if (uiState.timer.intervalId) {
             clearInterval(uiState.timer.intervalId);
             uiState.timer.intervalId = null;
@@ -4868,10 +4890,17 @@
           this.pause();
           uiState.timer.finished = false;
           uiState.timer.remainSec = uiState.timer.totalSec;
+          uiState.timer.endAt = 0;
           this.syncDOM();
         },
         adjust(delta) {
-          uiState.timer.remainSec = Math.max(5, uiState.timer.remainSec + delta);
+          const curRem = (uiState.timer.running && uiState.timer.endAt > 0)
+            ? Math.max(0, Math.ceil((uiState.timer.endAt - Date.now()) / 1000))
+            : uiState.timer.remainSec;
+          uiState.timer.remainSec = Math.max(5, curRem + delta);
+          if (uiState.timer.running) {
+            uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
+          }
           uiState.timer.totalSec = Math.max(uiState.timer.totalSec, uiState.timer.remainSec);
           uiState.timer.finished = false;
           this.syncDOM();
@@ -5673,9 +5702,14 @@
                     '<button type="button" class="btn btn-xs btn-primary" data-water-delta="250">+250ml</button>' +
                   '</div>' +
                 '</div>' +
-                '<div class="grid grid-2 mt-2" style="gap:8px">' +
+                '<div class="grid grid-2 kpi-grid-2 mt-2" style="gap:8px">' +
                   '<div class="form-group"><label class="form-label" for="dash-steps">今日步数</label><input id="dash-steps" type="number" min="0" step="500" class="input input-sm tabular" value="' + (habit.steps || 0) + '"/></div>' +
                   '<div class="form-group"><label class="form-label" for="dash-sleep">睡眠(h)</label><input id="dash-sleep" type="number" min="0" max="16" step="0.5" class="input input-sm tabular" value="' + (habit.sleepHours || 0) + '"/></div>' +
+                '</div>' +
+                '<div class="mt-2 flex items-center gap-2">' +
+                  '<span class="fs-12 text-muted" style="white-space:nowrap;">体重(kg)</span>' +
+                  '<input id="dash-quick-weight-input" type="number" min="25" max="250" step="0.1" class="input input-sm tabular" style="flex:1;min-width:68px;" value="' + ((appState.profile && appState.profile.weight) || 70) + '"/>' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-dash-quick-weight">快录</button>' +
                 '</div>' +
                 '<div class="mt-2 flex items-center justify-between gap-2">' +
                   '<span class="fs-12 text-muted">推荐今晚 ' + sleepRec.recommendedBedtime + ' 上床</span>' +
@@ -5792,7 +5826,7 @@
                     '<div><h3 class="card-title">个人身体参数与减脂/增肌目标</h3><p class="card-sub">修改任意数值将实时重算 BMR、TDEE 与营养素配比</p></div>' +
                     '<button type="button" class="btn btn-sm btn-primary" id="btn-apply-calc">应用为我的每日目标</button>' +
                   '</div>' +
-                  '<div class="grid grid-3" style="gap:12px">' +
+                  '<div class="grid grid-3 kpi-grid-2" style="gap:12px">' +
                     '<div class="form-group"><label class="form-label" for="calc-gender">性别</label>' +
                       '<select id="calc-gender" class="select">' +
                         '<option value="male"' + (preview.gender === 'male' ? ' selected' : '') + '>男性</option>' +
@@ -5889,7 +5923,7 @@
                   '<div class="card-header">' +
                     '<div><h3 class="card-title">1RM 最大力量与训练配重推算器</h3><p class="card-sub">输入任意一组力竭/近力竭重量与次数，估算极限力量与推荐配重</p></div>' +
                   '</div>' +
-                  '<div class="grid grid-2" style="gap:10px">' +
+                  '<div class="grid grid-2 kpi-grid-2" style="gap:10px">' +
                     '<div class="form-group"><label class="form-label" for="rm-weight">完成重量 (kg)</label><input id="rm-weight" type="number" min="2" max="400" step="2.5" value="' + escapeHtml(uiState.rmWeight) + '" class="input tabular"/></div>' +
                     '<div class="form-group"><label class="form-label" for="rm-reps">完成次数 (1-15次)</label><input id="rm-reps" type="number" min="1" max="20" step="1" value="' + escapeHtml(uiState.rmReps) + '" class="input tabular"/></div>' +
                   '</div>' +
@@ -6420,7 +6454,7 @@
             '</div>' +
             '<div class="fs-12 text-muted mb-3">强度说明：' + escapeHtml(intObj.desc) + '</div>' +
 
-            '<div class="grid grid-4" style="gap:10px">' +
+            '<div class="grid grid-4 kpi-grid-2" style="gap:10px">' +
               '<div class="form-group"><label class="form-label" for="cardio-date">打卡日期</label><input id="cardio-date" type="date" class="input input-sm tabular" value="' + escapeHtml(d.date || getLocalDateStr()) + '"/></div>' +
               '<div class="form-group"><label class="form-label" for="cardio-minutes">运动时长 (分钟)</label><input id="cardio-minutes" type="number" min="1" max="480" step="5" class="input input-sm tabular" value="' + (Number(d.minutes) || 60) + '"/></div>' +
               '<div class="form-group"><label class="form-label" for="cardio-distance">距离 (km，选填)</label><input id="cardio-distance" type="number" min="0" max="300" step="0.1" placeholder="如 5.2" class="input input-sm tabular" value="' + escapeHtml(d.distanceKm || '') + '"/></div>' +
@@ -6515,6 +6549,11 @@
           const doneSetsCount = aw.exercises.reduce(function (s, item) {
             return s + item.sets.filter(function (x) { return x.done; }).length;
           }, 0);
+          const totalSetsAll = aw.exercises.reduce(function (s, item) {
+            return s + (item.sets ? item.sets.length : 0);
+          }, 0);
+          const donePct = totalSetsAll > 0 ? clamp(Math.round((doneSetsCount / totalSetsAll) * 100), 0, 100) : 0;
+          const isMob = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
           const totalVol = Math.round(aw.exercises.reduce(function (s, item) {
             return s + item.sets.reduce(function (ss, st) {
               return st.done ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
@@ -6538,6 +6577,12 @@
                 '<div style="flex:1;min-width:200px">' +
                   '<input id="active-workout-title" type="text" class="input fw-600" value="' + escapeHtml(aw.title) + '" style="max-width:340px;"/>' +
                   '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 已完成 ' + doneSetsCount + ' 组 · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
+                  (totalSetsAll > 0
+                    ? '<div class="mt-2">' +
+                        '<div class="flex justify-between fs-12 tabular mb-1"><span class="text-muted">组数完成进度</span><span class="fw-600 text-primary">' + doneSetsCount + ' / ' + totalSetsAll + ' 组 (' + donePct + '%)</span></div>' +
+                        '<div class="progress-track"><div class="progress-fill" style="width:' + donePct + '%;background:var(--primary);"></div></div>' +
+                      '</div>'
+                    : '') +
                 '</div>' +
                 '<div class="flex flex-wrap items-center gap-2">' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-recalc-aw-weights">⚖️ 按体重/评估重算重量</button>' +
@@ -6556,8 +6601,13 @@
                     '</div>' +
                   '</div>'
                 : '') +
-              '<div class="mb-3">' + renderMobilityGuidePanel(awMobilityCtx) + '</div>' +
-              '<div class="mb-3">' + renderContextGlossaryPanel('训练中名词速查', '点击弹窗随时查阅，不影响当前打卡进度', getContextGlossaryTermIds('workout', plan, todayPlan)) + '</div>' +
+              '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
+                '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
+                '<div class="fold-panel-body space-y-3">' +
+                  '<div>' + renderMobilityGuidePanel(awMobilityCtx) + '</div>' +
+                  '<div>' + renderContextGlossaryPanel('训练中名词速查', '点击弹窗随时查阅，不影响当前打卡进度', getContextGlossaryTermIds('workout', plan, todayPlan)) + '</div>' +
+                '</div>' +
+              '</details>' +
 
               '<div class="space-y-3">' +
                 (aw.exercises.length === 0
@@ -6588,6 +6638,7 @@
                               (item.coachCue ? '<div class="fs-12 text-primary mt-1" style="line-height:1.45;">动作要点：' + escapeHtml(item.coachCue) + '</div>' : '') +
                             '</div>' +
                             '<div class="flex flex-wrap gap-1">' +
+                              '<button type="button" class="btn btn-xs btn-secondary" data-swap-aw-ex="' + exIdx + '">🔄 换平替</button>' +
                               ((ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq')
                                 ? '<button type="button" class="btn btn-xs btn-secondary" data-recalc-ex-weight="' + exIdx + '">重算重量</button>'
                                 : '') +
@@ -6600,23 +6651,32 @@
                             '</div>' +
                           '</div>' +
                           '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
-                            '<table><thead><tr><th>组</th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th>预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
+                            '<table class="workout-sets-table"><thead><tr><th>组</th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th class="col-e1rm">预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
                               item.sets.map(function (st, sIdx) {
                                 const e1rm = CalcEngine.estimate1RM(st.weight, st.reps).avg;
                                 return '<tr style="' + (st.done ? 'background:var(--accent);' : '') + '">' +
                                   '<td class="tabular fw-600">' + (sIdx + 1) + '</td>' +
-                                  '<td><input type="number" min="0" step="0.5" class="input input-sm tabular" style="width:76px" data-set-field="weight" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.weight + '"/></td>' +
-                                  '<td><input type="number" min="0" step="1" class="input input-sm tabular" style="width:66px" data-set-field="reps" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.reps + '"/></td>' +
-                                  '<td><input type="number" min="5" max="10" step="0.5" class="input input-sm tabular" style="width:62px" data-set-field="rpe" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + (st.rpe || 8) + '"/></td>' +
-                                  '<td class="tabular fs-12 text-muted">' + (e1rm > 0 ? e1rm + 'kg' : '--') + '</td>' +
-                                  '<td><input type="checkbox" style="width:18px;height:18px;cursor:pointer;" data-toggle-set-done="' + exIdx + ':' + sIdx + '"' + (st.done ? ' checked' : '') + '/></td>' +
+                                  '<td><input type="number" min="0" step="0.5" class="input input-sm tabular set-num-input" style="width:76px" data-set-field="weight" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.weight + '"/></td>' +
+                                  '<td><input type="number" min="0" step="1" class="input input-sm tabular set-num-input" style="width:66px" data-set-field="reps" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.reps + '"/></td>' +
+                                  '<td><input type="number" min="5" max="10" step="0.5" class="input input-sm tabular set-num-input" style="width:62px" data-set-field="rpe" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + (st.rpe || 8) + '"/></td>' +
+                                  '<td class="col-e1rm tabular fs-12 text-muted">' + (e1rm > 0 ? e1rm + 'kg' : '--') + '</td>' +
+                                  '<td><input type="checkbox" class="set-done-chk" style="width:18px;height:18px;cursor:pointer;" data-toggle-set-done="' + exIdx + ':' + sIdx + '"' + (st.done ? ' checked' : '') + '/></td>' +
                                   '<td><button type="button" class="btn btn-xs btn-secondary" data-del-set="' + exIdx + ':' + sIdx + '">×</button></td>' +
                                 '</tr>';
                               }).join('') +
                             '</tbody></table>' +
                           '</div>' +
-                          '<div class="mt-2 flex justify-between items-center">' +
-                            '<button type="button" class="btn btn-xs btn-secondary" data-add-set="' + exIdx + '">+ 加一组</button>' +
+                          '<div class="mt-2 flex flex-wrap justify-between items-center gap-2">' +
+                            '<div class="flex flex-wrap gap-1">' +
+                              '<button type="button" class="btn btn-xs btn-secondary" data-add-set="' + exIdx + '">+ 加一组</button>' +
+                              ((ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq')
+                                ? '<button type="button" class="btn btn-xs btn-secondary" data-step-aw-ex="' + exIdx + ':-1">-步进</button>' +
+                                  '<button type="button" class="btn btn-xs btn-secondary" data-step-aw-ex="' + exIdx + ':1">+步进</button>'
+                                : '') +
+                              (item.sets.length > 1
+                                ? '<button type="button" class="btn btn-xs btn-secondary" data-sync-sets-first="' + exIdx + '">同首组</button>'
+                                : '') +
+                            '</div>' +
                             '<button type="button" class="btn btn-xs btn-secondary" data-start-rest="' + (ex.restSec || 90) + '">开始休息 (' + (ex.restSec || 90) + 's)</button>' +
                           '</div>' +
                         '</div>'
@@ -6657,6 +6717,10 @@
                       }).join('') + '</div>'
                     : '') +
                 '</div>' +
+              '</div>' +
+              '<div class="form-group mt-3">' +
+                '<label class="form-label" for="active-workout-note">本次训练笔记 / 体感反馈（保存后自动归档到历史记录）</label>' +
+                '<input id="active-workout-note" type="text" class="input input-sm" placeholder="如：今日卧推肩部很稳、最后一组力竭、下次加重 2.5kg..." value="' + escapeHtml(aw.note || '') + '"/>' +
               '</div>' +
             '</div>';
         }
@@ -6878,6 +6942,7 @@
           : null;
         const topDietPlans = dietRec.ranked.slice(0, 3);
         const regionOrder = ['northeast', 'northwest', 'north', 'east', 'central', 'southwest', 'south', 'fitness'];
+        const isMob = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
 
         return (
           '<div class="space-y-4">' +
@@ -6892,13 +6957,14 @@
                 '</div>' +
                 '<div class="flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-open-photo-food">拍照识图记一餐</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-jump-food-adder">+ 极速添食 ↓</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-yesterday">复制昨日饮食</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-nhc-guide">卫健委食养指南 &amp; 辨证交换表</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-meal-templates">卫健委四季食谱库 (' + MEAL_TEMPLATES.length + '套)</button>' +
                 '</div>' +
               '</div>' +
 
-              '<div class="grid grid-4 mt-3" style="gap:10px">' +
+              '<div class="grid grid-4 kpi-grid-2 mt-3" style="gap:10px">' +
                 '<div class="p-2" style="background:var(--secondary);padding:10px 12px;border-radius:8px;">' +
                   '<div class="fs-12 text-muted">已摄入 / 预算</div>' +
                   '<div class="fs-20 fw-700 tabular">' + summary.kcal + ' / ' + targets.targetCalories + ' <span class="fs-12 fw-600">kcal</span></div>' +
@@ -6923,19 +6989,20 @@
             '</div>' +
 
             // Smart Diet Plan Recommender Card
-            '<div class="card">' +
-              '<div class="card-header">' +
-                '<div>' +
-                  '<h3 class="card-title">智能饮食方案推荐</h3>' +
-                  '<p class="card-sub">基于个人身体参数（' + genderLabel + ' · ' + prof.weight + 'kg → ' + prof.targetWeight + 'kg · ' + escapeHtml(goalLabel) + ' · ' + (isTrainDay ? '训练日' : '休息日') + '预算 ' + targets.targetCalories + ' kcal / 蛋白 ' + targets.proteinG + 'g）结合地区口味与加餐策略自动匹配</p>' +
+            '<details class="fold-panel" style="background:var(--card);border-radius:12px;"' + (isMob ? '' : ' open') + '>' +
+              '<summary>' +
+                '<span>🥗 智能饮食方案推荐' + (topDietPlans[0] ? '（首推：' + escapeHtml(topDietPlans[0].tpl.name.split('（')[0]) + ' · ' + topDietPlans[0].adapted.totals.kcal + ' kcal）' : '') + '</span>' +
+              '</summary>' +
+              '<div class="fold-panel-body">' +
+                '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                  '<p class="card-sub" style="margin:0;">基于个人身体参数（' + genderLabel + ' · ' + prof.weight + 'kg → ' + prof.targetWeight + 'kg · ' + escapeHtml(goalLabel) + ' · ' + (isTrainDay ? '训练日' : '休息日') + '预算 ' + targets.targetCalories + ' kcal / 蛋白 ' + targets.proteinG + 'g）结合地区口味与加餐策略自动匹配</p>' +
+                  '<div class="flex flex-wrap items-center gap-2">' +
+                    (activeDietTpl ? '<button type="button" class="btn btn-xs btn-secondary" data-preview-diet-tpl="' + activeDietTpl.id + '">常用方案：' + escapeHtml(activeDietTpl.name.split('（')[0]) + '</button>' : '') +
+                    '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">调整身体参数</button>' +
+                  '</div>' +
                 '</div>' +
-                '<div class="flex flex-wrap items-center gap-2">' +
-                  (activeDietTpl ? '<button type="button" class="btn btn-xs btn-secondary" data-preview-diet-tpl="' + activeDietTpl.id + '">常用方案：' + escapeHtml(activeDietTpl.name.split('（')[0]) + '</button>' : '') +
-                  '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">调整身体参数</button>' +
-                '</div>' +
-              '</div>' +
 
-              '<div class="grid grid-4" style="gap:10px">' +
+                '<div class="grid grid-4 kpi-grid-2" style="gap:10px">' +
                 '<div class="form-group">' +
                   '<label class="form-label" for="diet-region">1. 地区饮食习惯</label>' +
                   '<select id="diet-region" class="select">' +
@@ -7052,7 +7119,8 @@
                   }).join('') +
                 '</div>' +
               '</div>' +
-            '</div>' +
+              '</div>' +
+            '</details>' +
 
             '<div class="split-layout">' +
               // Left: Favorite Meals + 4 Meals Ledger
@@ -7120,14 +7188,14 @@
                       '</div>' +
                       (mealEntries.length === 0
                         ? '<div class="fs-12 text-muted">暂无记录，可从右侧快速添加食物</div>'
-                        : '<div class="table-wrap"><table><thead><tr><th>食物</th><th>份量</th><th>热量</th><th>P / C / F (g)</th><th></th></tr></thead><tbody>' +
+                        : '<div class="table-wrap"><table class="meal-ledger-table"><thead><tr><th>食物</th><th>份量</th><th>热量</th><th class="col-macros">P / C / F (g)</th><th></th></tr></thead><tbody>' +
                             mealEntries.map(function (e) {
                               const m = getEntryMacros(e);
                               return '<tr>' +
-                                '<td>' + escapeHtml(m.name) + '</td>' +
-                                '<td class="tabular">' + e.grams + 'g</td>' +
+                                '<td><div>' + escapeHtml(m.name) + '</div><div class="mobile-macro-sub tabular">P ' + m.p + ' · C ' + m.c + ' · F ' + m.f + '</div></td>' +
+                                '<td><button type="button" class="btn btn-xs btn-secondary tabular" data-edit-food-entry="' + e.id + '" title="点击修改克重">' + e.grams + 'g ✎</button></td>' +
                                 '<td class="tabular fw-600">' + m.kcal + '</td>' +
-                                '<td class="tabular fs-12 text-muted">' + m.p + ' / ' + m.c + ' / ' + m.f + '</td>' +
+                                '<td class="col-macros tabular fs-12 text-muted">' + m.p + ' / ' + m.c + ' / ' + m.f + '</td>' +
                                 '<td><button type="button" class="btn btn-xs btn-danger" data-del-food-entry="' + e.id + '">删</button></td>' +
                               '</tr>';
                             }).join('') +
@@ -7163,6 +7231,20 @@
                     '<button type="button" class="pill' + (addMode === 'category' ? ' active' : '') + '" data-food-add-mode="category">📂 按分类浏览</button>' +
                     '<button type="button" class="pill' + (addMode === 'custom' ? ' active' : '') + '" data-food-add-mode="custom">✏️ 自定义食物</button>' +
                   '</div>' +
+                  (function () {
+                    const recents = getRecentFrequentFoods(8);
+                    if (!recents.length) return '';
+                    return (
+                      '<div class="mb-2" style="padding:7px 9px;border-radius:8px;background:var(--secondary);">' +
+                        '<div class="fs-12 text-muted mb-1">🕒 最近常吃（点击 1 键按上次份量记入当前餐次）</div>' +
+                        '<div class="pill-row pill-wrap" style="gap:6px;">' +
+                          recents.map(function (r) {
+                            return '<button type="button" class="pill" style="padding:4px 9px;font-size:12px;" data-quick-log-food="' + escapeHtml(r.food.id) + '" data-quick-log-grams="' + r.lastGrams + '">+ ' + escapeHtml(r.food.name) + ' · ' + r.lastGrams + 'g</button>';
+                          }).join('') +
+                        '</div>' +
+                      '</div>'
+                    );
+                  })() +
 
                   (addMode === 'search'
                     ? '<div class="form-group mb-2">' +
@@ -7279,7 +7361,7 @@
         return (
           '<div class="space-y-4">' +
             // 1. 4 KPI Cards
-            '<div class="grid grid-4">' +
+            '<div class="grid grid-4 kpi-grid-2">' +
               '<div class="card">' +
                 '<div class="flex justify-between items-center">' +
                   '<div class="fs-12 text-muted">最近一次睡眠时长</div>' +
@@ -7330,7 +7412,7 @@
                   '<div class="form-group"><label class="form-label" for="sleep-bedtime">昨晚入睡时间</label><input id="sleep-bedtime" type="time" class="input tabular" value="' + escapeHtml(draft.bedtime) + '"/></div>' +
                   '<div class="form-group"><label class="form-label" for="sleep-waketime">今早起床时间</label><input id="sleep-waketime" type="time" class="input tabular" value="' + escapeHtml(draft.wakeTime) + '"/></div>' +
                 '</div>' +
-                '<div class="grid grid-4 mt-2" style="gap:10px">' +
+                '<div class="grid grid-4 kpi-grid-2 mt-2" style="gap:10px">' +
                   '<div class="form-group"><label class="form-label" for="sleep-quality">睡眠质量</label>' +
                     '<select id="sleep-quality" class="select">' +
                       '<option value="5"' + (Number(draft.quality) === 5 ? ' selected' : '') + '>5★ 深度好眠</option>' +
@@ -7535,7 +7617,7 @@
         return (
           '<div class="space-y-4">' +
             // Open-source reference & summary KPI row
-            '<div class="grid grid-4">' +
+            '<div class="grid grid-4 kpi-grid-2">' +
               '<div class="card">' +
                 '<div class="flex justify-between items-center">' +
                   '<div class="fs-12 text-muted">当前体态综合评分</div>' +
@@ -7811,7 +7893,7 @@
                 '<div class="card-header">' +
                   '<div><h3 class="card-title">体重与身体围度打卡</h3><p class="card-sub">建议每天早晨空腹、排便后测量，7日均线比单日数字更准确</p></div>' +
                 '</div>' +
-                '<div class="grid grid-4" style="gap:10px">' +
+                '<div class="grid grid-4 kpi-grid-2" style="gap:10px">' +
                   '<div class="form-group"><label class="form-label" for="body-date">日期</label><input id="body-date" type="date" class="input tabular" value="' + today + '"/></div>' +
                   '<div class="form-group"><label class="form-label" for="body-weight">空腹体重 (kg)*</label><input id="body-weight" type="number" min="30" max="200" step="0.1" class="input tabular" value="' + (latest.weight || appState.profile.weight) + '"/></div>' +
                   '<div class="form-group"><label class="form-label" for="body-bf">体脂率 (%)</label><input id="body-bf" type="number" min="4" max="60" step="0.1" class="input tabular" value="' + (latest.bodyFat || '') + '"/></div>' +
@@ -8080,6 +8162,151 @@
         showToast('已一键载入「' + (wk.title || '历史训练') + '」所有动作与参考负重，可直接打卡！');
       }
 
+      const TAB_SHORT_LABELS = {
+        dashboard: '总览',
+        insights: '复盘与恢复',
+        calculator: '热量与评估',
+        plans: '方案推荐',
+        exercises: '动作百科',
+        workout: '训练打卡',
+        nutrition: '饮食账本',
+        sleep: '睡眠恢复',
+        posture: '体态评估',
+        body: '维度与备份'
+      };
+
+      function getRecentFrequentFoods(limit) {
+        const today = getLocalDateStr();
+        const cutoff = addDaysStr(today, -13);
+        const counts = Object.create(null);
+        const logs = appState.nutritionLogs || {};
+        Object.keys(logs).forEach(function (dStr) {
+          if (dStr < cutoff || dStr > today) return;
+          (logs[dStr] || []).forEach(function (entry) {
+            const fd = findFoodById(entry.foodId);
+            if (!fd) return;
+            if (!counts[fd.id]) {
+              counts[fd.id] = { food: fd, count: 0, lastDate: dStr, lastGrams: Number(entry.grams) || 100 };
+            }
+            counts[fd.id].count += 1;
+            if (dStr >= counts[fd.id].lastDate) {
+              counts[fd.id].lastDate = dStr;
+              counts[fd.id].lastGrams = Number(entry.grams) || counts[fd.id].lastGrams;
+            }
+          });
+        });
+        return Object.keys(counts).map(function (k) { return counts[k]; }).sort(function (a, b) {
+          if (b.count !== a.count) return b.count - a.count;
+          return b.lastDate.localeCompare(a.lastDate);
+        }).slice(0, limit || 8);
+      }
+
+      function openSwapExerciseModal(exIdx) {
+        const aw = appState.activeWorkout;
+        const item = aw && aw.exercises && aw.exercises[exIdx];
+        const ex = item && EXERCISE_MAP[item.exerciseId];
+        if (!ex) return;
+        const wCtx = buildInsightsContext();
+        const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
+        const repBase = (item.sets && item.sets[0] && item.sets[0].reps) || parseInt(String(ex.defaultReps), 10) || 10;
+        const rpeBase = (item.sets && item.sets[0] && item.sets[0].rpe) || 8;
+
+        const candidates = [];
+        const seenIds = Object.create(null);
+        seenIds[ex.id] = true;
+        const pushCand = function (candEx, tagLabel) {
+          if (!candEx || seenIds[candEx.id]) return;
+          seenIds[candEx.id] = true;
+          candidates.push({ ex: candEx, tag: tagLabel });
+        };
+
+        if (ex.alternatives) {
+          if (ex.alternatives.easier && EXERCISE_MAP[ex.alternatives.easier]) {
+            pushCand(EXERCISE_MAP[ex.alternatives.easier], '同部位降阶/护关节');
+          }
+          if (ex.alternatives.harder && EXERCISE_MAP[ex.alternatives.harder]) {
+            pushCand(EXERCISE_MAP[ex.alternatives.harder], '同部位进阶替代');
+          }
+        }
+        const sameMuscleDiffEquip = EXERCISES.filter(function (c) {
+          return c.muscle === ex.muscle && c.id !== ex.id && c.equipment !== ex.equipment;
+        });
+        const sameMuscleAny = EXERCISES.filter(function (c) {
+          return c.muscle === ex.muscle && c.id !== ex.id;
+        });
+        sameMuscleDiffEquip.concat(sameMuscleAny).forEach(function (c) {
+          if (candidates.length >= 6) return;
+          pushCand(c, (EQUIP_LABELS[c.equipment] || c.equipment) + '平替');
+        });
+
+        const listHtml = candidates.length === 0
+          ? '<div class="fs-13 text-muted" style="padding:18px;text-align:center;">暂无可直接替换的同肌群动作，可直接上方添加新动作。</div>'
+          : '<div class="space-y-2">' +
+              candidates.map(function (c) {
+                const rec = INSIGHTS.recommendExerciseWeight
+                  ? INSIGHTS.recommendExerciseWeight(wCtx, c.ex.id, repBase, rpeBase, { assessmentCtx: assessCtx, preferHistory: true })
+                  : { weight: (c.ex.equipment === 'bodyweight' ? 0 : 20), unit: '配重' };
+                const wtText = rec.weight > 0 ? ('推荐 ' + rec.weight + 'kg（' + rec.unit + '）') : '徒手自重';
+                return (
+                  '<div class="card" style="padding:10px 12px;background:var(--secondary);">' +
+                    '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                      '<div style="min-width:0;flex:1;">' +
+                        '<div class="flex flex-wrap items-center gap-1">' +
+                          '<span class="badge badge-primary">' + escapeHtml(c.tag) + '</span>' +
+                          '<strong class="fs-13">' + escapeHtml(c.ex.name) + '</strong>' +
+                        '</div>' +
+                        '<div class="fs-12 text-muted mt-1 tabular">' + escapeHtml(EQUIP_LABELS[c.ex.equipment] || '') + ' · ' + escapeHtml(wtText) + '</div>' +
+                      '</div>' +
+                      '<button type="button" class="btn btn-sm btn-primary" data-confirm-swap-ex="' + exIdx + ':' + escapeHtml(c.ex.id) + '">替换为此动作</button>' +
+                    '</div>' +
+                  '</div>'
+                );
+              }).join('') +
+            '</div>';
+
+        openModal(
+          '🔄 一键换平替动作',
+          '当前：' + ex.name + '（占位机器或关节不适时可快速切换同肌群动作并自动重算配重）',
+          listHtml
+        );
+      }
+
+      function openEditFoodEntryModal(eid) {
+        const dStr = uiState.nutritionDate;
+        const list = appState.nutritionLogs[dStr] || [];
+        const entry = list.find(function (e) { return e.id === eid; });
+        if (!entry) return;
+        uiState.editingFoodEntryId = eid;
+        const curG = Math.max(1, Number(entry.grams) || 100);
+        const m = getEntryMacros(entry);
+
+        const bodyHtml =
+          '<div class="space-y-3">' +
+            '<div class="fs-14 fw-600">' + escapeHtml(m.name) + '</div>' +
+            '<div class="form-group">' +
+              '<label class="form-label" for="edit-food-grams-input">调整食用份量 (g / ml)</label>' +
+              '<input id="edit-food-grams-input" type="number" min="1" max="3000" step="5" class="input tabular" value="' + curG + '"/>' +
+            '</div>' +
+            '<div class="flex flex-wrap gap-2">' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-delta="-50">-50g</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-delta="-20">-20g</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-delta="20">+20g</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-delta="50">+50g</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-mult="0.5">×0.5半份</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-edit-grams-mult="1.5">×1.5加量</button>' +
+            '</div>' +
+            '<div class="card fs-13 tabular" id="edit-food-live-preview" style="background:var(--secondary);padding:10px 12px;">' +
+              '按 ' + curG + 'g 合计：<strong>' + m.kcal + ' kcal</strong> · 蛋白 ' + m.p + 'g / 碳水 ' + m.c + 'g / 脂肪 ' + m.f + 'g' +
+            '</div>' +
+            '<div class="flex justify-end gap-2">' +
+              '<button type="button" class="btn btn-secondary" id="btn-close-modal-inner">取消</button>' +
+              '<button type="button" class="btn btn-primary" id="btn-save-food-entry-grams">保存份量</button>' +
+            '</div>' +
+          '</div>';
+
+        openModal('修改食物克重', dStr + ' · ' + (MEAL_NAMES[entry.meal] || entry.meal), bodyHtml);
+      }
+
       function renderApp() {
         updateHeaderSummary();
         updateTopNotices();
@@ -8092,6 +8319,14 @@
           if (btn.getAttribute('data-tab') === uiState.activeTab) btn.classList.add('active');
           else btn.classList.remove('active');
         });
+        document.querySelectorAll('#mobile-more-drawer [data-tab]').forEach(function (btn) {
+          if (btn.getAttribute('data-tab') === uiState.activeTab) btn.classList.add('active');
+          else btn.classList.remove('active');
+        });
+        const mobPill = document.getElementById('mobile-active-page-pill');
+        if (mobPill) {
+          mobPill.textContent = TAB_SHORT_LABELS[uiState.activeTab] || '工作台';
+        }
         const moreBtn = document.getElementById('btn-mobile-more-nav');
         if (moreBtn) {
           if (['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1) moreBtn.classList.add('active');
@@ -8601,6 +8836,35 @@
           if (cardEl && cardEl.scrollIntoView) cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
+        if (target.id === 'btn-dash-quick-weight') {
+          const inp = document.getElementById('dash-quick-weight-input');
+          const wt = Number(inp && inp.value);
+          if (!wt || wt < 25 || wt > 250) {
+            showToast('请填写合理的体重数值 (25–250 kg)');
+            return;
+          }
+          const dStr = getLocalDateStr();
+          const rounded = round1(wt);
+          const existing = (appState.bodyLogs || []).find(function (b) { return b.date === dStr; }) || {};
+          const rec = Object.assign({
+            id: existing.id || ('b_' + Date.now()),
+            date: dStr,
+            bodyFat: existing.bodyFat || '',
+            waist: existing.waist || '',
+            hip: existing.hip || '',
+            chest: existing.chest || '',
+            arm: existing.arm || '',
+            thigh: existing.thigh || '',
+            note: existing.note || '总览快录'
+          }, { weight: rounded });
+          appState.bodyLogs = (appState.bodyLogs || []).filter(function (b) { return b.date !== dStr; });
+          appState.bodyLogs.push(rec);
+          appState.profile.weight = rounded;
+          persistState();
+          renderApp();
+          showToast('已记录今日空腹体重 ' + rounded + ' kg' + (appState.activeWorkout ? '（可在训练打卡点「重算重量」同步）' : ''));
+          return;
+        }
 
         // Calculator Apply
         if (target.id === 'btn-apply-calc') {
@@ -8608,7 +8872,7 @@
             appState.profile = Object.assign({}, appState.profile, uiState.calculatorPreview);
             persistState();
             renderApp();
-            showToast('已更新个人每日热量与三大营养素目标！');
+            showToast('已更新个人每日热量与三大营养素目标！' + (appState.activeWorkout ? '（可在训练打卡点「重算重量」同步）' : ''));
           } else {
             showToast('当前目标已是最新的设定');
           }
@@ -8999,6 +9263,88 @@
           }
           return;
         }
+        if (target.hasAttribute('data-step-aw-ex')) {
+          const parts = target.getAttribute('data-step-aw-ex').split(':');
+          const exIdx = Number(parts[0]), dir = Number(parts[1]) >= 0 ? 1 : -1;
+          const aw = appState.activeWorkout;
+          const item = aw && aw.exercises && aw.exercises[exIdx];
+          if (!item) return;
+          const ex = EXERCISE_MAP[item.exerciseId];
+          let changed = 0;
+          (item.sets || []).forEach(function (st) {
+            if (st.done) return;
+            const cur = Number(st.weight) || 0;
+            let step = 2.5;
+            if (ex && ex.equipment === 'dumbbell') step = (dir < 0 && cur <= 10) || (dir > 0 && cur < 10) ? 1 : 2;
+            else if (ex && ex.equipment === 'machine') step = (dir < 0 && cur <= 30) || (dir > 0 && cur < 30) ? 2.5 : 5;
+            const nextWt = Math.max(0, Math.round((cur + dir * step) * 100) / 100);
+            st.weight = nextWt;
+            changed++;
+          });
+          const firstUndone = (item.sets || []).find(function (s) { return !s.done; }) || (item.sets && item.sets[0]);
+          if (firstUndone) item.recommendedWeight = Number(firstUndone.weight) || 0;
+          persistState();
+          renderApp();
+          if (changed > 0 && firstUndone) {
+            showToast('未完成组已微调至 ' + firstUndone.weight + ' kg');
+          }
+          return;
+        }
+        if (target.hasAttribute('data-sync-sets-first')) {
+          const exIdx = Number(target.getAttribute('data-sync-sets-first'));
+          const aw = appState.activeWorkout;
+          const item = aw && aw.exercises && aw.exercises[exIdx];
+          if (!item || !item.sets || item.sets.length === 0) return;
+          const s0 = item.sets[0];
+          item.sets.forEach(function (st, idx) {
+            if (idx === 0 || st.done) return;
+            st.weight = s0.weight;
+            st.reps = s0.reps;
+          });
+          persistState();
+          renderApp();
+          showToast('已按第 1 组（' + s0.weight + 'kg × ' + s0.reps + '次）同步剩余未完成组');
+          return;
+        }
+        if (target.hasAttribute('data-swap-aw-ex')) {
+          openSwapExerciseModal(Number(target.getAttribute('data-swap-aw-ex')));
+          return;
+        }
+        if (target.hasAttribute('data-confirm-swap-ex')) {
+          const parts = target.getAttribute('data-confirm-swap-ex').split(':');
+          const exIdx = Number(parts[0]);
+          const newId = parts[1];
+          const aw = appState.activeWorkout;
+          const item = aw && aw.exercises && aw.exercises[exIdx];
+          const newEx = EXERCISE_MAP[newId];
+          if (!item || !newEx) { closeModal(); return; }
+          const wCtx = buildInsightsContext();
+          const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
+          const repBase = (item.sets && item.sets[0] && item.sets[0].reps) || parseInt(String(newEx.defaultReps), 10) || 10;
+          const rpeBase = (item.sets && item.sets[0] && item.sets[0].rpe) || 8;
+          const rec = INSIGHTS.recommendExerciseWeight
+            ? INSIGHTS.recommendExerciseWeight(wCtx, newId, repBase, rpeBase, { assessmentCtx: assessCtx, preferHistory: true })
+            : { weight: (newEx.equipment === 'bodyweight' ? 0 : 20), unit: '配重', source: 'assessment', modifiers: [], summary: '' };
+          item.exerciseId = newId;
+          item.coachCue = '';
+          item.recommendedWeight = rec.weight;
+          item.weightBasis = rec.summary;
+          item.weightUnit = rec.unit;
+          item.weightSource = rec.source;
+          item.weightModifiers = rec.modifiers;
+          (item.sets || []).forEach(function (st) {
+            if (st.done) return;
+            const recSt = INSIGHTS.recommendExerciseWeight
+              ? INSIGHTS.recommendExerciseWeight(wCtx, newId, st.reps || repBase, st.rpe || rpeBase, { assessmentCtx: assessCtx, preferHistory: true })
+              : rec;
+            st.weight = recSt.weight;
+          });
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('已替换为「' + newEx.name + '」' + (rec.weight > 0 ? (' · 自动配重 ' + rec.weight + 'kg（' + rec.unit + '）') : ' · 徒手自重'));
+          return;
+        }
         if (target.id === 'btn-finish-workout') {
           const aw = appState.activeWorkout;
           if (!aw) return;
@@ -9046,7 +9392,8 @@
             durationMin: durationMin,
             caloriesBurned: totalKcal,
             exercises: aw.exercises,
-            cardio: cardioList
+            cardio: cardioList,
+            note: (aw.note || '').trim()
           });
           appState.activeWorkout = null;
           uiState.timer.visible = false;
@@ -9447,6 +9794,50 @@
           showToast('已记录：' + food.name + ' ' + uiState.selectedFoodGrams + 'g');
           return;
         }
+        if (target.hasAttribute('data-edit-food-entry')) {
+          openEditFoodEntryModal(target.getAttribute('data-edit-food-entry'));
+          return;
+        }
+        if (target.hasAttribute('data-edit-grams-delta') || target.hasAttribute('data-edit-grams-mult')) {
+          const inp = document.getElementById('edit-food-grams-input');
+          if (!inp) return;
+          let g = Math.max(1, Number(inp.value) || 100);
+          if (target.hasAttribute('data-edit-grams-delta')) {
+            g = Math.max(1, Math.min(3000, Math.round(g + Number(target.getAttribute('data-edit-grams-delta')))));
+          } else {
+            const mult = Number(target.getAttribute('data-edit-grams-mult')) || 1;
+            g = Math.max(1, Math.min(3000, Math.round(g * mult)));
+          }
+          inp.value = String(g);
+          const list = appState.nutritionLogs[uiState.nutritionDate] || [];
+          const entry = list.find(function (e) { return e.id === uiState.editingFoodEntryId; });
+          const prevEl = document.getElementById('edit-food-live-preview');
+          if (entry && prevEl) {
+            const m = getEntryMacros(Object.assign({}, entry, { grams: g }));
+            prevEl.innerHTML = '按 ' + g + 'g 合计：<strong>' + m.kcal + ' kcal</strong> · 蛋白 ' + m.p + 'g / 碳水 ' + m.c + 'g / 脂肪 ' + m.f + 'g';
+          }
+          return;
+        }
+        if (target.id === 'btn-save-food-entry-grams') {
+          const dStr = uiState.nutritionDate;
+          const list = appState.nutritionLogs[dStr] || [];
+          const entry = list.find(function (e) { return e.id === uiState.editingFoodEntryId; });
+          const inp = document.getElementById('edit-food-grams-input');
+          if (!entry || !inp) { closeModal(); return; }
+          const nextG = Math.max(1, Math.min(3000, Math.round(Number(inp.value) || entry.grams || 100)));
+          entry.grams = nextG;
+          const m = getEntryMacros(entry);
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('已更新「' + m.name + '」份量为 ' + nextG + 'g（' + m.kcal + ' kcal）');
+          return;
+        }
+        if (target.id === 'btn-jump-food-adder') {
+          const cardEl = document.getElementById('food-adder-card');
+          if (cardEl && cardEl.scrollIntoView) cardEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
         if (target.hasAttribute('data-del-food-entry')) {
           const eid = target.getAttribute('data-del-food-entry');
           const dStr = uiState.nutritionDate;
@@ -9467,12 +9858,14 @@
           }
           if (!appState.nutritionLogs[dStr]) appState.nutritionLogs[dStr] = [];
           prevLogs.forEach(function (item, idx) {
-            appState.nutritionLogs[dStr].push({
+            const copied = {
               id: 'cp_' + Date.now() + '_' + idx,
               meal: item.meal,
               foodId: item.foodId,
               grams: item.grams
-            });
+            };
+            if (item.customFood) copied.customFood = Object.assign({}, item.customFood);
+            appState.nutritionLogs[dStr].push(copied);
           });
           persistState();
           renderApp();
@@ -10103,7 +10496,7 @@
           }
           persistState();
           renderApp();
-          showToast('已保存 ' + dStr + ' 身体记录并同步更新体重档案');
+          showToast('已保存 ' + dStr + ' 身体记录并同步更新体重档案' + (appState.activeWorkout ? '（可在训练打卡点「重算重量」同步）' : ''));
           return;
         }
         if (target.hasAttribute('data-del-body')) {
@@ -10859,6 +11252,22 @@
 
       document.addEventListener('input', function (ev) {
         const t = ev.target;
+        if (t.id === 'active-workout-note') {
+          if (appState.activeWorkout) appState.activeWorkout.note = t.value || '';
+          return;
+        }
+        if (t.id === 'edit-food-grams-input') {
+          const eid = uiState.editingFoodEntryId;
+          const list = appState.nutritionLogs[uiState.nutritionDate] || [];
+          const entry = list.find(function (e) { return e.id === eid; });
+          const prevEl = document.getElementById('edit-food-live-preview');
+          if (entry && prevEl) {
+            const gVal = Math.max(1, Number(t.value) || 0);
+            const m = getEntryMacros(Object.assign({}, entry, { grams: gVal }));
+            prevEl.innerHTML = '按 ' + gVal + 'g 合计：<strong>' + m.kcal + ' kcal</strong> · 蛋白 ' + m.p + 'g / 碳水 ' + m.c + 'g / 脂肪 ' + m.f + 'g';
+          }
+          return;
+        }
         if (t.id === 'posture-note') {
           uiState.posture.note = t.value || '';
           return;
@@ -11086,6 +11495,11 @@
       RestTimer.syncDOM();
       renderApp();
       CloudSync.initAutoListeners();
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden && uiState.timer && uiState.timer.running) {
+          RestTimer.tick();
+        }
+      });
       if (typeof navigator !== 'undefined' && navigator.serviceWorker && typeof location !== 'undefined' &&
           (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
         navigator.serviceWorker.register('./sw.js').catch(function () {});

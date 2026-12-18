@@ -843,13 +843,152 @@ th {
   padding: 16px 16px calc(18px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.22);
 }
+.mobile-only-pill {
+  display: none;
+}
+.mobile-macro-sub {
+  display: none;
+}
+.fold-panel {
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--secondary);
+  overflow: hidden;
+}
+.fold-panel > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  user-select: none;
+}
+.fold-panel > summary::-webkit-details-marker {
+  display: none;
+}
+.fold-panel > summary::after {
+  content: '▾';
+  font-size: 12px;
+  color: var(--muted-foreground);
+  transition: transform 0.18s ease;
+  flex-shrink: 0;
+}
+.fold-panel:not([open]) > summary::after {
+  transform: rotate(-90deg);
+}
+.fold-panel-body {
+  padding: 0 10px 10px;
+}
+.rest-timer-bar {
+  overflow: hidden;
+  padding-top: 12px;
+}
+.timer-progress-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: var(--secondary);
+  overflow: hidden;
+}
+.timer-progress-fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width 0.35s linear;
+}
 .mobile-more-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
+}
+.mobile-more-grid .btn {
+  min-height: 44px;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.mobile-more-grid .btn.active {
+  background: var(--accent);
+  color: var(--link);
+  border-color: var(--primary);
+  font-weight: 600;
 }
 @media (max-width: 768px) {
+  .nav-tabs,
+  #btn-install-pwa {
+    display: none !important;
+  }
+  .mobile-only-pill {
+    display: inline-flex;
+    font-size: 11px;
+    padding: 1px 7px;
+    flex-shrink: 0;
+  }
+  .header-inner {
+    padding: 8px 12px;
+  }
+  .header-top {
+    padding-bottom: 0;
+    gap: 8px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .brand-title {
+    font-size: 15px;
+  }
+  .brand-sub {
+    font-size: 11px;
+  }
+  .header-actions {
+    gap: 5px;
+  }
+  .header-actions .btn-sm {
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .input, .select, .textarea {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .input-sm {
+    font-size: 14px;
+    min-height: 34px;
+  }
+  .btn {
+    min-height: 36px;
+  }
+  .btn-sm {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+  .btn-xs {
+    min-height: 30px;
+    padding: 5px 9px;
+  }
+  .toast-box {
+    top: 60px;
+    left: 12px;
+    right: 12px;
+    align-items: center;
+  }
+  .toast {
+    max-width: 100%;
+    text-align: center;
+  }
   .main-container {
     padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
   }
@@ -891,6 +1030,114 @@ th {
   .mobile-nav-ico {
     font-size: 16px;
     line-height: 1.1;
+  }
+}
+@media (max-width: 639px) {
+  .main-container {
+    padding: 12px 10px calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .card {
+    padding: 13px 12px;
+    border-radius: 12px;
+  }
+  .card .card {
+    padding: 10px 10px;
+    border-radius: 10px;
+  }
+  .card-header {
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .space-y-4 > * + * {
+    margin-top: 14px;
+  }
+  .grid {
+    gap: 10px;
+  }
+  .grid.kpi-grid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 9px !important;
+  }
+  .pill-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 6px;
+  }
+  .pill-row::-webkit-scrollbar {
+    display: none;
+  }
+  .pill-row .pill {
+    flex-shrink: 0;
+    padding: 6px 12px;
+  }
+  .pill-row.pill-wrap {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .workout-sets-table .col-e1rm {
+    display: none;
+  }
+  .workout-sets-table th,
+  .workout-sets-table td {
+    padding: 7px 3px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .workout-sets-table .set-num-input {
+    width: 100% !important;
+    min-width: 48px;
+    max-width: 66px;
+    padding: 6px 4px;
+    text-align: center;
+    font-size: 14px;
+  }
+  .workout-sets-table .set-done-chk {
+    width: 24px !important;
+    height: 24px !important;
+  }
+  .meal-ledger-table .col-macros {
+    display: none;
+  }
+  .meal-ledger-table th,
+  .meal-ledger-table td {
+    padding: 8px 5px;
+    font-size: 12px;
+  }
+  .mobile-macro-sub {
+    display: block;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 2px;
+  }
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal-panel {
+    border-radius: 16px 16px 0 0;
+    max-height: 88vh;
+    padding: 16px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+  .rest-timer-bar {
+    width: calc(100% - 16px);
+    padding: 10px 10px 8px;
+    gap: 6px;
+    border-radius: 12px;
+  }
+  .rest-timer-bar #timer-display {
+    font-size: 20px;
+  }
+  .notice-banner {
+    padding: 9px 11px;
+    font-size: 12px;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .photo-compare-wrap {
+    height: 290px;
   }
 }
 

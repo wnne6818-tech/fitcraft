@@ -1234,7 +1234,7 @@
           '</div>' +
           '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="body">📸 身材进度照对比墙 →</button>' +
         '</div>' +
-        '<div class="grid grid-4" style="gap:10px;">' +
+        '<div class="grid grid-4 kpi-grid-2" style="gap:10px;">' +
           '<div style="padding:10px 12px;border-radius:10px;background:var(--secondary);">' +
             '<div class="fs-12 text-muted">今日训练准备度</div>' +
             '<div class="fs-24 fw-700 tabular mt-1">' + readinessInfo.readiness + ' <span class="fs-12 fw-600 text-muted">/ 100</span></div>' +
