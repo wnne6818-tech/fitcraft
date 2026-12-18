@@ -6487,7 +6487,7 @@
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge badge-primary">推荐 · 今日方案</div>' +
                   '<div class="fw-600 mt-2" style="font-size:15px">' + todayPlan.dayName + '：' + escapeHtml(todayPlan.title) + '</div>' +
-                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请选自由训练或下方有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟')) + '</div>' +
+                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请选自由训练或下方有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟 · 加载时自动按体重（' + (Number(appState.profile.weight) || 70) + 'kg）与个人评估计算推荐起始重量')) + '</div>' +
                   '<div class="mt-3"><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div>' +
                 '</div>' +
                 '<div class="card" style="background:var(--secondary);">' +
@@ -6509,6 +6509,9 @@
               '</div>' +
             '</div>';
         } else {
+          const assessCtx = INSIGHTS.computeAssessmentWeightContext
+            ? INSIGHTS.computeAssessmentWeightContext(buildInsightsContext())
+            : null;
           const doneSetsCount = aw.exercises.reduce(function (s, item) {
             return s + item.sets.filter(function (x) { return x.done; }).length;
           }, 0);
@@ -6537,12 +6540,22 @@
                   '<div class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 已完成 ' + doneSetsCount + ' 组 · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
                 '</div>' +
                 '<div class="flex flex-wrap items-center gap-2">' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-recalc-aw-weights">⚖️ 按体重/评估重算重量</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button>' +
                   '<label class="flex items-center gap-1 fs-12" style="cursor:pointer;"><input id="chk-auto-timer" type="checkbox"' + (uiState.timer.autoStartOnSet ? ' checked' : '') + '/> 完成组自动计时</label>' +
                   '<button type="button" class="btn btn-sm btn-danger" id="btn-cancel-workout">放弃</button>' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-finish-workout">完成并保存训练</button>' +
                 '</div>' +
               '</div>' +
+              (assessCtx
+                ? '<div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="padding:8px 12px;border-radius:8px;background:var(--secondary);border:1px solid var(--card-border);">' +
+                    '<div class="fs-12">⚖️ <strong>智能配重基准：</strong>' + escapeHtml(assessCtx.summaryText) + '（已结合体成分、体态与伤痛风险自动调参）</div>' +
+                    '<div class="flex flex-wrap gap-1">' +
+                      '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">改体重/体脂</button>' +
+                      '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="plans">改训练经验</button>' +
+                    '</div>' +
+                  '</div>'
+                : '') +
               '<div class="mb-3">' + renderMobilityGuidePanel(awMobilityCtx) + '</div>' +
               '<div class="mb-3">' + renderContextGlossaryPanel('训练中名词速查', '点击弹窗随时查阅，不影响当前打卡进度', getContextGlossaryTermIds('workout', plan, todayPlan)) + '</div>' +
 
@@ -6559,9 +6572,25 @@
                             '<div>' +
                               '<button type="button" class="btn btn-xs btn-secondary fw-600" data-open-ex="' + ex.id + '">' + (exIdx + 1) + '. ' + escapeHtml(ex.name) + '</button>' +
                               '<span class="fs-12 text-muted" style="margin-left:8px;">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
+                              (item.weightBasis
+                                ? '<div class="fs-12 text-muted mt-1">⚖️ 推荐配重：' +
+                                    (Number(item.recommendedWeight) > 0 ? ('<strong>' + item.recommendedWeight + 'kg</strong>（' + escapeHtml(item.weightUnit || '配重') + ' · ') : '<strong>徒手自重</strong>（') +
+                                    escapeHtml(item.weightBasis) + '）' +
+                                  '</div>'
+                                : '') +
+                              ((item.weightModifiers && item.weightModifiers.length > 0)
+                                ? '<div class="flex flex-wrap gap-1 mt-1">' +
+                                    item.weightModifiers.map(function (mTxt) {
+                                      return '<span class="badge badge-warning">' + escapeHtml(mTxt) + '</span>';
+                                    }).join('') +
+                                  '</div>'
+                                : '') +
                               (item.coachCue ? '<div class="fs-12 text-primary mt-1" style="line-height:1.45;">动作要点：' + escapeHtml(item.coachCue) + '</div>' : '') +
                             '</div>' +
                             '<div class="flex flex-wrap gap-1">' +
+                              ((ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq')
+                                ? '<button type="button" class="btn btn-xs btn-secondary" data-recalc-ex-weight="' + exIdx + '">重算重量</button>'
+                                : '') +
                               ((ex.equipment === 'barbell' || ex.equipment === 'machine' || ex.equipment === 'smith')
                                 ? '<button type="button" class="btn btn-xs btn-secondary" data-open-barbell-for="' + exIdx + '">配片/热身</button>'
                                 : '') +
@@ -8174,16 +8203,30 @@
         const plan = getPlanWithOverrides(planId);
         const day = plan.days[dayIdx];
         if (!day) return;
+        const wCtx = buildInsightsContext();
+        const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
         const exercises = day.exercises.map(function (item) {
-          const best = getWorkoutBestRecord(item.exerciseId);
-          const defaultWt = best.bestWeight > 0 ? best.bestWeight : 20;
           const setsCount = Math.max(1, Number(item.sets) || 3);
           const repNum = parseInt(String(item.reps), 10) || 10;
+          const rpeNum = item.rpe || 8;
+          const best = getWorkoutBestRecord(item.exerciseId);
+          const rec = INSIGHTS.recommendExerciseWeight
+            ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, repNum, rpeNum, { assessmentCtx: assessCtx, preferHistory: true })
+            : { weight: (best.bestWeight > 0 ? best.bestWeight : 20), unit: '配重', source: 'fallback', modifiers: [], summary: '' };
           const sets = [];
           for (let i = 0; i < setsCount; i++) {
-            sets.push({ weight: defaultWt, reps: repNum, rpe: item.rpe || 8, done: false });
+            sets.push({ weight: rec.weight, reps: repNum, rpe: rpeNum, done: false });
           }
-          return { exerciseId: item.exerciseId, coachCue: item.note || '', sets: sets };
+          return {
+            exerciseId: item.exerciseId,
+            coachCue: item.note || '',
+            recommendedWeight: rec.weight,
+            weightBasis: rec.summary,
+            weightUnit: rec.unit,
+            weightSource: rec.source,
+            weightModifiers: rec.modifiers,
+            sets: sets
+          };
         });
         appState.activeWorkout = {
           id: 'w_' + Date.now(),
@@ -8192,39 +8235,55 @@
           warmup: day.warmup || '',
           stretch: day.stretch || '',
           startedAt: Date.now(),
+          weightProfileSummary: assessCtx ? assessCtx.summaryText : '',
           exercises: exercises,
           cardio: []
         };
         persistState();
         uiState.activeTab = 'workout';
         renderApp();
-        showToast('已加载今日课表：' + day.title);
+        showToast('已加载今日课表：' + day.title + (assessCtx ? ('（已按体重 ' + assessCtx.weightKg + 'kg 与评估自动配重）') : ''));
       }
 
       function addExerciseToActiveWorkout(exerciseId) {
         const ex = EXERCISE_MAP[exerciseId];
         if (!ex) return;
+        const wCtx = buildInsightsContext();
+        const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
         if (!appState.activeWorkout) {
           appState.activeWorkout = {
             id: 'w_' + Date.now(),
             date: getLocalDateStr(),
             title: '自由训练打卡',
             startedAt: Date.now(),
+            weightProfileSummary: assessCtx ? assessCtx.summaryText : '',
             exercises: [],
             cardio: []
           };
+        } else if (assessCtx && !appState.activeWorkout.weightProfileSummary) {
+          appState.activeWorkout.weightProfileSummary = assessCtx.summaryText;
         }
-        const best = getWorkoutBestRecord(exerciseId);
-        const defaultWt = ex.equipment === 'bodyweight' ? 0 : (best.bestWeight > 0 ? best.bestWeight : 20);
         const setsCount = Math.max(1, Number(ex.defaultSets) || 3);
         const repNum = parseInt(String(ex.defaultReps), 10) || 10;
+        const best = getWorkoutBestRecord(exerciseId);
+        const rec = INSIGHTS.recommendExerciseWeight
+          ? INSIGHTS.recommendExerciseWeight(wCtx, exerciseId, repNum, 8, { assessmentCtx: assessCtx, preferHistory: true })
+          : { weight: (ex.equipment === 'bodyweight' ? 0 : (best.bestWeight > 0 ? best.bestWeight : 20)), unit: '配重', source: 'fallback', modifiers: [], summary: '' };
         const sets = [];
         for (let i = 0; i < setsCount; i++) {
-          sets.push({ weight: defaultWt, reps: repNum, rpe: 8, done: false });
+          sets.push({ weight: rec.weight, reps: repNum, rpe: 8, done: false });
         }
-        appState.activeWorkout.exercises.push({ exerciseId: exerciseId, sets: sets });
+        appState.activeWorkout.exercises.push({
+          exerciseId: exerciseId,
+          recommendedWeight: rec.weight,
+          weightBasis: rec.summary,
+          weightUnit: rec.unit,
+          weightSource: rec.source,
+          weightModifiers: rec.modifiers,
+          sets: sets
+        });
         persistState();
-        showToast('已加入当前训练：' + ex.name);
+        showToast('已加入当前训练：' + ex.name + (rec.weight > 0 ? (' · 自动配重 ' + rec.weight + 'kg（' + rec.unit + '）') : ' · 徒手自重'));
       }
 
       // =========================================================
@@ -8843,10 +8902,70 @@
           renderApp();
           return;
         }
+        if (target.id === 'btn-recalc-aw-weights') {
+          const aw = appState.activeWorkout;
+          if (!aw) return;
+          const wCtx = buildInsightsContext();
+          const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
+          (aw.exercises || []).forEach(function (item) {
+            const firstSet = (item.sets && item.sets[0]) || { reps: 10, rpe: 8 };
+            const rec0 = INSIGHTS.recommendExerciseWeight
+              ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, firstSet.reps, firstSet.rpe, { assessmentCtx: assessCtx, preferHistory: false })
+              : { weight: 0, unit: '配重', source: 'assessment', modifiers: [], summary: '' };
+            item.recommendedWeight = rec0.weight;
+            item.weightBasis = rec0.summary;
+            item.weightUnit = rec0.unit;
+            item.weightSource = rec0.source;
+            item.weightModifiers = rec0.modifiers;
+            (item.sets || []).forEach(function (st) {
+              if (st.done) return;
+              const recSt = INSIGHTS.recommendExerciseWeight
+                ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, st.reps || 10, st.rpe || 8, { assessmentCtx: assessCtx, preferHistory: false })
+                : rec0;
+              st.weight = recSt.weight;
+            });
+          });
+          if (assessCtx) aw.weightProfileSummary = assessCtx.summaryText;
+          persistState();
+          renderApp();
+          showToast('已按体重（' + (assessCtx ? assessCtx.weightKg : appState.profile.weight) + 'kg）与评估重算全部未完成组重量');
+          return;
+        }
+        if (target.hasAttribute('data-recalc-ex-weight')) {
+          const exIdx = Number(target.getAttribute('data-recalc-ex-weight'));
+          const aw = appState.activeWorkout;
+          const item = aw && aw.exercises && aw.exercises[exIdx];
+          if (!item) return;
+          const wCtx = buildInsightsContext();
+          const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
+          const firstSet = (item.sets && item.sets[0]) || { reps: 10, rpe: 8 };
+          const rec0 = INSIGHTS.recommendExerciseWeight
+            ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, firstSet.reps, firstSet.rpe, { assessmentCtx: assessCtx, preferHistory: false })
+            : { weight: 0, unit: '配重', source: 'assessment', modifiers: [], summary: '' };
+          item.recommendedWeight = rec0.weight;
+          item.weightBasis = rec0.summary;
+          item.weightUnit = rec0.unit;
+          item.weightSource = rec0.source;
+          item.weightModifiers = rec0.modifiers;
+          (item.sets || []).forEach(function (st) {
+            if (st.done) return;
+            const recSt = INSIGHTS.recommendExerciseWeight
+              ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, st.reps || 10, st.rpe || 8, { assessmentCtx: assessCtx, preferHistory: false })
+              : rec0;
+            st.weight = recSt.weight;
+          });
+          if (assessCtx) aw.weightProfileSummary = assessCtx.summaryText;
+          const exMeta = EXERCISE_MAP[item.exerciseId];
+          persistState();
+          renderApp();
+          showToast('已重算「' + (exMeta ? exMeta.name : item.exerciseId) + '」推荐重量：' + (rec0.weight > 0 ? (rec0.weight + ' kg（' + rec0.unit + '）') : '徒手自重'));
+          return;
+        }
         if (target.hasAttribute('data-add-set')) {
           const exIdx = Number(target.getAttribute('data-add-set'));
           const exItem = appState.activeWorkout.exercises[exIdx];
-          const lastSet = exItem.sets[exItem.sets.length - 1] || { weight: 20, reps: 10, rpe: 8 };
+          const fallbackWt = exItem.recommendedWeight !== undefined ? exItem.recommendedWeight : 0;
+          const lastSet = exItem.sets[exItem.sets.length - 1] || { weight: fallbackWt, reps: 10, rpe: 8 };
           exItem.sets.push({ weight: lastSet.weight, reps: lastSet.reps, rpe: lastSet.rpe || 8, done: false });
           persistState();
           renderApp();

@@ -1,16 +1,16 @@
-const CACHE_NAME = 'fitcraft-v20261217';
+const CACHE_NAME = 'fitcraft-v20261218';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261217',
+  './styles.css?v=20261218',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/exercises.js?v=20261217',
-  './data/plans.js?v=20261217',
-  './data/foods.js?v=20261217',
-  './modules/insights.js?v=20261217',
-  './app.js?v=20261217'
+  './data/exercises.js?v=20261218',
+  './data/plans.js?v=20261218',
+  './data/foods.js?v=20261218',
+  './modules/insights.js?v=20261218',
+  './app.js?v=20261218'
 ];
 
 self.addEventListener('install', function (event) {

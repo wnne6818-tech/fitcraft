@@ -762,7 +762,7 @@
     };
     const out = [];
     postureDiag.detected.forEach(function (d) {
-      const m = mapping[d.key];
+      const m = mapping[d.id || d.key];
       if (m) {
         out.push({ id: m.id, name: m.name, slot: m.slot, category: 'posture', source: 'posture' });
       }
@@ -1504,11 +1504,330 @@
     return '<div class="space-y-4">' + bannerHtml + bodyHtml + '</div>';
   }
 
+  // ------------------------------------------------------------------
+  // 9. Auto Weight Prescription Engine (Body Weight + Assessment)
+  // ------------------------------------------------------------------
+  const EXERCISE_WEIGHT_PROFILES = {
+    // Barbell (10)
+    barbell_bench_press: { ratio1RM: 1.05, min: 20, step: 2.5, bodyRegion: 'upper', unit: '杠铃总重' },
+    incline_barbell_press: { ratio1RM: 0.90, min: 20, step: 2.5, bodyRegion: 'upper', unit: '杠铃总重' },
+    barbell_row: { ratio1RM: 0.92, min: 20, step: 2.5, bodyRegion: 'upper', unit: '杠铃总重' },
+    barbell_back_squat: { ratio1RM: 1.35, min: 20, step: 2.5, bodyRegion: 'lower', unit: '杠铃总重' },
+    barbell_front_squat: { ratio1RM: 1.10, min: 20, step: 2.5, bodyRegion: 'lower', unit: '杠铃总重' },
+    romanian_deadlift: { ratio1RM: 1.25, min: 20, step: 2.5, bodyRegion: 'lower', unit: '杠铃总重' },
+    barbell_deadlift: { ratio1RM: 1.60, min: 20, step: 2.5, bodyRegion: 'lower', unit: '杠铃总重' },
+    ohp_barbell: { ratio1RM: 0.68, min: 20, step: 2.5, bodyRegion: 'upper', unit: '杠铃总重' },
+    ez_bar_curl: { ratio1RM: 0.48, min: 10, step: 2.5, bodyRegion: 'upper', unit: '曲杆总重' },
+    incline_skull_crusher: { ratio1RM: 0.42, min: 10, step: 2.5, bodyRegion: 'upper', unit: '曲杆总重' },
+
+    // Dumbbell (16)
+    dumbbell_bench_press: { ratio1RM: 0.42, min: 4, bodyRegion: 'upper', unit: '单只哑铃' },
+    incline_dumbbell_press: { ratio1RM: 0.38, min: 4, bodyRegion: 'upper', unit: '单只哑铃' },
+    single_arm_db_row: { ratio1RM: 0.42, min: 4, bodyRegion: 'upper', unit: '单只哑铃' },
+    wall_supported_db_row: { ratio1RM: 0.32, min: 4, bodyRegion: 'upper', unit: '单只哑铃' },
+    goblet_squat: { ratio1RM: 0.46, min: 6, bodyRegion: 'lower', unit: '单只高脚杯哑铃' },
+    db_romanian_deadlift: { ratio1RM: 0.38, min: 4, bodyRegion: 'lower', unit: '单只哑铃' },
+    single_leg_rdl: { ratio1RM: 0.24, min: 4, bodyRegion: 'lower', unit: '单只哑铃' },
+    bulgarian_split_squat: { ratio1RM: 0.28, min: 4, bodyRegion: 'lower', unit: '单只哑铃' },
+    standing_calf_raise: { ratio1RM: 0.35, min: 4, bodyRegion: 'lower', unit: '单只哑铃' },
+    db_shoulder_press: { ratio1RM: 0.31, min: 3, bodyRegion: 'upper', unit: '单只哑铃' },
+    db_lateral_raise: { ratio1RM: 0.17, min: 2, bodyRegion: 'upper', unit: '单只哑铃' },
+    single_arm_db_lateral_raise: { ratio1RM: 0.16, min: 2, bodyRegion: 'upper', unit: '单只哑铃' },
+    reverse_db_fly: { ratio1RM: 0.16, min: 2, bodyRegion: 'upper', unit: '单只哑铃' },
+    db_bicep_curl: { ratio1RM: 0.24, min: 2, bodyRegion: 'upper', unit: '单只哑铃' },
+    hammer_curl: { ratio1RM: 0.26, min: 3, bodyRegion: 'upper', unit: '单只哑铃' },
+    db_overhead_tricep: { ratio1RM: 0.30, min: 4, bodyRegion: 'upper', unit: '双手单只哑铃' },
+
+    // Machine / Cable (24)
+    cable_chest_fly: { ratio1RM: 0.30, min: 5, step: 2.5, bodyRegion: 'upper', unit: '单边绳索' },
+    pec_deck_fly: { ratio1RM: 0.72, min: 10, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    chest_press_machine: { ratio1RM: 0.95, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    shoulder_press_machine: { ratio1RM: 0.65, min: 10, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    lat_pulldown: { ratio1RM: 0.92, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    neutral_grip_pulldown: { ratio1RM: 0.92, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    underhand_lat_pulldown: { ratio1RM: 0.90, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    single_arm_cable_pulldown: { ratio1RM: 0.44, min: 7.5, step: 2.5, bodyRegion: 'upper', unit: '单侧配重' },
+    seated_cable_row: { ratio1RM: 0.88, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    chest_supported_row_machine: { ratio1RM: 0.85, min: 15, step: 5, bodyRegion: 'upper', unit: '配重片' },
+    single_arm_machine_row: { ratio1RM: 0.45, min: 10, step: 2.5, bodyRegion: 'upper', unit: '单侧配重' },
+    flared_elbow_row: { ratio1RM: 0.68, min: 10, step: 2.5, bodyRegion: 'upper', unit: '配重片' },
+    face_pull: { ratio1RM: 0.36, min: 5, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' },
+    leg_press: { ratio1RM: 2.30, min: 20, step: 5, bodyRegion: 'lower', unit: '倒蹬总重' },
+    hack_squat_machine: { ratio1RM: 1.40, min: 20, step: 5, bodyRegion: 'lower', unit: '哈克配重' },
+    leg_extension_machine: { ratio1RM: 0.85, min: 10, step: 5, bodyRegion: 'lower', unit: '配重片' },
+    seated_leg_curl_machine: { ratio1RM: 0.72, min: 10, step: 5, bodyRegion: 'lower', unit: '配重片' },
+    cable_lateral_raise: { ratio1RM: 0.14, min: 2.5, step: 2.5, bodyRegion: 'upper', unit: '单侧绳索' },
+    cable_y_lateral_raise: { ratio1RM: 0.13, min: 2.5, step: 2.5, bodyRegion: 'upper', unit: '单侧绳索' },
+    tricep_rope_pushdown: { ratio1RM: 0.48, min: 5, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' },
+    cable_bar_pushdown: { ratio1RM: 0.52, min: 5, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' },
+    cable_bicep_curl: { ratio1RM: 0.45, min: 5, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' },
+    seated_cable_bicep_curl: { ratio1RM: 0.36, min: 5, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' },
+    cable_crunch: { ratio1RM: 0.65, min: 10, step: 2.5, bodyRegion: 'upper', unit: '绳索配重' }
+  };
+
+  const SPINAL_LOAD_EX_IDS = new Set([
+    'barbell_back_squat', 'barbell_front_squat', 'barbell_deadlift',
+    'romanian_deadlift', 'ohp_barbell', 'barbell_row'
+  ]);
+
+  function getExerciseWeightProfile(ex) {
+    if (!ex || ex.equipment === 'bodyweight' || ex.equipment === 'cardio_eq' ||
+        ex.muscle === 'warmup' || ex.muscle === 'stretch' || ex.muscle === 'cardio') {
+      return { isBodyweight: true, unit: '徒手/自重' };
+    }
+    if (EXERCISE_WEIGHT_PROFILES[ex.id]) {
+      return Object.assign({ isBodyweight: false }, EXERCISE_WEIGHT_PROFILES[ex.id]);
+    }
+    const isLower = ex.muscle === 'legs';
+    if (ex.equipment === 'barbell') {
+      return { isBodyweight: false, ratio1RM: isLower ? 1.2 : 0.85, min: 20, step: 2.5, bodyRegion: isLower ? 'lower' : 'upper', unit: '杠铃总重' };
+    }
+    if (ex.equipment === 'dumbbell') {
+      return { isBodyweight: false, ratio1RM: isLower ? 0.35 : 0.28, min: 3, bodyRegion: isLower ? 'lower' : 'upper', unit: '单只哑铃' };
+    }
+    return { isBodyweight: false, ratio1RM: isLower ? 0.90 : 0.65, min: 10, step: 5, bodyRegion: isLower ? 'lower' : 'upper', unit: '配重片' };
+  }
+
+  function roundToGymIncrement(rawKg, equip, minKg, stepOverride) {
+    const floor = Number(minKg) || (equip === 'barbell' ? 20 : (equip === 'dumbbell' ? 2 : 5));
+    const val = Math.max(floor, Number(rawKg) || floor);
+    let step = stepOverride;
+    if (!step) {
+      if (equip === 'barbell') step = 2.5;
+      else if (equip === 'dumbbell') step = val < 10 ? 1 : 2;
+      else step = val < 30 ? 2.5 : 5;
+    }
+    const rounded = Math.round(val / step) * step;
+    return Math.max(floor, Math.round(rounded * 100) / 100);
+  }
+
+  function computeAssessmentWeightContext(ctx) {
+    const appState = ctx.appState || {};
+    const uiState = ctx.uiState || {};
+    const prof = appState.profile || {};
+    const logs = (appState.bodyLogs || []).slice().sort(function (a, b) {
+      return (b.date || '').localeCompare(a.date || '');
+    });
+    const latestBody = logs.find(function (b) { return Number(b.weight) > 20; }) || null;
+    const latestBfLog = logs.find(function (b) { return Number(b.bodyFat) >= 5 && Number(b.bodyFat) <= 55; }) || null;
+
+    const rawWeight = Number(prof.weight) || (latestBody ? Number(latestBody.weight) : 70) || 70;
+    const weightKg = safeClamp(safeRound1(rawWeight), 30, 250);
+    const gender = prof.gender === 'female' ? 'female' : 'male';
+    const heightCm = Number(prof.height) || 0;
+    const age = Number(prof.age) || 28;
+    const goal = prof.goal || 'recomp';
+    const level = (appState.matcherPrefs && appState.matcherPrefs.level) || 'intermediate';
+
+    const rawBf = Number(prof.bodyFat) || (latestBfLog ? Number(latestBfLog.bodyFat) : 0);
+    const hasBf = isFinite(rawBf) && rawBf >= 5 && rawBf <= 55;
+    const bf = hasBf ? safeRound1(rawBf) : null;
+
+    const refBf = gender === 'female' ? 0.25 : 0.18;
+    let effWeight = weightKg;
+    if (bf !== null) {
+      const lbm = weightKg * (1 - bf / 100);
+      effWeight = safeClamp(lbm / (1 - refBf), weightKg * 0.68, weightKg * 1.12);
+    } else if (heightCm >= 130 && heightCm <= 220) {
+      const hM = heightCm / 100;
+      const bmi = weightKg / (hM * hM);
+      if (bmi > 28) {
+        const refCapWt = 28 * hM * hM;
+        effWeight = refCapWt + (weightKg - refCapWt) * 0.35;
+      }
+    }
+
+    const genderUpperFactor = gender === 'female' ? 0.62 : 1.0;
+    const genderLowerFactor = gender === 'female' ? 0.75 : 1.0;
+    const levelMap = {
+      beginner: { factor: 0.65, label: '新手' },
+      intermediate: { factor: 1.0, label: '中级' },
+      advanced: { factor: 1.30, label: '进阶' }
+    };
+    const lvlInfo = levelMap[level] || levelMap.intermediate;
+
+    let ageFactor = 1.0;
+    if (age < 18) ageFactor = 0.85;
+    else if (age >= 65) ageFactor = 0.75;
+    else if (age >= 55) ageFactor = 0.84;
+    else if (age >= 45) ageFactor = 0.92;
+
+    const goalFactor = goal === 'std_cut' ? 0.95 : 1.0;
+
+    const postureSorted = (appState.postureLogs || []).slice().sort(function (a, b) {
+      return (b.date || '').localeCompare(a.date || '');
+    });
+    const latestPosture = postureSorted[0] || null;
+    const postureChecks = (uiState.posture && uiState.posture.selfChecks) ||
+      (latestPosture && latestPosture.selfChecks) || {};
+
+    const readinessInfo = computeMuscleRecoveryAndReadiness(ctx);
+    const muscleScoreMap = Object.create(null);
+    (readinessInfo.muscles || []).forEach(function (m) {
+      muscleScoreMap[m.id] = m.score;
+    });
+
+    const summaryParts = [
+      '体重 ' + weightKg + 'kg',
+      gender === 'female' ? '女性' : '男性',
+      bf !== null ? ('体脂 ' + bf + '%') : (heightCm ? ('身高 ' + heightCm + 'cm') : '默认体成分'),
+      lvlInfo.label + '水平',
+      '准备度 ' + readinessInfo.readiness + '分'
+    ];
+
+    return {
+      weightKg: weightKg,
+      effWeight: safeRound1(effWeight),
+      gender: gender,
+      heightCm: heightCm,
+      age: age,
+      bf: bf,
+      goal: goal,
+      level: level,
+      levelLabel: lvlInfo.label,
+      levelFactor: lvlInfo.factor,
+      genderUpperFactor: genderUpperFactor,
+      genderLowerFactor: genderLowerFactor,
+      ageFactor: ageFactor,
+      goalFactor: goalFactor,
+      postureChecks: postureChecks,
+      readiness: readinessInfo.readiness,
+      muscleScoreMap: muscleScoreMap,
+      summaryText: summaryParts.join(' · ')
+    };
+  }
+
+  function getRealPersonalBest1RM(appState, exerciseId, CalcEngine) {
+    let best1RM = 0;
+    (appState.workouts || []).forEach(function (w) {
+      if (String(w.id || '').indexOf('demo_w_') === 0) return;
+      (w.exercises || []).forEach(function (item) {
+        if (item.exerciseId !== exerciseId) return;
+        (item.sets || []).forEach(function (s) {
+          if (!s.done) return;
+          const wt = Number(s.weight) || 0;
+          const rp = Number(s.reps) || 0;
+          if (wt <= 0 || rp <= 0) return;
+          const est = CalcEngine.estimate1RM(wt, rp).avg;
+          if (est > best1RM) best1RM = est;
+        });
+      });
+    });
+    return best1RM;
+  }
+
+  function recommendExerciseWeight(ctx, exerciseId, targetReps, targetRpe, opts) {
+    const options = opts || {};
+    const EXERCISE_MAP = ctx.EXERCISE_MAP || {};
+    const ex = EXERCISE_MAP[exerciseId];
+    const aCtx = options.assessmentCtx || computeAssessmentWeightContext(ctx);
+    const prof = getExerciseWeightProfile(ex);
+
+    if (prof.isBodyweight) {
+      return {
+        weight: 0,
+        assessmentWeight: 0,
+        unit: '徒手/自重',
+        source: 'bodyweight',
+        modifiers: [],
+        summary: '徒手自重（无需配重）',
+        assessmentCtx: aCtx
+      };
+    }
+
+    const reps = Math.max(1, parseInt(String(targetReps), 10) || parseInt(String(ex.defaultReps), 10) || 10);
+    const rpe = safeClamp(Number(targetRpe) || 8, 6, 10);
+    const effReps = reps + Math.max(0, 10 - rpe);
+    const invEpley = 1 / (1 + effReps / 30);
+
+    const genderFactor = prof.bodyRegion === 'lower' ? aCtx.genderLowerFactor : aCtx.genderUpperFactor;
+    const assess1RM = aCtx.effWeight * prof.ratio1RM * genderFactor * aCtx.levelFactor * aCtx.ageFactor * aCtx.goalFactor;
+
+    const realBest1RM = (options.preferHistory !== false && ctx.CalcEngine)
+      ? getRealPersonalBest1RM(ctx.appState, exerciseId, ctx.CalcEngine)
+      : 0;
+    const base1RM = realBest1RM > 0 ? realBest1RM : assess1RM;
+    const source = realBest1RM > 0 ? 'history' : 'assessment';
+
+    const modifiers = [];
+
+    // 1. Active injury protection
+    let injMod = 1.0;
+    const injWarnings = getWorkoutInjuryWarnings(ctx.appState.injuryLogs, [{ exerciseId: exerciseId }], [], EXERCISE_MAP);
+    if (injWarnings.length > 0) {
+      const maxSev = injWarnings.reduce(function (mx, w) { return Math.max(mx, Number(w.severity) || 3); }, 0);
+      if (maxSev >= 7) { injMod = 0.75; modifiers.push('伤痛保护 -25%'); }
+      else if (maxSev >= 4) { injMod = 0.85; modifiers.push('伤痛保护 -15%'); }
+      else { injMod = 0.92; modifiers.push('伤痛保护 -8%'); }
+    }
+
+    // 2. Posture safety compensation limiter (pick strictest applicable rule)
+    let postureMod = 1.0;
+    let postureLabel = '';
+    const pc = aCtx.postureChecks || {};
+    const applyPostureRule = function (factor, label) {
+      if (factor < postureMod) {
+        postureMod = factor;
+        postureLabel = label;
+      }
+    };
+    if ((Number(pc.possible_scoliosis) || 0) >= 1 && SPINAL_LOAD_EX_IDS.has(ex.id)) {
+      applyPostureRule(0.80, '脊柱筛查护腰 -20%');
+    }
+    if ((Number(pc.pelvic_anterior) || 0) >= 2 &&
+        (ex.pattern === 'hinge' || ex.pattern === 'squat' || ex.id === 'barbell_row' || ex.id === 'ohp_barbell')) {
+      applyPostureRule(0.90, '骨盆前倾控腰 -10%');
+    }
+    if (((Number(pc.rounded_shoulders) || 0) >= 2 || (Number(pc.winged_scapula) || 0) >= 2 || (Number(pc.head_forward) || 0) >= 2) &&
+        ex.pattern === 'push' && (ex.muscle === 'chest' || ex.muscle === 'shoulders')) {
+      applyPostureRule(0.90, '圆肩/肩胛护肩 -10%');
+    }
+    if (((Number(pc.knee_hyperextension) || 0) >= 2 || (Number(pc.leg_alignment) || 0) >= 2) &&
+        (ex.pattern === 'squat' || ex.pattern === 'lunge')) {
+      applyPostureRule(0.90, '下肢力线控膝 -10%');
+    }
+    if ((Number(pc.shoulder_imbalance) || 0) >= 2 &&
+        ex.equipment === 'barbell' && (ex.pattern === 'push' || ex.pattern === 'squat')) {
+      applyPostureRule(0.92, '高低肩控对称 -8%');
+    }
+    if (postureLabel) modifiers.push(postureLabel);
+
+    // 3. Muscle fatigue & readiness limiter
+    let recoveryMod = 1.0;
+    const recGrp = ex.muscle === 'legs' ? (ex.pattern === 'hinge' ? 'posterior' : 'quads') : ex.muscle;
+    const grpScore = aCtx.muscleScoreMap[recGrp] !== undefined ? aCtx.muscleScoreMap[recGrp] : 100;
+    if (aCtx.readiness < 60 || grpScore < 50) {
+      recoveryMod = 0.90;
+      modifiers.push('疲劳减载 -10%');
+    } else if (aCtx.readiness < 75 || grpScore < 65) {
+      recoveryMod = 0.95;
+      modifiers.push('恢复微调 -5%');
+    }
+
+    const totalMod = safeClamp(injMod * postureMod * recoveryMod, 0.65, 1.0);
+    const weight = roundToGymIncrement(base1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
+    const assessmentWeight = roundToGymIncrement(assess1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
+
+    const basisLabel = source === 'history' ? '历史1RM校准' : (aCtx.weightKg + 'kg·' + aCtx.levelLabel);
+    const summary = basisLabel + ' · ' + reps + '次@RPE' + rpe + (modifiers.length ? (' · ' + modifiers.join(' / ')) : '');
+
+    return {
+      weight: weight,
+      assessmentWeight: assessmentWeight,
+      unit: prof.unit,
+      source: source,
+      modifiers: modifiers,
+      summary: summary,
+      assessmentCtx: aCtx
+    };
+  }
+
   g.FitCraftInsights = {
     HABIT_SLOTS: HABIT_SLOTS,
     DEFAULT_HABIT_CONFIG: DEFAULT_HABIT_CONFIG,
     DEFAULT_FAVORITE_MEALS: DEFAULT_FAVORITE_MEALS,
     INJURY_PARTS: INJURY_PARTS,
+    EXERCISE_WEIGHT_PROFILES: EXERCISE_WEIGHT_PROFILES,
     ensureExtendedState: ensureExtendedState,
     computePeriodReview: computePeriodReview,
     computeAdaptiveTDEE: computeAdaptiveTDEE,
@@ -1525,6 +1844,8 @@
     generateWarmupRamp: generateWarmupRamp,
     renderBarbellToolModalBody: renderBarbellToolModalBody,
     renderCardioTrendSvg: renderCardioTrendSvg,
-    renderInsightsTab: renderInsightsTab
+    renderInsightsTab: renderInsightsTab,
+    computeAssessmentWeightContext: computeAssessmentWeightContext,
+    recommendExerciseWeight: recommendExerciseWeight
   };
 })(window);
