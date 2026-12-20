@@ -5020,15 +5020,19 @@
       }
 
       function openModal(title, subtitle, bodyHtml) {
+        const bodyEl = document.getElementById('modal-body');
         document.getElementById('modal-title').textContent = title;
         document.getElementById('modal-subtitle').textContent = subtitle || '';
-        document.getElementById('modal-body').innerHTML = bodyHtml;
+        bodyEl.innerHTML = bodyHtml;
+        if (typeof bodyEl.scrollTop === 'number') bodyEl.scrollTop = 0;
         document.getElementById('app-modal').classList.remove('hidden');
+        if (document.body && document.body.classList) document.body.classList.add('modal-open');
       }
 
       function closeModal() {
         document.getElementById('app-modal').classList.add('hidden');
         document.getElementById('modal-body').innerHTML = '';
+        if (document.body && document.body.classList) document.body.classList.remove('modal-open');
       }
 
       function formatBiliTime(sec) {
@@ -5656,7 +5660,7 @@
                           '</div>' +
                         '</div>' +
                       '</div>' +
-                      '<div class="grid grid-4 mt-2" style="gap:8px">' +
+                      '<div class="grid grid-4 kpi-grid-2 mt-2" style="gap:8px">' +
                         '<div class="form-group"><label class="form-label">每100g 热量(kcal)</label><input type="number" min="0" max="900" step="1" class="input input-sm tabular" data-photo-field="kcal100" data-photo-idx="' + idx + '" value="' + it.kcal100 + '"/></div>' +
                         '<div class="form-group"><label class="form-label">每100g 蛋白(g)</label><input type="number" min="0" max="100" step="0.1" class="input input-sm tabular" data-photo-field="p100" data-photo-idx="' + idx + '" value="' + it.p100 + '"/></div>' +
                         '<div class="form-group"><label class="form-label">每100g 碳水(g)</label><input type="number" min="0" max="100" step="0.1" class="input input-sm tabular" data-photo-field="c100" data-photo-idx="' + idx + '" value="' + it.c100 + '"/></div>' +
@@ -5667,8 +5671,8 @@
                 '</div>') +
           '</div>' +
 
-          // 4. Footer Commit Bar
-          '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
+          // 4. Footer Commit Bar (sticky at bottom of modal body)
+          '<div class="modal-sticky-footer flex flex-wrap items-center justify-between gap-2">' +
             '<div class="fs-12 text-muted">确认后将自动批量写入当日饮食账本并计入每日热量预算</div>' +
             '<button type="button" class="btn btn-primary" id="btn-photo-commit"' + (ps.items.length === 0 ? ' disabled' : '') + '>确认入账到【' + (MEAL_NAMES[ps.meal] || '午餐') + '】（共约 ' + sum.kcal + ' kcal）</button>' +
           '</div>' +
