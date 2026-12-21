@@ -528,16 +528,16 @@
             '</div>' +
           '</div>' +
           '<div class="grid grid-3 kpi-grid-2 mt-2" style="gap:8px;">' +
-            '<div class="form-group"><label class="form-label" for="label-food-grams">食用份量 (g)</label><input id="label-food-grams" type="number" min="1" max="2500" step="5" class="input input-sm tabular" value="' + grams + '"/></div>' +
-            '<div class="form-group"><label class="form-label" for="label-food-kcal">热量 (kcal/100g)</label><input id="label-food-kcal" type="number" min="0" max="950" class="input input-sm tabular" value="' + (Number(ls.kcal100) || 0) + '"/></div>' +
-            '<div class="form-group"><label class="form-label" for="label-food-p">蛋白 (g/100g)</label><input id="label-food-p" type="number" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.p100) || 0) + '"/></div>' +
-            '<div class="form-group"><label class="form-label" for="label-food-c">碳水 (g/100g)</label><input id="label-food-c" type="number" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.c100) || 0) + '"/></div>' +
-            '<div class="form-group"><label class="form-label" for="label-food-f">脂肪 (g/100g)</label><input id="label-food-f" type="number" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.f100) || 0) + '"/></div>' +
+            '<div class="form-group"><label class="form-label" for="label-food-grams">食用份量 (g)</label><input id="label-food-grams" type="number" inputmode="numeric" min="1" max="2500" step="5" class="input input-sm tabular" value="' + grams + '"/></div>' +
+            '<div class="form-group"><label class="form-label" for="label-food-kcal">热量 (kcal/100g)</label><input id="label-food-kcal" type="number" inputmode="decimal" min="0" max="950" class="input input-sm tabular" value="' + (Number(ls.kcal100) || 0) + '"/></div>' +
+            '<div class="form-group"><label class="form-label" for="label-food-p">蛋白 (g/100g)</label><input id="label-food-p" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.p100) || 0) + '"/></div>' +
+            '<div class="form-group"><label class="form-label" for="label-food-c">碳水 (g/100g)</label><input id="label-food-c" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.c100) || 0) + '"/></div>' +
+            '<div class="form-group"><label class="form-label" for="label-food-f">脂肪 (g/100g)</label><input id="label-food-f" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="input input-sm tabular" value="' + (Number(ls.f100) || 0) + '"/></div>' +
           '</div>' +
-          '<div class="flex flex-wrap justify-end gap-2 mt-3">' +
-            '<button type="button" class="btn btn-sm btn-secondary" id="btn-label-save-only">仅存为自定义食物库</button>' +
-            '<button type="button" class="btn btn-sm btn-primary" id="btn-label-save-and-log">✓ 保存并立即记入当前餐次</button>' +
-          '</div>' +
+        '</div>' +
+        '<div class="modal-sticky-footer modal-sticky-footer-actions">' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-label-save-only">仅存为自定义食物库</button>' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-label-save-and-log">✓ 保存并立即记入当前餐次</button>' +
         '</div>' +
       '</div>'
     );
@@ -799,7 +799,7 @@
           '</div>' +
         '</div>' +
 
-        '<div class="flex flex-wrap justify-between items-center gap-2 pt-2" style="border-top:1px solid var(--card-border);">' +
+        '<div class="modal-sticky-footer flex flex-wrap justify-between items-center gap-2">' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-grocery-checks">全部重置未买</button>' +
           '<button type="button" class="btn btn-sm btn-primary" id="btn-copy-grocery-list">📋 复制清单发微信备忘</button>' +
         '</div>' +
@@ -1072,9 +1072,9 @@
         '<div id="share-card-svg-preview" style="display:flex;justify-content:center;background:#020617;padding:12px;border-radius:12px;overflow:auto;">' +
           svgStr +
         '</div>' +
-        '<div class="flex flex-wrap justify-between items-center gap-2">' +
+        '<div class="modal-sticky-footer flex flex-wrap justify-between items-center gap-2">' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-share-text">📋 复制文字战报</button>' +
-          '<div class="flex flex-wrap gap-2">' +
+          '<div class="modal-sticky-footer-actions">' +
             '<button type="button" class="btn btn-sm btn-secondary" id="btn-download-share-svg">⬇ 下载矢量 SVG</button>' +
             '<button type="button" class="btn btn-sm btn-primary" id="btn-download-share-png">🖼 导出高清 PNG 战报图</button>' +
           '</div>' +
@@ -1330,9 +1330,10 @@
                   '</tr>';
                 }).join('') +
               '</tbody></table></div>' +
-              '<div class="flex justify-end mt-3">' +
-                '<button type="button" class="btn btn-sm btn-primary" id="btn-confirm-health-import">✓ 确认合并写入工作台</button>' +
-              '</div>' +
+            '</div>' +
+            '<div class="modal-sticky-footer flex flex-wrap items-center justify-between gap-2">' +
+              '<span class="fs-12 text-muted">共 ' + parsed.records.length + ' 条记录将安全合并到本机档案</span>' +
+              '<button type="button" class="btn btn-sm btn-primary" id="btn-confirm-health-import">✓ 确认合并写入工作台</button>' +
             '</div>'
           : '') +
       '</div>'
