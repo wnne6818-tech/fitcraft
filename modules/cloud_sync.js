@@ -1,0 +1,1035 @@
+/* FitCraft Module: Auto Cloud Sync (GitHub Private Gist), Record-Level Merge & Offline QR Generator */
+(function (g) {
+  'use strict';
+
+  const CLOUD_SYNC_KEY = 'fitcraft_cloud_sync_cfg_v1';
+  const CLOUD_SYNC_FILE = 'fitcraft-cloud-sync-v1.json';
+  const CLOUD_SYNC_DESC = 'FitCraft 增肌减脂工作台 · 手机与电脑私有云同步';
+  const CLOUD_TOKEN_SETUP_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=FitCraft%20Cloud%20Sync';
+
+  function formatSyncTime(ts) {
+    if (!ts) return '尚未同步';
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '尚未同步';
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return mm + '-' + dd + ' ' + hh + ':' + mi + ':' + ss;
+  }
+
+  function encodeBase64Url(str) {
+    const bytes = unescape(encodeURIComponent(str));
+    return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  function decodeBase64Url(b64) {
+    let norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (norm.length % 4) norm += '=';
+    return decodeURIComponent(escape(atob(norm)));
+  }
+
+  // ==================================================================
+  // Pure-JS ISO 18004 QR Code Generator (Byte Mode, ECC-L, Ver 1-12)
+  // ==================================================================
+  const QR_EXP = new Array(512);
+  const QR_LOG = new Array(256);
+  (function initQrGf() {
+    let x = 1;
+    for (let i = 0; i < 255; i++) {
+      QR_EXP[i] = x;
+      QR_LOG[x] = i;
+      x <<= 1;
+      if (x & 0x100) x ^= 0x11d;
+    }
+    for (let i = 255; i < 512; i++) QR_EXP[i] = QR_EXP[i - 255];
+    QR_LOG[0] = 0;
+  })();
+
+  function qrPolyMul(p, q) {
+    const res = new Array(p.length + q.length - 1).fill(0);
+    for (let i = 0; i < p.length; i++) {
+      for (let j = 0; j < q.length; j++) {
+        if (p[i] && q[j]) {
+          res[i + j] ^= QR_EXP[QR_LOG[p[i]] + QR_LOG[q[j]]];
+        }
+      }
+    }
+    return res;
+  }
+
+  function qrRsCompute(data, ecLen) {
+    let gen = [1];
+    for (let i = 0; i < ecLen; i++) {
+      gen = qrPolyMul(gen, [1, QR_EXP[i]]);
+    }
+    const rem = new Array(ecLen).fill(0);
+    for (let i = 0; i < data.length; i++) {
+      const factor = data[i] ^ rem[0];
+      rem.shift();
+      rem.push(0);
+      if (factor !== 0) {
+        for (let j = 0; j < ecLen; j++) {
+          rem[j] ^= QR_EXP[QR_LOG[gen[j + 1]] + QR_LOG[factor]];
+        }
+      }
+    }
+    return rem;
+  }
+
+  // [totalCodewords, ecPerBlock, g1Blocks, g1Data, g2Blocks, g2Data]
+  const QR_SPEC_L = [
+    null,
+    [26, 7, 1, 19, 0, 0],
+    [44, 10, 1, 34, 0, 0],
+    [70, 15, 1, 55, 0, 0],
+    [100, 20, 1, 80, 0, 0],
+    [134, 26, 1, 108, 0, 0],
+    [172, 18, 2, 68, 0, 0],
+    [196, 20, 2, 78, 0, 0],
+    [242, 24, 2, 97, 0, 0],
+    [292, 30, 2, 116, 0, 0],
+    [346, 18, 2, 68, 2, 69],
+    [404, 20, 4, 81, 0, 0],
+    [466, 24, 2, 92, 2, 93]
+  ];
+
+  const QR_ALIGN = [
+    null,
+    [],
+    [6, 18],
+    [6, 22],
+    [6, 26],
+    [6, 30],
+    [6, 34],
+    [6, 22, 38],
+    [6, 24, 42],
+    [6, 26, 46],
+    [6, 28, 50],
+    [6, 30, 54],
+    [6, 32, 58]
+  ];
+
+  function utf8Bytes(str) {
+    const encoded = unescape(encodeURIComponent(String(str || '')));
+    const out = [];
+    for (let i = 0; i < encoded.length; i++) out.push(encoded.charCodeAt(i) & 0xff);
+    return out;
+  }
+
+  function qrBchVersionBits(ver) {
+    let rem = ver << 12;
+    const poly = 0x1f25;
+    for (let i = 17; i >= 12; i--) {
+      if ((rem >> i) & 1) rem ^= poly << (i - 12);
+    }
+    return (ver << 12) | rem;
+  }
+
+  function encodeQrMatrix(text) {
+    const bytes = utf8Bytes(text);
+    let ver = 0;
+    for (let v = 1; v <= 12; v++) {
+      const sp = QR_SPEC_L[v];
+      const totalData = sp[2] * sp[3] + sp[4] * sp[5];
+      const headerBytes = v <= 9 ? 2 : 3;
+      if (bytes.length + headerBytes <= totalData) {
+        ver = v;
+        break;
+      }
+    }
+    if (!ver) return null;
+
+    const sp = QR_SPEC_L[ver];
+    const ecPerBlock = sp[1];
+    const g1Blocks = sp[2], g1Data = sp[3];
+    const g2Blocks = sp[4], g2Data = sp[5];
+    const totalData = g1Blocks * g1Data + g2Blocks * g2Data;
+
+    const bits = [];
+    const pushBits = function (val, len) {
+      for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+    };
+    pushBits(0b0100, 4); // Byte mode
+    pushBits(bytes.length, ver <= 9 ? 8 : 16);
+    for (let i = 0; i < bytes.length; i++) pushBits(bytes[i], 8);
+    const maxDataBits = totalData * 8;
+    const termLen = Math.min(4, maxDataBits - bits.length);
+    for (let i = 0; i < termLen; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+
+    const dataCodewords = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let b = 0;
+      for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j];
+      dataCodewords.push(b);
+    }
+    const padBytes = [0xec, 0x11];
+    let pIdx = 0;
+    while (dataCodewords.length < totalData) {
+      dataCodewords.push(padBytes[pIdx % 2]);
+      pIdx++;
+    }
+
+    const dataBlocks = [];
+    const ecBlocks = [];
+    let offset = 0;
+    for (let i = 0; i < g1Blocks; i++) {
+      const blk = dataCodewords.slice(offset, offset + g1Data);
+      offset += g1Data;
+      dataBlocks.push(blk);
+      ecBlocks.push(qrRsCompute(blk, ecPerBlock));
+    }
+    for (let i = 0; i < g2Blocks; i++) {
+      const blk = dataCodewords.slice(offset, offset + g2Data);
+      offset += g2Data;
+      dataBlocks.push(blk);
+      ecBlocks.push(qrRsCompute(blk, ecPerBlock));
+    }
+
+    const finalBytes = [];
+    const maxBlockLen = Math.max(g1Data, g2Data);
+    for (let c = 0; c < maxBlockLen; c++) {
+      for (let b = 0; b < dataBlocks.length; b++) {
+        if (c < dataBlocks[b].length) finalBytes.push(dataBlocks[b][c]);
+      }
+    }
+    for (let c = 0; c < ecPerBlock; c++) {
+      for (let b = 0; b < ecBlocks.length; b++) {
+        finalBytes.push(ecBlocks[b][c]);
+      }
+    }
+
+    const finalBits = [];
+    for (let i = 0; i < finalBytes.length; i++) {
+      for (let j = 7; j >= 0; j--) finalBits.push((finalBytes[i] >> j) & 1);
+    }
+    const remBits = (ver >= 2 && ver <= 6) ? 7 : 0;
+    for (let i = 0; i < remBits; i++) finalBits.push(0);
+
+    const size = ver * 4 + 17;
+    const mat = [];
+    const reserved = [];
+    for (let r = 0; r < size; r++) {
+      mat.push(new Array(size).fill(0));
+      reserved.push(new Array(size).fill(false));
+    }
+
+    const setMod = function (r, c, v, isRes) {
+      if (r < 0 || r >= size || c < 0 || c >= size) return;
+      mat[r][c] = v ? 1 : 0;
+      if (isRes) reserved[r][c] = true;
+    };
+
+    const drawFinder = function (tr, tc) {
+      for (let dr = -1; dr <= 7; dr++) {
+        for (let dc = -1; dc <= 7; dc++) {
+          const rr = tr + dr, cc = tc + dc;
+          if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+          const inOuter = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6;
+          const dark = inOuter && (
+            dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+            (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+          );
+          setMod(rr, cc, dark ? 1 : 0, true);
+        }
+      }
+    };
+
+    drawFinder(0, 0);
+    drawFinder(0, size - 7);
+    drawFinder(size - 7, 0);
+
+    // Alignment patterns
+    const centers = QR_ALIGN[ver] || [];
+    for (let i = 0; i < centers.length; i++) {
+      for (let j = 0; j < centers.length; j++) {
+        const cr = centers[i], cc = centers[j];
+        if ((i === 0 && j === 0) || (i === 0 && j === centers.length - 1) || (i === centers.length - 1 && j === 0)) {
+          continue;
+        }
+        for (let dr = -2; dr <= 2; dr++) {
+          for (let dc = -2; dc <= 2; dc++) {
+            const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+            setMod(cr + dr, cc + dc, dark ? 1 : 0, true);
+          }
+        }
+      }
+    }
+
+    // Timing patterns
+    for (let i = 8; i < size - 8; i++) {
+      const dark = i % 2 === 0 ? 1 : 0;
+      if (!reserved[6][i]) setMod(6, i, dark, true);
+      if (!reserved[i][6]) setMod(i, 6, dark, true);
+    }
+
+    // Dark module
+    setMod(size - 8, 8, 1, true);
+
+    // Reserve format info cells
+    for (let i = 0; i <= 8; i++) {
+      if (!reserved[8][i]) setMod(8, i, 0, true);
+      if (!reserved[i][8]) setMod(i, 8, 0, true);
+    }
+    for (let i = size - 8; i < size; i++) {
+      if (!reserved[8][i]) setMod(8, i, 0, true);
+    }
+    for (let i = size - 7; i < size; i++) {
+      if (!reserved[i][8]) setMod(i, 8, 0, true);
+    }
+
+    // Version info for Ver >= 7
+    if (ver >= 7) {
+      const vb = qrBchVersionBits(ver);
+      for (let i = 0; i < 18; i++) {
+        const bit = (vb >> i) & 1;
+        const r = Math.floor(i / 3);
+        const c = size - 11 + (i % 3);
+        setMod(r, c, bit, true);
+        setMod(c, r, bit, true);
+      }
+    }
+
+    // Zigzag data placement with Mask 0: (r + c) % 2 === 0
+    let bitIdx = 0;
+    let upward = true;
+    for (let col = size - 1; col >= 1; col -= 2) {
+      if (col === 6) col = 5;
+      for (let step = 0; step < size; step++) {
+        const r = upward ? (size - 1 - step) : step;
+        for (let dx = 0; dx < 2; dx++) {
+          const c = col - dx;
+          if (!reserved[r][c]) {
+            const rawBit = bitIdx < finalBits.length ? finalBits[bitIdx++] : 0;
+            const masked = ((r + c) % 2 === 0) ? (rawBit ^ 1) : rawBit;
+            mat[r][c] = masked;
+          }
+        }
+      }
+      upward = !upward;
+    }
+
+    // Format info for ECC-L + Mask 0 = 0x77c4 (15 bits, MSB first)
+    const fmt = 0x77c4;
+    const fmtBit = function (idx) { return (fmt >> idx) & 1; };
+    for (let i = 0; i <= 5; i++) mat[8][i] = fmtBit(14 - i);
+    mat[8][7] = fmtBit(8);
+    mat[8][8] = fmtBit(7);
+    mat[7][8] = fmtBit(6);
+    for (let i = 9; i <= 14; i++) mat[14 - i][8] = fmtBit(14 - i);
+    for (let i = 0; i <= 6; i++) mat[size - 1 - i][8] = fmtBit(14 - i);
+    for (let i = 0; i <= 7; i++) mat[8][size - 8 + i] = fmtBit(7 - i);
+
+    return mat;
+  }
+
+  function renderQrCodeSvg(text, displaySize) {
+    const px = Number(displaySize) || 168;
+    const mat = encodeQrMatrix(text);
+    if (!mat) {
+      return '<div class="fs-12 text-muted" style="padding:12px;text-align:center;border:1px dashed var(--border);border-radius:8px;">当前配对链接过长（超过二维码容量），请使用上方「复制手机一键配对链接」。</div>';
+    }
+    const quiet = 4;
+    const n = mat.length + quiet * 2;
+    const paths = [];
+    for (let r = 0; r < mat.length; r++) {
+      for (let c = 0; c < mat.length; c++) {
+        if (mat[r][c]) {
+          paths.push('M' + (c + quiet) + ',' + (r + quiet) + 'h1v1h-1z');
+        }
+      }
+    }
+    return (
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" width="' + px + '" height="' + px + '" role="img" aria-label="手机扫码配对二维码" style="display:block;shape-rendering:crispEdges;background:#ffffff;border-radius:8px;">' +
+        '<rect width="' + n + '" height="' + n + '" fill="#ffffff"/>' +
+        '<path d="' + paths.join('') + '" fill="#0f172a"/>' +
+      '</svg>'
+    );
+  }
+
+  // ==================================================================
+  // Smart Record-Level Bidirectional Merge (Tombstone-Aware)
+  // ==================================================================
+  function mergeArrayByKey(localArr, remoteArr, keyFn, deletedMap, localTs, remoteTs) {
+    const map = Object.create(null);
+    const localList = Array.isArray(localArr) ? localArr : [];
+    const remoteList = Array.isArray(remoteArr) ? remoteArr : [];
+    const del = deletedMap || {};
+    const preferLocal = localTs >= remoteTs;
+
+    const put = function (item, fromLocal) {
+      if (!item || typeof item !== 'object') return;
+      const key = String(keyFn(item) || '');
+      if (!key) return;
+      const idStr = item.id ? String(item.id) : '';
+      if ((idStr && del[idStr]) || del[key]) return;
+      const prev = map[key];
+      if (!prev) {
+        map[key] = { item: item, fromLocal: fromLocal };
+        return;
+      }
+      const prevTs = Number(prev.item.updatedAt) || (prev.fromLocal ? localTs : remoteTs);
+      const curTs = Number(item.updatedAt) || (fromLocal ? localTs : remoteTs);
+      if (curTs > prevTs || (curTs === prevTs && fromLocal === preferLocal)) {
+        map[key] = { item: item, fromLocal: fromLocal };
+      }
+    };
+
+    remoteList.forEach(function (it) { put(it, false); });
+    localList.forEach(function (it) { put(it, true); });
+    return Object.keys(map).map(function (k) { return map[k].item; });
+  }
+
+  function mergeStates(localState, remoteState) {
+    const loc = localState && typeof localState === 'object' ? localState : {};
+    const rem = remoteState && typeof remoteState === 'object' ? remoteState : {};
+    const localTs = Number(loc.updatedAt) || 0;
+    const remoteTs = Number(rem.updatedAt) || 0;
+    const preferLocal = localTs >= remoteTs;
+    const newer = preferLocal ? loc : rem;
+    const older = preferLocal ? rem : loc;
+
+    // 1. Merge deletion tombstones (keep 30 days)
+    const now = Date.now();
+    const cutoff = now - 30 * 24 * 3600 * 1000;
+    const deletedIds = {};
+    [rem.deletedIds, loc.deletedIds].forEach(function (src) {
+      if (!src || typeof src !== 'object') return;
+      Object.keys(src).forEach(function (id) {
+        const ts = Number(src[id]) || now;
+        if (ts < cutoff) return;
+        if (!deletedIds[id] || ts > deletedIds[id]) deletedIds[id] = ts;
+      });
+    });
+
+    const byId = function (x) { return x && x.id; };
+    const byDate = function (x) { return x && (x.date || x.id); };
+
+    const merged = Object.assign({}, older, newer);
+    merged.deletedIds = deletedIds;
+
+    merged.workouts = mergeArrayByKey(loc.workouts, rem.workouts, byId, deletedIds, localTs, remoteTs)
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    merged.bodyLogs = mergeArrayByKey(loc.bodyLogs, rem.bodyLogs, byDate, deletedIds, localTs, remoteTs)
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    merged.sleepLogs = mergeArrayByKey(loc.sleepLogs, rem.sleepLogs, byDate, deletedIds, localTs, remoteTs)
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    merged.postureLogs = mergeArrayByKey(loc.postureLogs, rem.postureLogs, byId, deletedIds, localTs, remoteTs)
+      .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    merged.customFoods = mergeArrayByKey(loc.customFoods, rem.customFoods, byId, deletedIds, localTs, remoteTs);
+    merged.customExercises = mergeArrayByKey(loc.customExercises, rem.customExercises, byId, deletedIds, localTs, remoteTs);
+    merged.customPlans = mergeArrayByKey(loc.customPlans, rem.customPlans, byId, deletedIds, localTs, remoteTs);
+    merged.favoriteMeals = mergeArrayByKey(loc.favoriteMeals, rem.favoriteMeals, byId, deletedIds, localTs, remoteTs);
+    merged.injuryLogs = mergeArrayByKey(loc.injuryLogs, rem.injuryLogs, byId, deletedIds, localTs, remoteTs);
+    merged.habitConfig = mergeArrayByKey(loc.habitConfig, rem.habitConfig, byId, deletedIds, localTs, remoteTs);
+
+    // 2. Nutrition logs per date
+    const nLogs = {};
+    const nDates = new Set(Object.keys(rem.nutritionLogs || {}).concat(Object.keys(loc.nutritionLogs || {})));
+    nDates.forEach(function (dStr) {
+      const mergedDay = mergeArrayByKey(
+        (loc.nutritionLogs && loc.nutritionLogs[dStr]) || [],
+        (rem.nutritionLogs && rem.nutritionLogs[dStr]) || [],
+        byId,
+        deletedIds,
+        localTs,
+        remoteTs
+      );
+      if (mergedDay.length) nLogs[dStr] = mergedDay;
+    });
+    merged.nutritionLogs = nLogs;
+
+    // 3. Daily habits (steps, waterMl, sleepHours, restingHr)
+    const habits = {};
+    const hDates = new Set(Object.keys(rem.habits || {}).concat(Object.keys(loc.habits || {})));
+    hDates.forEach(function (dStr) {
+      const lh = (loc.habits && loc.habits[dStr]) || {};
+      const rh = (rem.habits && rem.habits[dStr]) || {};
+      const prefH = preferLocal ? lh : rh;
+      const othH = preferLocal ? rh : lh;
+      const item = {
+        waterMl: Math.max(Number(lh.waterMl) || 0, Number(rh.waterMl) || 0),
+        steps: Math.max(Number(lh.steps) || 0, Number(rh.steps) || 0),
+        sleepHours: (prefH.sleepHours !== undefined && prefH.sleepHours !== null && Number(prefH.sleepHours) > 0)
+          ? Number(prefH.sleepHours)
+          : (Number(othH.sleepHours) || 7.5)
+      };
+      if (prefH.restingHr || othH.restingHr) {
+        item.restingHr = Number(prefH.restingHr || othH.restingHr);
+      }
+      habits[dStr] = item;
+    });
+    merged.habits = habits;
+
+    // 4. Habit checks (union)
+    const hc = {};
+    const hcDates = new Set(Object.keys(rem.habitChecks || {}).concat(Object.keys(loc.habitChecks || {})));
+    hcDates.forEach(function (dStr) {
+      const set = new Set(
+        ((rem.habitChecks && rem.habitChecks[dStr]) || []).concat((loc.habitChecks && loc.habitChecks[dStr]) || [])
+      );
+      if (set.size > 0) hc[dStr] = Array.from(set);
+    });
+    merged.habitChecks = hc;
+
+    // 5. Simple sets / ID lists
+    merged.favoriteExerciseIds = Array.from(new Set(
+      (rem.favoriteExerciseIds || []).concat(loc.favoriteExerciseIds || [])
+    )).filter(function (id) { return !deletedIds[id]; });
+    merged.pinnedFoodIds = Array.from(new Set(
+      (rem.pinnedFoodIds || []).concat(loc.pinnedFoodIds || [])
+    )).filter(function (id) { return !deletedIds[id]; });
+
+    // 6. Maps (newer wins per key)
+    merged.groceryChecks = Object.assign({}, older.groceryChecks || {}, newer.groceryChecks || {});
+    merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
+
+    merged.isDemoMode = Boolean(loc.isDemoMode && rem.isDemoMode);
+    merged.updatedAt = Math.max(localTs, remoteTs, now);
+    return merged;
+  }
+
+  function create(deps) {
+    let cfg = loadCfg();
+    let status = 'idle';
+    let lastError = '';
+    let dirty = false;
+    let pushTimer = null;
+    let lastCheckAt = 0;
+
+    function defaultCfg() {
+      return {
+        enabled: false,
+        token: '',
+        gistId: '',
+        autoSync: true,
+        ownerLogin: '',
+        lastSyncAt: 0,
+        lastRemoteUpdatedAt: 0
+      };
+    }
+
+    function loadCfg() {
+      try {
+        const raw = window.localStorage.getItem(CLOUD_SYNC_KEY);
+        if (!raw) return defaultCfg();
+        return Object.assign(defaultCfg(), JSON.parse(raw));
+      } catch (e) {
+        return defaultCfg();
+      }
+    }
+
+    function saveCfg() {
+      try {
+        window.localStorage.setItem(CLOUD_SYNC_KEY, JSON.stringify(cfg));
+      } catch (e) {}
+    }
+
+    function getConfig() {
+      return Object.assign({}, cfg);
+    }
+
+    function getRuntime() {
+      return {
+        status: status,
+        lastError: lastError,
+        dirty: dirty
+      };
+    }
+
+    function setStatus(nextStatus, errMsg) {
+      status = nextStatus;
+      if (errMsg !== undefined) lastError = errMsg;
+      updateStatusUI();
+    }
+
+    function updateStatusUI() {
+      const dot = document.getElementById('header-sync-dot');
+      const txt = document.getElementById('header-sync-text');
+      if (dot && txt) {
+        dot.className = 'sync-dot';
+        if (!cfg.enabled) {
+          txt.textContent = '云同步';
+        } else if (status === 'busy') {
+          dot.classList.add('busy');
+          txt.textContent = '同步中';
+        } else if (status === 'pending') {
+          dot.classList.add('pending');
+          txt.textContent = '待上传';
+        } else if (status === 'error') {
+          dot.classList.add('error');
+          txt.textContent = '同步异常';
+        } else if (status === 'offline') {
+          txt.textContent = '离线';
+        } else {
+          dot.classList.add('ok');
+          txt.textContent = '已同步';
+        }
+      }
+      const inlineBadge = document.getElementById('body-sync-status-line');
+      if (inlineBadge) {
+        inlineBadge.textContent = getStatusSummaryText();
+      }
+    }
+
+    function getStatusSummaryText() {
+      if (!cfg.enabled) return '未开启云端同步（当前仅本机保存）';
+      if (status === 'busy') return '正在与 GitHub 私有云端同步...';
+      if (status === 'pending') return '检测到本地新记录，即将自动上传...';
+      if (status === 'offline') return '当前处于离线状态，联网后将自动同步';
+      if (status === 'error') return '上次同步失败：' + (lastError || '请检查网络或 Token 权限');
+      return '已开启自动云同步 · 上次同步 ' + formatSyncTime(cfg.lastSyncAt) + (cfg.ownerLogin ? ' (@' + cfg.ownerLogin + ')' : '');
+    }
+
+    function recordDeletion(id) {
+      if (!id) return;
+      const st = deps.getState();
+      if (!st) return;
+      if (!st.deletedIds || typeof st.deletedIds !== 'object') st.deletedIds = {};
+      st.deletedIds[String(id)] = Date.now();
+    }
+
+    function apiHeaders(token) {
+      return {
+        'Accept': 'application/vnd.github+json',
+        'Authorization': 'Bearer ' + token,
+        'Content-Type': 'application/json'
+      };
+    }
+
+    async function ghFetch(path, options, tokenOverride) {
+      const tok = tokenOverride || cfg.token;
+      if (!tok) throw new Error('缺少 GitHub Token');
+      if (typeof fetch !== 'function') throw new Error('当前环境不支持网络请求');
+      const opts = Object.assign({ cache: 'no-store' }, options || {});
+      opts.headers = Object.assign(apiHeaders(tok), opts.headers || {});
+      const res = await fetch('https://api.github.com' + path, opts);
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (e) {}
+      if (!res.ok) {
+        if (res.status === 401) throw new Error('Token 无效或已过期，请重新生成勾选 gist 权限的 Token');
+        if (res.status === 403) throw new Error('权限不足或触发速率限制，请确认 Token 已勾选 gist 权限');
+        if (res.status === 404) throw new Error('未找到对应的私有 Gist，请留空 Gist ID 让系统自动创建');
+        throw new Error((data && data.message) ? data.message : ('HTTP ' + res.status));
+      }
+      return data;
+    }
+
+    function buildUploadPayload() {
+      const appState = deps.getState();
+      if (!appState.updatedAt) appState.updatedAt = Date.now();
+      return Object.assign({}, appState, {
+        _syncMeta: {
+          app: 'FitCraft',
+          schemaVersion: 2,
+          updatedAt: appState.updatedAt
+        }
+      });
+    }
+
+    function parseRemoteStateFromGist(gistObj) {
+      if (!gistObj || !gistObj.files) return null;
+      const fileObj = gistObj.files[CLOUD_SYNC_FILE] || gistObj.files[Object.keys(gistObj.files)[0]];
+      if (!fileObj || !fileObj.content) return null;
+      const parsed = JSON.parse(fileObj.content);
+      if (!parsed || typeof parsed !== 'object' || !parsed.profile) return null;
+      const metaTs = (parsed._syncMeta && Number(parsed._syncMeta.updatedAt)) || 0;
+      const gistTs = gistObj.updated_at ? Date.parse(gistObj.updated_at) : 0;
+      const remoteTs = Number(parsed.updatedAt) || metaTs || gistTs || 0;
+      delete parsed._syncMeta;
+      parsed.updatedAt = remoteTs;
+      return { state: parsed, updatedAt: remoteTs };
+    }
+
+    function applyRemoteState(remoteState) {
+      const blank = deps.createBlankState();
+      const merged = Object.assign({}, blank, remoteState);
+      merged.profile = Object.assign({}, blank.profile, remoteState.profile || {});
+      merged.matcherPrefs = Object.assign({}, blank.matcherPrefs, remoteState.matcherPrefs || {});
+      merged.dietPrefs = Object.assign({}, blank.dietPrefs, remoteState.dietPrefs || {});
+      merged.sleepPrefs = Object.assign({}, blank.sleepPrefs, remoteState.sleepPrefs || {});
+      if (!Array.isArray(merged.sleepLogs)) merged.sleepLogs = [];
+      if (!Array.isArray(merged.postureLogs)) merged.postureLogs = [];
+      if (!Array.isArray(merged.workouts)) merged.workouts = [];
+      if (!Array.isArray(merged.bodyLogs)) merged.bodyLogs = [];
+      if (!Array.isArray(merged.customFoods)) merged.customFoods = [];
+      if (!merged.nutritionLogs || typeof merged.nutritionLogs !== 'object') merged.nutritionLogs = {};
+      if (!merged.habits || typeof merged.habits !== 'object') merged.habits = {};
+      deps.normalizeState(merged);
+      deps.setState(merged);
+      dirty = false;
+      deps.persistState({ skipCloudPush: true, keepUpdatedAt: true });
+      if (deps.afterApplyRemote) deps.afterApplyRemote();
+    }
+
+    async function pushToGist(gistId, token) {
+      const payload = buildUploadPayload();
+      const files = {};
+      files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
+      const updated = await ghFetch('/gists/' + encodeURIComponent(gistId), {
+        method: 'PATCH',
+        body: JSON.stringify({ description: CLOUD_SYNC_DESC, files: files })
+      }, token);
+      dirty = false;
+      cfg.lastSyncAt = Date.now();
+      cfg.lastRemoteUpdatedAt = payload.updatedAt;
+      if (updated && updated.owner && updated.owner.login) cfg.ownerLogin = updated.owner.login;
+      saveCfg();
+      return updated;
+    }
+
+    async function createPrivateGist(token) {
+      const payload = buildUploadPayload();
+      const files = {};
+      files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
+      const created = await ghFetch('/gists', {
+        method: 'POST',
+        body: JSON.stringify({
+          description: CLOUD_SYNC_DESC,
+          public: false,
+          files: files
+        })
+      }, token);
+      dirty = false;
+      cfg.gistId = created.id;
+      cfg.lastSyncAt = Date.now();
+      cfg.lastRemoteUpdatedAt = payload.updatedAt;
+      if (created && created.owner && created.owner.login) cfg.ownerLogin = created.owner.login;
+      saveCfg();
+      return created;
+    }
+
+    function parsePairingInput(rawInput) {
+      const text = String(rawInput || '').trim();
+      if (!text) return { token: '', gistId: '' };
+      let encoded = '';
+      const hashIdx = text.indexOf('#sync=');
+      if (hashIdx !== -1) {
+        encoded = text.slice(hashIdx + 6).split(/[&#\s]/)[0];
+      } else if (text.indexOf('FITCRAFT_SYNC:') === 0) {
+        encoded = text.slice('FITCRAFT_SYNC:'.length).trim();
+      }
+      if (encoded) {
+        try {
+          const obj = JSON.parse(decodeBase64Url(encoded));
+          if (obj && obj.t) {
+            return { token: String(obj.t).trim(), gistId: String(obj.g || '').trim() };
+          }
+        } catch (e) {}
+      }
+      return { token: text, gistId: '' };
+    }
+
+    function buildPairingCode() {
+      if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
+      return 'FITCRAFT_SYNC:' + encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
+    }
+
+    function buildPairingUrl() {
+      if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
+      const encoded = encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
+      const base = (window.location && window.location.origin && window.location.origin !== 'null')
+        ? (window.location.origin + window.location.pathname)
+        : 'https://wnne6818-tech.github.io/fitcraft/';
+      return base + '#sync=' + encoded;
+    }
+
+    async function connect(rawTokenOrCode, optionalGistId) {
+      const parsed = parsePairingInput(rawTokenOrCode);
+      const token = parsed.token;
+      let gistId = String(optionalGistId || '').trim() || parsed.gistId;
+      if (!token) throw new Error('请输入 GitHub Token 或手机配对口令');
+
+      setStatus('busy', '');
+      try {
+        let existingGist = null;
+        if (gistId) {
+          existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
+        } else {
+          const list = await ghFetch('/gists?per_page=50', { method: 'GET' }, token);
+          const found = (list || []).find(function (item) {
+            return item && item.files && item.files[CLOUD_SYNC_FILE];
+          });
+          if (found) {
+            gistId = found.id;
+            existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
+          }
+        }
+
+        cfg.enabled = true;
+        cfg.token = token;
+        cfg.autoSync = true;
+
+        if (!existingGist) {
+          await createPrivateGist(token);
+          setStatus('ok', '');
+          return { action: 'created', gistId: cfg.gistId };
+        }
+
+        cfg.gistId = existingGist.id;
+        if (existingGist.owner && existingGist.owner.login) cfg.ownerLogin = existingGist.owner.login;
+        saveCfg();
+
+        const remote = parseRemoteStateFromGist(existingGist);
+        const appState = deps.getState();
+        const localTs = Number(appState.updatedAt) || 0;
+        let action = 'synced';
+        if (remote && appState.isDemoMode && !remote.state.isDemoMode) {
+          applyRemoteState(remote.state);
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = remote.updatedAt;
+          saveCfg();
+          action = 'pulled';
+        } else if (remote && !appState.isDemoMode && !remote.state.isDemoMode) {
+          const combined = mergeStates(appState, remote.state);
+          applyRemoteState(combined);
+          await pushToGist(cfg.gistId, token);
+          action = 'merged';
+        } else if (remote && remote.updatedAt > localTs) {
+          applyRemoteState(remote.state);
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = remote.updatedAt;
+          saveCfg();
+          action = 'pulled';
+        } else {
+          await pushToGist(cfg.gistId, token);
+          action = 'pushed';
+        }
+        setStatus('ok', '');
+        return { action: action, gistId: cfg.gistId };
+      } catch (err) {
+        setStatus('error', err.message || '连接失败');
+        throw err;
+      }
+    }
+
+    async function syncNow(direction, opts) {
+      const options = opts || {};
+      const dir = direction || 'auto';
+      if (!cfg.enabled || !cfg.token || !cfg.gistId) return { action: 'disabled' };
+      if (status === 'busy') return { action: 'busy' };
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setStatus('offline', '网络已断开');
+        return { action: 'offline' };
+      }
+
+      if (pushTimer) {
+        clearTimeout(pushTimer);
+        pushTimer = null;
+      }
+      lastCheckAt = Date.now();
+      setStatus('busy', '');
+
+      try {
+        if (dir === 'push') {
+          await pushToGist(cfg.gistId, cfg.token);
+          setStatus('ok', '');
+          if (!options.silent) deps.showToast('已将本机数据覆盖上传到云端');
+          return { action: 'pushed' };
+        }
+
+        const gistObj = await ghFetch('/gists/' + encodeURIComponent(cfg.gistId), { method: 'GET' }, cfg.token);
+        if (gistObj && gistObj.owner && gistObj.owner.login) cfg.ownerLogin = gistObj.owner.login;
+        const remote = parseRemoteStateFromGist(gistObj);
+
+        if (dir === 'pull') {
+          if (!remote) throw new Error('云端 Gist 中尚未保存有效的 FitCraft 数据');
+          applyRemoteState(remote.state);
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = remote.updatedAt;
+          saveCfg();
+          setStatus('ok', '');
+          if (!options.silent) deps.showToast('已从云端拉取最新数据并刷新本机');
+          return { action: 'pulled' };
+        }
+
+        // Auto bidirectional smart sync
+        const appState = deps.getState();
+        const localTs = Number(appState.updatedAt) || 0;
+        if (!remote) {
+          await pushToGist(cfg.gistId, cfg.token);
+          setStatus('ok', '');
+          if (!options.silent) deps.showToast('已初始化云端同步数据');
+          return { action: 'pushed' };
+        }
+
+        const shouldPullDemo = appState.isDemoMode && !remote.state.isDemoMode;
+        const shouldPushRealOverDemo = !appState.isDemoMode && remote.state.isDemoMode;
+        const remoteMoved = remote.updatedAt > (cfg.lastRemoteUpdatedAt || 0);
+
+        if (shouldPullDemo) {
+          applyRemoteState(remote.state);
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = remote.updatedAt;
+          saveCfg();
+          setStatus('ok', '');
+          if (options.fromPairing) deps.showToast('手机云同步配对成功，已自动拉取云端最新记录！');
+          else if (!options.silent) deps.showToast('已从云端自动拉取另一端的新数据');
+          return { action: 'pulled' };
+        }
+
+        if (dirty && remoteMoved && !shouldPushRealOverDemo) {
+          const combined = mergeStates(appState, remote.state);
+          applyRemoteState(combined);
+          await pushToGist(cfg.gistId, cfg.token);
+          setStatus('ok', '');
+          if (!options.silent) deps.showToast('已智能合并手机与电脑双端记录并同步！');
+          return { action: 'merged' };
+        }
+
+        if (!shouldPushRealOverDemo && remote.updatedAt > localTs + 1500) {
+          applyRemoteState(remote.state);
+          cfg.lastSyncAt = Date.now();
+          cfg.lastRemoteUpdatedAt = remote.updatedAt;
+          saveCfg();
+          setStatus('ok', '');
+          if (options.fromPairing) deps.showToast('手机云同步配对成功，已自动拉取云端最新记录！');
+          else if (!options.silent) deps.showToast('已从云端自动拉取另一端的新数据');
+          return { action: 'pulled' };
+        }
+
+        if (shouldPushRealOverDemo || dirty || localTs > remote.updatedAt + 1500) {
+          await pushToGist(cfg.gistId, cfg.token);
+          setStatus('ok', '');
+          if (options.fromPairing) deps.showToast('云同步配对成功，已同步本机数据到云端！');
+          else if (!options.silent) deps.showToast('已同步最新记录到云端');
+          return { action: 'pushed' };
+        }
+
+        cfg.lastSyncAt = Date.now();
+        cfg.lastRemoteUpdatedAt = remote.updatedAt;
+        saveCfg();
+        setStatus('ok', '');
+        if (options.fromPairing) deps.showToast('云同步配对成功，当前已是最新数据！');
+        else if (!options.silent) deps.showToast('当前已是云端最新数据');
+        return { action: 'noop' };
+      } catch (err) {
+        setStatus('error', err.message || '同步失败');
+        if (!options.silent) deps.showToast('云同步失败：' + (err.message || '请稍后重试'));
+        return { action: 'error', error: err.message };
+      }
+    }
+
+    function schedulePush() {
+      if (!cfg.enabled || !cfg.autoSync) return;
+      dirty = true;
+      setStatus('pending', '');
+      if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () {
+        pushTimer = null;
+        syncNow('auto', { silent: true });
+      }, 2200);
+    }
+
+    function setAutoSync(flag) {
+      cfg.autoSync = !!flag;
+      saveCfg();
+      updateStatusUI();
+    }
+
+    function disconnect() {
+      if (pushTimer) {
+        clearTimeout(pushTimer);
+        pushTimer = null;
+      }
+      cfg = defaultCfg();
+      dirty = false;
+      saveCfg();
+      setStatus('idle', '');
+    }
+
+    function checkUrlPairingHash() {
+      try {
+        if (!window.location || !window.location.hash) return false;
+        const h = window.location.hash;
+        if (h.indexOf('#sync=') !== 0) return false;
+        const parsed = parsePairingInput(h);
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', window.location.pathname + (window.location.search || ''));
+        }
+        if (!parsed.token || !parsed.gistId) return false;
+        cfg.enabled = true;
+        cfg.token = parsed.token;
+        cfg.gistId = parsed.gistId;
+        cfg.autoSync = true;
+        saveCfg();
+        updateStatusUI();
+        syncNow('auto', { fromPairing: true, silent: false });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function initAutoListeners() {
+      updateStatusUI();
+      const paired = checkUrlPairingHash();
+      if (!paired && cfg.enabled && cfg.autoSync) {
+        syncNow('auto', { silent: true });
+      }
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('online', function () {
+          if (cfg.enabled && cfg.autoSync) syncNow('auto', { silent: true });
+        });
+        window.addEventListener('offline', function () {
+          if (cfg.enabled) setStatus('offline', '当前离线');
+        });
+        window.addEventListener('focus', function () {
+          if (cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
+            syncNow('auto', { silent: true });
+          }
+        });
+      }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('visibilitychange', function () {
+          if (document.visibilityState === 'visible' && cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
+            syncNow('auto', { silent: true });
+          }
+        });
+      }
+      if (typeof setInterval === 'function') {
+        setInterval(function () {
+          if (cfg.enabled && cfg.autoSync && status !== 'busy' && (!document.visibilityState || document.visibilityState === 'visible')) {
+            syncNow('auto', { silent: true });
+          }
+        }, 60000);
+      }
+    }
+
+    return {
+      getConfig: getConfig,
+      getRuntime: getRuntime,
+      getStatusSummaryText: getStatusSummaryText,
+      updateStatusUI: updateStatusUI,
+      parsePairingInput: parsePairingInput,
+      buildPairingCode: buildPairingCode,
+      buildPairingUrl: buildPairingUrl,
+      recordDeletion: recordDeletion,
+      connect: connect,
+      syncNow: syncNow,
+      schedulePush: schedulePush,
+      setAutoSync: setAutoSync,
+      disconnect: disconnect,
+      checkUrlPairingHash: checkUrlPairingHash,
+      initAutoListeners: initAutoListeners
+    };
+  }
+
+  g.FitCraftCloudSync = {
+    CLOUD_SYNC_KEY: CLOUD_SYNC_KEY,
+    CLOUD_SYNC_FILE: CLOUD_SYNC_FILE,
+    CLOUD_SYNC_DESC: CLOUD_SYNC_DESC,
+    CLOUD_TOKEN_SETUP_URL: CLOUD_TOKEN_SETUP_URL,
+    formatSyncTime: formatSyncTime,
+    encodeBase64Url: encodeBase64Url,
+    decodeBase64Url: decodeBase64Url,
+    encodeQrMatrix: encodeQrMatrix,
+    renderQrCodeSvg: renderQrCodeSvg,
+    mergeStates: mergeStates,
+    create: create
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

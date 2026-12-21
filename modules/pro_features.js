@@ -497,6 +497,16 @@
             '</div>'
           : '<div class="card" style="background:var(--secondary);padding:12px;">' +
               '<div class="fw-600 fs-13 mb-2">输入包装条形码（内置 ' + BARCODE_FOOD_PRESETS.length + ' 款常见健身包装食品 + 联网库）</div>' +
+              '<div class="flex flex-wrap gap-2 mb-2">' +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-start-camera-barcode">📷 摄像头实时扫码</button>' +
+                '<button type="button" class="btn btn-xs btn-danger hidden" id="btn-stop-camera-barcode">停止摄像头</button>' +
+                '<label class="btn btn-xs btn-secondary" style="cursor:pointer;">🖼 拍条码照片识码<input id="input-barcode-photo" type="file" accept="image/*" capture="environment" style="display:none;"/></label>' +
+              '</div>' +
+              '<div id="barcode-camera-wrap" class="barcode-camera-wrap hidden">' +
+                '<video id="barcode-camera-video" playsinline muted autoplay></video>' +
+                '<div class="barcode-scan-line"></div>' +
+                '<div class="barcode-camera-hint" id="barcode-camera-status">请将商品条形码对准红线框内...</div>' +
+              '</div>' +
               '<div class="flex gap-2">' +
                 '<input id="label-barcode-input" type="text" class="input tabular" placeholder="如 6901285991219" value="' + esc(ls.barcode || '') + '"/>' +
                 '<button type="button" class="btn btn-sm btn-primary" id="btn-lookup-barcode"' + (ls.loading ? ' disabled' : '') + '>' + (ls.loading ? '查询中...' : '查询条码') + '</button>' +

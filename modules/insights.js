@@ -823,8 +823,15 @@
   // ------------------------------------------------------------------
   // 5. Local Privacy Progress Photo Store + Before/After Slider
   // ------------------------------------------------------------------
+  const PHOTO_IDB_NAME = 'fitcraft_privacy_media_v1';
+  const PHOTO_IDB_STORE = 'progress_photos';
+
   const ProgressPhotoStore = {
-    load: function () {
+    _cache: null,
+    _db: null,
+    _backend: 'localStorage',
+    _initPromise: null,
+    _readLegacy: function () {
       try {
         const raw = localStorage.getItem(PHOTO_STORAGE_KEY);
         if (!raw) return [];
@@ -834,22 +841,150 @@
         return [];
       }
     },
+    _ensureCache: function () {
+      if (!Array.isArray(this._cache)) {
+        this._cache = this._readLegacy();
+      }
+      return this._cache;
+    },
+    _openDb: function () {
+      const self = this;
+      if (self._db) return Promise.resolve(self._db);
+      if (typeof indexedDB === 'undefined' || !indexedDB.open) return Promise.resolve(null);
+      return new Promise(function (resolve) {
+        try {
+          const req = indexedDB.open(PHOTO_IDB_NAME, 1);
+          req.onupgradeneeded = function (ev) {
+            const db = ev.target.result;
+            if (!db.objectStoreNames.contains(PHOTO_IDB_STORE)) {
+              db.createObjectStore(PHOTO_IDB_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = function (ev) {
+            self._db = ev.target.result;
+            resolve(self._db);
+          };
+          req.onerror = function () { resolve(null); };
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    },
+    init: function (onReady) {
+      const self = this;
+      if (self._initPromise) {
+        return self._initPromise.then(function () { if (onReady) onReady(self.getStats()); return self.getStats(); });
+      }
+      self._ensureCache();
+      if (typeof indexedDB === 'undefined' || !indexedDB.open) {
+        self._backend = 'localStorage';
+        self._initPromise = Promise.resolve();
+        if (onReady) onReady(self.getStats());
+        return self._initPromise;
+      }
+      self._initPromise = self._openDb().then(function (db) {
+        if (!db) {
+          self._backend = 'localStorage';
+          if (onReady) onReady(self.getStats());
+          return;
+        }
+        return new Promise(function (resolve) {
+          try {
+            const tx = db.transaction([PHOTO_IDB_STORE], 'readwrite');
+            const store = tx.objectStore(PHOTO_IDB_STORE);
+            const getAllReq = store.getAll();
+            getAllReq.onsuccess = function () {
+              const idbRows = Array.isArray(getAllReq.result) ? getAllReq.result : [];
+              const legacyRows = self._readLegacy();
+              if (legacyRows.length > 0) {
+                const seen = Object.create(null);
+                idbRows.forEach(function (r) { if (r && r.id) seen[r.id] = true; });
+                legacyRows.forEach(function (lr) {
+                  if (lr && lr.id && !seen[lr.id]) {
+                    idbRows.push(lr);
+                    try { store.put(lr); } catch (e) {}
+                  }
+                });
+                try { localStorage.removeItem(PHOTO_STORAGE_KEY); } catch (e) {}
+              }
+              idbRows.sort(function (a, b) {
+                return String(b.date || '').localeCompare(String(a.date || '')) || String(b.id || '').localeCompare(String(a.id || ''));
+              });
+              self._cache = idbRows;
+              self._backend = 'IndexedDB';
+              if (onReady) onReady(self.getStats());
+              resolve();
+            };
+            getAllReq.onerror = function () {
+              self._backend = 'localStorage';
+              if (onReady) onReady(self.getStats());
+              resolve();
+            };
+          } catch (e) {
+            self._backend = 'localStorage';
+            if (onReady) onReady(self.getStats());
+            resolve();
+          }
+        });
+      });
+      return self._initPromise;
+    },
+    getStats: function () {
+      const list = this._ensureCache();
+      let chars = 0;
+      list.forEach(function (p) { chars += (p && p.dataUrl ? String(p.dataUrl).length : 0); });
+      return {
+        backend: this._backend,
+        count: list.length,
+        kb: Math.round((chars / 1024) * 10) / 10
+      };
+    },
+    load: function () {
+      return this._ensureCache().slice();
+    },
     save: function (list) {
+      const arr = Array.isArray(list) ? list.slice() : [];
+      this._cache = arr;
+      if (this._backend === 'IndexedDB' && this._db) {
+        try {
+          const tx = this._db.transaction([PHOTO_IDB_STORE], 'readwrite');
+          const store = tx.objectStore(PHOTO_IDB_STORE);
+          store.clear();
+          arr.forEach(function (item) { if (item && item.id) store.put(item); });
+          return { ok: true };
+        } catch (e) {}
+      }
       try {
-        localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(list || []));
+        localStorage.setItem(PHOTO_STORAGE_KEY, JSON.stringify(arr));
         return { ok: true };
       } catch (e) {
         return { ok: false, error: '浏览器本地存储空间已满，请先删除几张旧进度照' };
       }
     },
     add: function (item) {
-      const list = this.load();
+      const list = this._ensureCache().slice();
       list.unshift(item);
+      this._cache = list;
+      if (this._backend === 'IndexedDB' && this._db) {
+        try {
+          const tx = this._db.transaction([PHOTO_IDB_STORE], 'readwrite');
+          tx.objectStore(PHOTO_IDB_STORE).put(item);
+          return { ok: true, list: list };
+        } catch (e) {}
+      }
       const res = this.save(list);
       return { ok: res.ok, error: res.error, list: list };
     },
     remove: function (id) {
-      const list = this.load().filter(function (p) { return p.id !== id; });
+      const list = this._ensureCache().filter(function (p) { return p.id !== id; });
+      this._cache = list;
+      if (this._backend === 'IndexedDB' && this._db) {
+        try {
+          const tx = this._db.transaction([PHOTO_IDB_STORE], 'readwrite');
+          tx.objectStore(PHOTO_IDB_STORE).delete(id);
+          return list;
+        } catch (e) {}
+      }
       this.save(list);
       return list;
     },
@@ -1267,6 +1402,7 @@
           '<button type="button" class="pill' + (sub === 'recovery' ? ' active' : '') + '" data-insights-sub="recovery">💪 肌群恢复与准备度</button>' +
           '<button type="button" class="pill' + (sub === 'habits' ? ' active' : '') + '" data-insights-sub="habits">💊 补剂与微习惯 (' + doneHabitCount + '/' + habitsCfg.length + ')</button>' +
           '<button type="button" class="pill' + (sub === 'injuries' ? ' active' : '') + '" data-insights-sub="injuries">🩹 伤痛与护关节日志 (' + activeInjuries.length + ')</button>' +
+          '<button type="button" class="pill' + (sub === 'pr_wall' ? ' active' : '') + '" data-insights-sub="pr_wall">🏆 力量PR与等级</button>' +
         '</div>' +
       '</div>';
 
@@ -1293,6 +1429,7 @@
                   '<button type="button" class="pill' + (reviewDays === 30 ? ' active' : '') + '" data-review-days="30">近 30 天月报</button>' +
                 '</div>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-share-card">🎴 战报卡片</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-print-report">🖨️ 打印/PDF月报</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-copy-period-report">复制文字战报</button>' +
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-gen-ai-coach-review"' + (uiState.aiReviewLoading ? ' disabled' : '') + '>' + (uiState.aiReviewLoading ? '生成中...' : '🤖 生成教练总结') + '</button>' +
               '</div>' +
@@ -1369,6 +1506,9 @@
                 : '') +
             '</div>' +
           '</div>' +
+          ((g.FitCraftSuite && g.FitCraftSuite.computeGoalForecastAndPlateau && g.FitCraftSuite.renderGoalForecastCardHtml)
+            ? g.FitCraftSuite.renderGoalForecastCardHtml(g.FitCraftSuite.computeGoalForecastAndPlateau(ctx, adaptive))
+            : '') +
         '</div>';
     } else if (sub === 'recovery') {
       bodyHtml =
@@ -1511,6 +1651,10 @@
                 '</div>') +
           '</div>' +
         '</div>';
+    } else if (sub === 'pr_wall') {
+      bodyHtml = (g.FitCraftSuite && g.FitCraftSuite.computeStrengthStandards && g.FitCraftSuite.renderPrWallSubtabHtml)
+        ? g.FitCraftSuite.renderPrWallSubtabHtml(g.FitCraftSuite.computeStrengthStandards(ctx), ctx.appState.profile)
+        : '<div class="card fs-13 text-muted">力量 PR 模块加载中...</div>';
     }
 
     return '<div class="space-y-4">' + bannerHtml + bodyHtml + '</div>';

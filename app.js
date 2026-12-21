@@ -255,6 +255,7 @@
       } = window.FitCraftData;
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
+      const SUITE = window.FitCraftSuite || {};
 
       // =========================================================
       // 6. Demo Seed Generator & State Initialization
@@ -557,6 +558,7 @@
         };
         if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(st);
         if (PRO.ensureProState) PRO.ensureProState(st);
+        if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(st);
         return st;
       }
 
@@ -723,6 +725,7 @@
         state.habits[addDaysStr(today, -1)] = { waterMl: 2500, steps: 9200, sleepHours: 7.8 };
         if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(state);
         if (PRO.ensureProState) PRO.ensureProState(state);
+        if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(state);
         state.habitChecks[today] = ['hab_creatine', 'hab_whey'];
         state.habitChecks[addDaysStr(today, -1)] = ['hab_creatine', 'hab_whey', 'hab_vitd_fish'];
         state.habitChecks[addDaysStr(today, -2)] = ['hab_creatine', 'hab_whey'];
@@ -738,6 +741,7 @@
         ensurePostureState(appState);
         if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(appState);
         if (PRO.ensureProState) PRO.ensureProState(appState);
+        if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
       }
 
       // Runtime UI state (not persisted)
@@ -902,1409 +906,67 @@
       }
 
       // =========================================================
-      // 6B. Auto Cloud Sync Engine (GitHub Private Gist)
+      // 6B. Auto Cloud Sync Engine (modules/cloud_sync.js)
       // =========================================================
-      const CLOUD_SYNC_KEY = 'fitcraft_cloud_sync_cfg_v1';
-      const CLOUD_SYNC_FILE = 'fitcraft-cloud-sync-v1.json';
-      const CLOUD_SYNC_DESC = 'FitCraft 增肌减脂工作台 · 手机与电脑私有云同步';
-      const CLOUD_TOKEN_SETUP_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=FitCraft%20Cloud%20Sync';
-
-      function formatSyncTime(ts) {
-        if (!ts) return '尚未同步';
-        const d = new Date(ts);
-        if (isNaN(d.getTime())) return '尚未同步';
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        const hh = String(d.getHours()).padStart(2, '0');
-        const mi = String(d.getMinutes()).padStart(2, '0');
-        const ss = String(d.getSeconds()).padStart(2, '0');
-        return mm + '-' + dd + ' ' + hh + ':' + mi + ':' + ss;
-      }
-
-      function encodeBase64Url(str) {
-        const bytes = unescape(encodeURIComponent(str));
-        return btoa(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      }
-
-      function decodeBase64Url(b64) {
-        let norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
-        while (norm.length % 4) norm += '=';
-        return decodeURIComponent(escape(atob(norm)));
-      }
-
-      const CloudSync = (function () {
-        let cfg = loadCfg();
-        let status = cfg.enabled ? 'ok' : 'idle'; // idle | ok | busy | pending | error | offline
-        let lastError = '';
-        let dirty = false;
-        let pushTimer = null;
-        let lastCheckAt = 0;
-
-        function defaultCfg() {
-          return {
-            enabled: false,
-            token: '',
-            gistId: '',
-            autoSync: true,
-            ownerLogin: '',
-            lastSyncAt: 0,
-            lastRemoteUpdatedAt: 0
-          };
-        }
-
-        function loadCfg() {
-          try {
-            const raw = window.localStorage.getItem(CLOUD_SYNC_KEY);
-            if (!raw) return defaultCfg();
-            return Object.assign(defaultCfg(), JSON.parse(raw));
-          } catch (e) {
-            return defaultCfg();
-          }
-        }
-
-        function saveCfg() {
-          try {
-            window.localStorage.setItem(CLOUD_SYNC_KEY, JSON.stringify(cfg));
-          } catch (e) {}
-        }
-
-        function getConfig() {
-          return Object.assign({}, cfg);
-        }
-
-        function getRuntime() {
-          return {
-            status: status,
-            lastError: lastError,
-            dirty: dirty
-          };
-        }
-
-        function setStatus(nextStatus, errMsg) {
-          status = nextStatus;
-          if (errMsg !== undefined) lastError = errMsg;
-          updateStatusUI();
-        }
-
-        function updateStatusUI() {
-          const dot = document.getElementById('header-sync-dot');
-          const txt = document.getElementById('header-sync-text');
-          if (dot && txt) {
-            dot.className = 'sync-dot';
-            if (!cfg.enabled) {
-              txt.textContent = '云同步';
-            } else if (status === 'busy') {
-              dot.classList.add('busy');
-              txt.textContent = '同步中';
-            } else if (status === 'pending') {
-              dot.classList.add('pending');
-              txt.textContent = '待上传';
-            } else if (status === 'error') {
-              dot.classList.add('error');
-              txt.textContent = '同步异常';
-            } else if (status === 'offline') {
-              txt.textContent = '离线';
-            } else {
-              dot.classList.add('ok');
-              txt.textContent = '已同步';
-            }
-          }
-          const inlineBadge = document.getElementById('body-sync-status-line');
-          if (inlineBadge) {
-            inlineBadge.textContent = getStatusSummaryText();
-          }
-        }
-
-        function getStatusSummaryText() {
-          if (!cfg.enabled) return '未开启云端同步（当前仅本机保存）';
-          if (status === 'busy') return '正在与 GitHub 私有云端同步...';
-          if (status === 'pending') return '检测到本地新记录，即将自动上传...';
-          if (status === 'offline') return '当前处于离线状态，联网后将自动同步';
-          if (status === 'error') return '上次同步失败：' + (lastError || '请检查网络或 Token 权限');
-          return '已开启自动云同步 · 上次同步 ' + formatSyncTime(cfg.lastSyncAt) + (cfg.ownerLogin ? ' (@' + cfg.ownerLogin + ')' : '');
-        }
-
-        function apiHeaders(token) {
-          return {
-            'Accept': 'application/vnd.github+json',
-            'Authorization': 'Bearer ' + token,
-            'Content-Type': 'application/json'
-          };
-        }
-
-        async function ghFetch(path, options, tokenOverride) {
-          const tok = tokenOverride || cfg.token;
-          if (!tok) throw new Error('缺少 GitHub Token');
-          if (typeof fetch !== 'function') throw new Error('当前环境不支持网络请求');
-          const opts = Object.assign({ cache: 'no-store' }, options || {});
-          opts.headers = Object.assign(apiHeaders(tok), opts.headers || {});
-          const res = await fetch('https://api.github.com' + path, opts);
-          let data = null;
-          try {
-            data = await res.json();
-          } catch (e) {}
-          if (!res.ok) {
-            if (res.status === 401) throw new Error('Token 无效或已过期，请重新生成勾选 gist 权限的 Token');
-            if (res.status === 403) throw new Error('权限不足或触发速率限制，请确认 Token 已勾选 gist 权限');
-            if (res.status === 404) throw new Error('未找到对应的私有 Gist，请留空 Gist ID 让系统自动创建');
-            throw new Error((data && data.message) ? data.message : ('HTTP ' + res.status));
-          }
-          return data;
-        }
-
-        function buildUploadPayload() {
-          if (!appState.updatedAt) appState.updatedAt = Date.now();
-          return Object.assign({}, appState, {
-            _syncMeta: {
-              app: 'FitCraft',
-              schemaVersion: 1,
-              updatedAt: appState.updatedAt
-            }
-          });
-        }
-
-        function parseRemoteStateFromGist(gistObj) {
-          if (!gistObj || !gistObj.files) return null;
-          const fileObj = gistObj.files[CLOUD_SYNC_FILE] || gistObj.files[Object.keys(gistObj.files)[0]];
-          if (!fileObj || !fileObj.content) return null;
-          const parsed = JSON.parse(fileObj.content);
-          if (!parsed || typeof parsed !== 'object' || !parsed.profile) return null;
-          const metaTs = (parsed._syncMeta && Number(parsed._syncMeta.updatedAt)) || 0;
-          const gistTs = gistObj.updated_at ? Date.parse(gistObj.updated_at) : 0;
-          const remoteTs = Number(parsed.updatedAt) || metaTs || gistTs || 0;
-          delete parsed._syncMeta;
-          parsed.updatedAt = remoteTs;
-          return { state: parsed, updatedAt: remoteTs };
-        }
-
-        function applyRemoteState(remoteState) {
-          const blank = createBlankState();
-          const merged = Object.assign({}, blank, remoteState);
-          merged.profile = Object.assign({}, blank.profile, remoteState.profile || {});
-          merged.matcherPrefs = Object.assign({}, blank.matcherPrefs, remoteState.matcherPrefs || {});
-          merged.dietPrefs = Object.assign({}, blank.dietPrefs, remoteState.dietPrefs || {});
-          merged.sleepPrefs = Object.assign({}, blank.sleepPrefs, remoteState.sleepPrefs || {});
-          if (!Array.isArray(merged.sleepLogs)) merged.sleepLogs = [];
-          if (!Array.isArray(merged.postureLogs)) merged.postureLogs = [];
-          if (!Array.isArray(merged.workouts)) merged.workouts = [];
-          if (!Array.isArray(merged.bodyLogs)) merged.bodyLogs = [];
-          if (!Array.isArray(merged.customFoods)) merged.customFoods = [];
-          if (!merged.nutritionLogs || typeof merged.nutritionLogs !== 'object') merged.nutritionLogs = {};
-          if (!merged.habits || typeof merged.habits !== 'object') merged.habits = {};
-          if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(merged);
-          if (PRO.ensureProState) PRO.ensureProState(merged);
-          appState = merged;
-          dirty = false;
-          persistState({ skipCloudPush: true, keepUpdatedAt: true });
+      const CS_MOD = window.FitCraftCloudSync || {};
+      const CLOUD_SYNC_KEY = CS_MOD.CLOUD_SYNC_KEY || 'fitcraft_cloud_sync_cfg_v1';
+      const CLOUD_SYNC_FILE = CS_MOD.CLOUD_SYNC_FILE || 'fitcraft-cloud-sync-v1.json';
+      const CLOUD_TOKEN_SETUP_URL = CS_MOD.CLOUD_TOKEN_SETUP_URL || 'https://github.com/settings/tokens/new?scopes=gist&description=FitCraft%20Cloud%20Sync';
+      const formatSyncTime = CS_MOD.formatSyncTime || function (ts) { return ts ? String(ts) : '尚未同步'; };
+      const CloudSync = CS_MOD.create ? CS_MOD.create({
+        getState: function () { return appState; },
+        setState: function (next) { appState = next; },
+        createBlankState: createBlankState,
+        normalizeState: function (st) {
+          ensureSleepState(st);
+          ensurePostureState(st);
+          if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(st);
+          if (PRO.ensureProState) PRO.ensureProState(st);
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(st);
+        },
+        persistState: persistState,
+        showToast: showToast,
+        afterApplyRemote: function () {
+          syncCustomExerciseMap();
           applyTheme();
           renderApp();
         }
-
-        async function pushToGist(gistId, token) {
-          const payload = buildUploadPayload();
-          const files = {};
-          files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
-          const updated = await ghFetch('/gists/' + encodeURIComponent(gistId), {
-            method: 'PATCH',
-            body: JSON.stringify({ description: CLOUD_SYNC_DESC, files: files })
-          }, token);
-          dirty = false;
-          cfg.lastSyncAt = Date.now();
-          cfg.lastRemoteUpdatedAt = payload.updatedAt;
-          if (updated && updated.owner && updated.owner.login) cfg.ownerLogin = updated.owner.login;
-          saveCfg();
-          return updated;
-        }
-
-        async function createPrivateGist(token) {
-          const payload = buildUploadPayload();
-          const files = {};
-          files[CLOUD_SYNC_FILE] = { content: JSON.stringify(payload, null, 2) };
-          const created = await ghFetch('/gists', {
-            method: 'POST',
-            body: JSON.stringify({
-              description: CLOUD_SYNC_DESC,
-              public: false,
-              files: files
-            })
-          }, token);
-          dirty = false;
-          cfg.gistId = created.id;
-          cfg.lastSyncAt = Date.now();
-          cfg.lastRemoteUpdatedAt = payload.updatedAt;
-          if (created && created.owner && created.owner.login) cfg.ownerLogin = created.owner.login;
-          saveCfg();
-          return created;
-        }
-
-        function parsePairingInput(rawInput) {
-          const text = String(rawInput || '').trim();
-          if (!text) return { token: '', gistId: '' };
-          let encoded = '';
-          const hashIdx = text.indexOf('#sync=');
-          if (hashIdx !== -1) {
-            encoded = text.slice(hashIdx + 6).split(/[&#\s]/)[0];
-          } else if (text.indexOf('FITCRAFT_SYNC:') === 0) {
-            encoded = text.slice('FITCRAFT_SYNC:'.length).trim();
-          }
-          if (encoded) {
-            try {
-              const obj = JSON.parse(decodeBase64Url(encoded));
-              if (obj && obj.t) {
-                return { token: String(obj.t).trim(), gistId: String(obj.g || '').trim() };
-              }
-            } catch (e) {}
-          }
-          return { token: text, gistId: '' };
-        }
-
-        function buildPairingCode() {
-          if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
-          return 'FITCRAFT_SYNC:' + encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
-        }
-
-        function buildPairingUrl() {
-          if (!cfg.enabled || !cfg.token || !cfg.gistId) return '';
-          const encoded = encodeBase64Url(JSON.stringify({ t: cfg.token, g: cfg.gistId }));
-          const base = (window.location && window.location.origin && window.location.origin !== 'null')
-            ? (window.location.origin + window.location.pathname)
-            : 'https://wnne6818-tech.github.io/fitcraft/';
-          return base + '#sync=' + encoded;
-        }
-
-        async function connect(rawTokenOrCode, optionalGistId) {
-          const parsed = parsePairingInput(rawTokenOrCode);
-          const token = parsed.token;
-          let gistId = String(optionalGistId || '').trim() || parsed.gistId;
-          if (!token) throw new Error('请输入 GitHub Token 或手机配对口令');
-
-          setStatus('busy', '');
-          try {
-            let existingGist = null;
-            if (gistId) {
-              existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
-            } else {
-              const list = await ghFetch('/gists?per_page=50', { method: 'GET' }, token);
-              const found = (list || []).find(function (item) {
-                return item && item.files && item.files[CLOUD_SYNC_FILE];
-              });
-              if (found) {
-                gistId = found.id;
-                existingGist = await ghFetch('/gists/' + encodeURIComponent(gistId), { method: 'GET' }, token);
-              }
-            }
-
-            cfg.enabled = true;
-            cfg.token = token;
-            cfg.autoSync = true;
-
-            if (!existingGist) {
-              await createPrivateGist(token);
-              setStatus('ok', '');
-              return { action: 'created', gistId: cfg.gistId };
-            }
-
-            cfg.gistId = existingGist.id;
-            if (existingGist.owner && existingGist.owner.login) cfg.ownerLogin = existingGist.owner.login;
-            saveCfg();
-
-            const remote = parseRemoteStateFromGist(existingGist);
-            const localTs = Number(appState.updatedAt) || 0;
-            let action = 'synced';
-            if (remote && ((appState.isDemoMode && !remote.state.isDemoMode) || remote.updatedAt > localTs)) {
-              applyRemoteState(remote.state);
-              cfg.lastSyncAt = Date.now();
-              cfg.lastRemoteUpdatedAt = remote.updatedAt;
-              saveCfg();
-              action = 'pulled';
-            } else {
-              await pushToGist(cfg.gistId, token);
-              action = 'pushed';
-            }
-            setStatus('ok', '');
-            return { action: action, gistId: cfg.gistId };
-          } catch (err) {
-            setStatus('error', err.message || '连接失败');
-            throw err;
-          }
-        }
-
-        async function syncNow(direction, opts) {
-          const options = opts || {};
-          const dir = direction || 'auto';
-          if (!cfg.enabled || !cfg.token || !cfg.gistId) return { action: 'disabled' };
-          if (status === 'busy') return { action: 'busy' };
-          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-            setStatus('offline', '网络已断开');
-            return { action: 'offline' };
-          }
-
-          if (pushTimer) {
-            clearTimeout(pushTimer);
-            pushTimer = null;
-          }
-          lastCheckAt = Date.now();
-          setStatus('busy', '');
-
-          try {
-            if (dir === 'push') {
-              await pushToGist(cfg.gistId, cfg.token);
-              setStatus('ok', '');
-              if (!options.silent) showToast('已将本机数据覆盖上传到云端');
-              return { action: 'pushed' };
-            }
-
-            const gistObj = await ghFetch('/gists/' + encodeURIComponent(cfg.gistId), { method: 'GET' }, cfg.token);
-            if (gistObj && gistObj.owner && gistObj.owner.login) cfg.ownerLogin = gistObj.owner.login;
-            const remote = parseRemoteStateFromGist(gistObj);
-
-            if (dir === 'pull') {
-              if (!remote) throw new Error('云端 Gist 中尚未保存有效的 FitCraft 数据');
-              applyRemoteState(remote.state);
-              cfg.lastSyncAt = Date.now();
-              cfg.lastRemoteUpdatedAt = remote.updatedAt;
-              saveCfg();
-              setStatus('ok', '');
-              if (!options.silent) showToast('已从云端拉取最新数据并刷新本机');
-              return { action: 'pulled' };
-            }
-
-            // Auto bidirectional sync
-            const localTs = Number(appState.updatedAt) || 0;
-            if (!remote) {
-              await pushToGist(cfg.gistId, cfg.token);
-              setStatus('ok', '');
-              if (!options.silent) showToast('已初始化云端同步数据');
-              return { action: 'pushed' };
-            }
-
-            const shouldPullDemo = appState.isDemoMode && !remote.state.isDemoMode;
-            const shouldPushRealOverDemo = !appState.isDemoMode && remote.state.isDemoMode;
-
-            if (shouldPullDemo || (!shouldPushRealOverDemo && remote.updatedAt > localTs + 1500)) {
-              applyRemoteState(remote.state);
-              cfg.lastSyncAt = Date.now();
-              cfg.lastRemoteUpdatedAt = remote.updatedAt;
-              saveCfg();
-              setStatus('ok', '');
-              if (options.fromPairing) showToast('手机云同步配对成功，已自动拉取云端最新记录！');
-              else if (!options.silent) showToast('已从云端自动拉取另一端的新数据');
-              return { action: 'pulled' };
-            }
-
-            if (shouldPushRealOverDemo || dirty || localTs > remote.updatedAt + 1500) {
-              await pushToGist(cfg.gistId, cfg.token);
-              setStatus('ok', '');
-              if (options.fromPairing) showToast('云同步配对成功，已同步本机数据到云端！');
-              else if (!options.silent) showToast('已同步最新记录到云端');
-              return { action: 'pushed' };
-            }
-
-            cfg.lastSyncAt = Date.now();
-            cfg.lastRemoteUpdatedAt = remote.updatedAt;
-            saveCfg();
-            setStatus('ok', '');
-            if (options.fromPairing) showToast('云同步配对成功，当前已是最新数据！');
-            else if (!options.silent) showToast('当前已是云端最新数据');
-            return { action: 'noop' };
-          } catch (err) {
-            setStatus('error', err.message || '同步失败');
-            if (!options.silent) showToast('云同步失败：' + (err.message || '请稍后重试'));
-            return { action: 'error', error: err.message };
-          }
-        }
-
-        function schedulePush() {
-          if (!cfg.enabled || !cfg.autoSync) return;
-          dirty = true;
-          setStatus('pending', '');
-          if (pushTimer) clearTimeout(pushTimer);
-          pushTimer = setTimeout(function () {
-            pushTimer = null;
-            syncNow('auto', { silent: true });
-          }, 2200);
-        }
-
-        function setAutoSync(flag) {
-          cfg.autoSync = !!flag;
-          saveCfg();
-          updateStatusUI();
-        }
-
-        function disconnect() {
-          if (pushTimer) {
-            clearTimeout(pushTimer);
-            pushTimer = null;
-          }
-          cfg = defaultCfg();
-          dirty = false;
-          saveCfg();
-          setStatus('idle', '');
-        }
-
-        function checkUrlPairingHash() {
-          try {
-            if (!window.location || !window.location.hash) return false;
-            const h = window.location.hash;
-            if (h.indexOf('#sync=') !== 0) return false;
-            const parsed = parsePairingInput(h);
-            if (window.history && typeof window.history.replaceState === 'function') {
-              window.history.replaceState(null, '', window.location.pathname + (window.location.search || ''));
-            }
-            if (!parsed.token || !parsed.gistId) return false;
-            cfg.enabled = true;
-            cfg.token = parsed.token;
-            cfg.gistId = parsed.gistId;
-            cfg.autoSync = true;
-            saveCfg();
-            updateStatusUI();
-            syncNow('auto', { fromPairing: true, silent: false });
-            return true;
-          } catch (e) {
-            return false;
-          }
-        }
-
-        function initAutoListeners() {
-          updateStatusUI();
-          const paired = checkUrlPairingHash();
-          if (!paired && cfg.enabled && cfg.autoSync) {
-            syncNow('auto', { silent: true });
-          }
-          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-            window.addEventListener('online', function () {
-              if (cfg.enabled && cfg.autoSync) syncNow('auto', { silent: true });
-            });
-            window.addEventListener('offline', function () {
-              if (cfg.enabled) setStatus('offline', '当前离线');
-            });
-            window.addEventListener('focus', function () {
-              if (cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
-                syncNow('auto', { silent: true });
-              }
-            });
-          }
-          if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-            document.addEventListener('visibilitychange', function () {
-              if (document.visibilityState === 'visible' && cfg.enabled && cfg.autoSync && Date.now() - lastCheckAt > 15000) {
-                syncNow('auto', { silent: true });
-              }
-            });
-          }
-          if (typeof setInterval === 'function') {
-            setInterval(function () {
-              if (cfg.enabled && cfg.autoSync && status !== 'busy' && (!document.visibilityState || document.visibilityState === 'visible')) {
-                syncNow('auto', { silent: true });
-              }
-            }, 60000);
-          }
-        }
-
-        return {
-          getConfig: getConfig,
-          getRuntime: getRuntime,
-          getStatusSummaryText: getStatusSummaryText,
-          updateStatusUI: updateStatusUI,
-          parsePairingInput: parsePairingInput,
-          buildPairingCode: buildPairingCode,
-          buildPairingUrl: buildPairingUrl,
-          connect: connect,
-          syncNow: syncNow,
-          schedulePush: schedulePush,
-          setAutoSync: setAutoSync,
-          disconnect: disconnect,
-          checkUrlPairingHash: checkUrlPairingHash,
-          initAutoListeners: initAutoListeners
-        };
-      })();
-
-      // =========================================================
-      // 6C. Diet Photo Recognition Engine (Offline Smart Estimate + AI Vision API)
-      // =========================================================
-      const VISION_CFG_KEY = 'fitcraft_vision_cfg_v1';
-      const VISION_PROVIDERS = {
-        qwen: {
-          label: '阿里云百炼 · 通义千问 VL（国内直连 · 浏览器可用 · 推荐）',
-          url: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
-          model: 'qwen3-vl-plus',
-          keyHint: '填写阿里云百炼 API Key（sk-...），新用户含免费额度',
-          setupUrl: 'https://bailian.console.aliyun.com/',
-          corsDirect: true
-        },
-        siliconflow: {
-          label: '硅基流动 SiliconFlow（国内直连 · 浏览器可用）',
-          url: 'https://api.siliconflow.cn/v1/chat/completions',
-          model: 'Qwen/Qwen3-VL-32B-Instruct',
-          keyHint: '填写硅基流动 API Key（sk-...）',
-          setupUrl: 'https://cloud.siliconflow.cn/',
-          corsDirect: true
-        },
-        doubao: {
-          label: '火山引擎 · 豆包视觉（国内直连 · 浏览器可用）',
-          url: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
-          model: 'doubao-1-5-vision-pro-32k-250115',
-          keyHint: '填写火山方舟 API Key（模型名也可填接入点 ep-...）',
-          setupUrl: 'https://console.volcengine.com/ark',
-          corsDirect: true
-        },
-        gemini: {
-          label: 'Google Gemini（免费额度高 · 浏览器可用 · 需可访问谷歌）',
-          url: 'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent',
-          model: 'gemini-2.5-flash',
-          keyHint: '填写 Google AI Studio API Key（AIza...）',
-          setupUrl: 'https://aistudio.google.com/apikey',
-          corsDirect: true
-        },
-        openrouter: {
-          label: 'OpenRouter（聚合多模型 · 浏览器可用）',
-          url: 'https://openrouter.ai/api/v1/chat/completions',
-          model: 'google/gemini-2.5-flash',
-          keyHint: '填写 OpenRouter API Key（sk-or-...）',
-          setupUrl: 'https://openrouter.ai/keys',
-          corsDirect: true
-        },
-        zhipu: {
-          label: '智谱开放平台（⚠️ 官方接口拦截浏览器跨域，需填转发代理）',
-          url: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
-          model: 'glm-4v-flash',
-          keyHint: '填写智谱 API Key（注意：直连官方域名会被浏览器 CORS 拦截）',
-          setupUrl: 'https://open.bigmodel.cn/',
-          corsDirect: false,
-          corsWarning: '实测智谱官方域名 open.bigmodel.cn 在浏览器预检（OPTIONS）缺少 CORS 响应头，纯网页无法直连，会触发 Failed to fetch 报错。推荐改用「阿里云百炼 · 通义千问 VL」「硅基流动」「火山豆包」或「Google Gemini」（均已实测支持浏览器直连）；若使用智谱 Key，请将下方接口地址改为支持跨域的转发代理地址。'
-        },
-        custom: {
-          label: '自定义 OpenAI 兼容视觉接口',
-          url: 'https://api.openai.com/v1/chat/completions',
-          model: 'gpt-4o-mini',
-          keyHint: '填写对应服务商的 API Key（接口需允许浏览器 CORS 跨域）',
-          setupUrl: '',
-          corsDirect: true
-        }
+      }) : {
+        getConfig: function () { return { enabled: false }; },
+        getRuntime: function () { return { status: 'idle', lastError: '', dirty: false }; },
+        getStatusSummaryText: function () { return '未开启云端同步'; },
+        updateStatusUI: function () {},
+        buildPairingCode: function () { return ''; },
+        buildPairingUrl: function () { return ''; },
+        recordDeletion: function () {},
+        schedulePush: function () {},
+        initAutoListeners: function () {}
       };
 
-      const PHOTO_SCENES = {
-        chinese_box: { label: '中式快餐 / 外卖盒饭 / 食堂打菜', hint: '自动包含主食、肉蛋主菜、配菜及隐形烹调油估算' },
-        fitness_bowl: { label: '健身轻食 / 减脂便当 / 沙拉碗', hint: '偏向高蛋白低脂肉蛋、杂粮薯类与水煮/烤时蔬' },
-        home_dishes: { label: '家常小炒 / 米饭配菜', hint: '偏向米饭 + 番茄炒蛋/炒肉片/清炒时蔬组合' },
-        noodle_soup: { label: '粉面 / 饺子 / 汤面主食', hint: '自动区分汤面/粉面主食与配肉青菜重量' },
-        breakfast_set: { label: '早餐蛋奶 / 燕麦全麦包', hint: '偏向鸡蛋、牛奶/豆浆、全麦主食与水果组合' }
-      };
-
-      const FoodPhotoAI = (function () {
-        let cfg = loadCfg();
-
-        function defaultCfg() {
-          return {
-            provider: 'qwen',
-            apiKey: '',
-            model: VISION_PROVIDERS.qwen.model,
-            endpoint: VISION_PROVIDERS.qwen.url
-          };
-        }
-
-        function cleanApiKey(raw) {
-          return String(raw || '').trim().replace(/^Bearer\s+/i, '').replace(/[\r\n\t\s]+/g, '');
-        }
-
-        function normalizeEndpoint(rawUrl, provider) {
-          const preset = VISION_PROVIDERS[provider] || VISION_PROVIDERS.qwen;
-          let u = String(rawUrl || '').trim();
-          if (!u) return preset.url;
-          if (provider === 'gemini') return u;
-          u = u.replace(/\/+$/, '');
-          if (!/\/chat\/completions(\?.*)?$/i.test(u)) {
-            if (/\/v\d+(?:beta)?$/i.test(u) || /\/compatible-mode\/v1$/i.test(u) || /\/paas\/v4$/i.test(u)) {
-              u = u + '/chat/completions';
-            }
-          }
-          return u;
-        }
-
-        function detectKeyProviderHint(apiKey, provider) {
-          const k = cleanApiKey(apiKey);
-          if (!k) return '';
-          if (k.indexOf('AIza') === 0 && provider !== 'gemini') {
-            return '检测到该 Key 以 AIza 开头（Google Gemini 密钥格式），请将「视觉服务商」切换为 Google Gemini 后再保存。';
-          }
-          if (k.indexOf('sk-or-') === 0 && provider !== 'openrouter') {
-            return '检测到该 Key 以 sk-or- 开头（OpenRouter 密钥格式），请将「视觉服务商」切换为 OpenRouter 后再保存。';
-          }
-          if (provider === 'gemini' && k.indexOf('sk-') === 0) {
-            return '检测到该 Key 以 sk- 开头（通常为阿里云百炼 / 硅基流动 / OpenAI 密钥），而当前选择的是 Google Gemini，请确认服务商是否选对。';
-          }
-          return '';
-        }
-
-        function isBlockedDirectZhipu(endpoint) {
-          return /https?:\/\/open\.bigmodel\.cn\b/i.test(String(endpoint || ''));
-        }
-
-        function loadCfg() {
-          try {
-            const raw = localStorage.getItem(VISION_CFG_KEY);
-            if (!raw) return defaultCfg();
-            const parsed = JSON.parse(raw);
-            const provider = VISION_PROVIDERS[parsed.provider] ? parsed.provider : 'qwen';
-            const preset = VISION_PROVIDERS[provider];
-            const apiKey = cleanApiKey(parsed.apiKey);
-            const model = (typeof parsed.model === 'string' && parsed.model.trim()) ? parsed.model.trim() : preset.model;
-            const endpoint = normalizeEndpoint(parsed.endpoint, provider);
-            // If user never entered an API key and only had the old default 'zhipu', migrate smoothly to 'qwen'
-            if (!apiKey && provider === 'zhipu') {
-              return defaultCfg();
-            }
-            return {
-              provider: provider,
-              apiKey: apiKey,
-              model: model,
-              endpoint: endpoint
-            };
-          } catch (e) {
-            return defaultCfg();
-          }
-        }
-
-        function saveConfig(next) {
-          const provider = VISION_PROVIDERS[next.provider] ? next.provider : cfg.provider;
-          const preset = VISION_PROVIDERS[provider];
-          cfg = {
-            provider: provider,
-            apiKey: cleanApiKey(next.apiKey),
-            model: String(next.model || '').trim() || preset.model,
-            endpoint: normalizeEndpoint(next.endpoint, provider)
-          };
-          try { localStorage.setItem(VISION_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
-          return getConfig();
-        }
-
-        function clearConfig() {
-          cfg = defaultCfg();
-          try { localStorage.removeItem(VISION_CFG_KEY); } catch (e) {}
-          return getConfig();
-        }
-
-        function getConfig() {
-          return Object.assign({}, cfg, { hasApiKey: Boolean(cfg.apiKey) });
-        }
-
-        function diagnoseVisionError(err, activeCfg) {
-          const c = activeCfg || cfg;
-          const rawMsg = String((err && err.message) || err || '未知错误');
-          const lower = rawMsg.toLowerCase();
-
-          if (err && err.name === 'AbortError') {
-            return '请求超时（超过 45 秒未响应），请检查网络连接或更换响应更快的模型。';
-          }
-          if (lower.indexOf('failed to fetch') !== -1 || lower.indexOf('networkerror') !== -1 || lower.indexOf('load failed') !== -1) {
-            if (isBlockedDirectZhipu(c.endpoint) || c.provider === 'zhipu') {
-              return '浏览器跨域（CORS）被拦截：智谱官方域名 open.bigmodel.cn 缺少预检 CORS 响应头，网页无法直接请求。建议切换为「阿里云百炼 · 通义千问 VL」「硅基流动」「火山豆包」或「Google Gemini」（均已实测支持浏览器直连）。';
-            }
-            if (c.provider === 'gemini' || /generativelanguage\.googleapis\.com/i.test(c.endpoint)) {
-              return '无法连接 Google Gemini 接口（Failed to fetch）：当前网络可能无法直连谷歌，请开启代理，或切换为国内直连的「阿里云百炼 · 通义千问 VL」/「硅基流动」。';
-            }
-            return '网络请求失败或被浏览器 CORS 跨域拦截（' + rawMsg + '）。请检查接口地址是否正确、网络是否通畅，且该服务商允许浏览器直接调用。';
-          }
-          if (rawMsg.indexOf('HTTP 401') !== -1 || rawMsg.indexOf('HTTP 403') !== -1 || lower.indexOf('invalid api key') !== -1 || lower.indexOf('incorrect api key') !== -1 || lower.indexOf('api_key_invalid') !== -1 || lower.indexOf('unauthorized') !== -1) {
-            const hint = detectKeyProviderHint(c.apiKey, c.provider);
-            return '密钥鉴权失败（' + rawMsg + '）：请确认 API Key 复制完整无多余字符、未过期，且与所选服务商匹配。' + (hint ? ' ' + hint : '');
-          }
-          if (rawMsg.indexOf('HTTP 404') !== -1 || lower.indexOf('model_not_found') !== -1 || lower.indexOf('does not exist') !== -1 || lower.indexOf('not found') !== -1) {
-            return '接口或模型名「' + c.model + '」不可用（' + rawMsg + '）：请在服务商控制台核对支持图片识别的模型 ID（如阿里云百炼填 qwen3-vl-plus 或 qwen-vl-plus；火山豆包填您的推理接入点 ep-...）。';
-          }
-          if (rawMsg.indexOf('HTTP 429') !== -1 || lower.indexOf('quota') !== -1 || lower.indexOf('rate limit') !== -1 || lower.indexOf('insufficient') !== -1) {
-            return '请求频率超限或账户余额/免费额度不足（' + rawMsg + '），请稍后重试或在控制台检查额度。';
-          }
-          return rawMsg;
-        }
-
-        function fetchWithTimeout(url, options, timeoutMs) {
-          const ms = timeoutMs || 45000;
-          if (typeof AbortController === 'undefined') {
-            return fetch(url, options);
-          }
-          const controller = new AbortController();
-          const timer = setTimeout(function () { controller.abort(); }, ms);
-          const merged = Object.assign({}, options, { signal: controller.signal });
-          return fetch(url, merged).finally(function () { clearTimeout(timer); });
-        }
-
-        function matchFoodByName(name) {
-          const clean = String(name || '').trim().toLowerCase();
-          if (!clean) return null;
-          const allFoods = getAllFoods();
-          // 1. Direct substring match
-          let best = allFoods.find(function (f) {
-            const base = f.name.split('（')[0].toLowerCase();
-            return clean === base || clean === f.name.toLowerCase() || clean.indexOf(base) !== -1 || base.indexOf(clean) !== -1;
-          });
-          if (best) return best;
-
-          // 2. Common Chinese dish keyword aliases
-          const aliases = [
-            { kw: ['米饭', '白饭', '大米'], id: 'white_rice' },
-            { kw: ['杂粮', '糙米', '二米饭', '黑米'], id: 'brown_rice' },
-            { kw: ['红薯', '地瓜', '番薯'], id: 'sweet_potato' },
-            { kw: ['玉米', '玉米棒'], id: 'corn' },
-            { kw: ['土豆', '马铃薯'], id: 'potato' },
-            { kw: ['馒头', '花卷'], id: 'mantou' },
-            { kw: ['全麦面包', '吐司', '全麦'], id: 'whole_wheat_bread' },
-            { kw: ['燕麦', '麦片'], id: 'oats' },
-            { kw: ['面条', '拉面', '牛肉面', '汤面', '拌面'], id: 'beef_noodle_clear' },
-            { kw: ['鸡胸', '鸡肉'], id: 'chicken_breast' },
-            { kw: ['鸡腿', '卤鸡腿', '烤鸡腿'], id: 'chicken_thigh' },
-            { kw: ['牛肉', '牛腱', '牛腩', '肥牛'], id: 'beef_shank' },
-            { kw: ['猪里脊', '瘦肉', '炒肉', '肉片', '猪肉'], id: 'pork_tenderloin' },
-            { kw: ['虾仁', '大虾', '基围虾', '白灼虾'], id: 'shrimp' },
-            { kw: ['三文鱼'], id: 'salmon' },
-            { kw: ['巴沙鱼', '鲈鱼', '草鱼', '清蒸鱼', '鱼肉'], id: 'basa_fish' },
-            { kw: ['番茄炒蛋', '西红柿炒蛋'], id: 'stir_fry_tomato_egg' },
-            { kw: ['荷包蛋', '煎蛋'], id: 'fried_egg' },
-            { kw: ['鸡蛋', '水煮蛋', '茶叶蛋', '卤蛋'], id: 'boiled_egg' },
-            { kw: ['豆腐', '北豆腐', '卤豆腐'], id: 'tofu_firm' },
-            { kw: ['西兰花'], id: 'broccoli' },
-            { kw: ['菠菜'], id: 'spinach' },
-            { kw: ['生菜', '油麦菜', '青菜', '小白菜', '上海青', '菜心', '时蔬'], id: 'baby_bokchoy' },
-            { kw: ['黄瓜', '拍黄瓜'], id: 'cucumber' },
-            { kw: ['番茄', '西红柿', '圣女果'], id: 'tomato' },
-            { kw: ['牛奶', '纯牛奶', '低脂奶'], id: 'lowfat_milk' },
-            { kw: ['豆浆'], id: 'soy_milk' },
-            { kw: ['酸奶'], id: 'greek_yogurt' },
-            { kw: ['苹果'], id: 'apple' },
-            { kw: ['香蕉'], id: 'banana' },
-            { kw: ['烹调油', '炒菜油', '食用油', '油脂', '橄榄油'], id: 'olive_oil' }
-          ];
-          for (let i = 0; i < aliases.length; i++) {
-            const group = aliases[i];
-            if (group.kw.some(function (k) { return clean.indexOf(k) !== -1; })) {
-              const found = findFoodById(group.id);
-              if (found) return found;
-            }
-          }
-          return null;
-        }
-
-        function makePhotoUid(prefix) {
-          return (prefix || 'p') + '_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
-        }
-
-        function buildItemFromFood(foodId, grams, portionHint, confidence) {
-          const fd = findFoodById(foodId) || FOODS[0];
-          return {
-            id: makePhotoUid('pi'),
-            name: fd.name.split('（')[0],
-            matchedFoodId: fd.id,
-            grams: Math.max(5, Math.round(grams / 5) * 5),
-            kcal100: Number(fd.kcal) || 0,
-            p100: Number(fd.p) || 0,
-            c100: Number(fd.c) || 0,
-            f100: Number(fd.f) || 0,
-            portionHint: portionHint || '',
-            confidence: confidence || '中'
-          };
-        }
-
-        function computeItemMacros(item) {
-          const g = Math.max(0, Number(item.grams) || 0);
-          const ratio = g / 100;
-          return {
-            grams: g,
-            kcal: Math.round((Number(item.kcal100) || 0) * ratio),
-            p: round1((Number(item.p100) || 0) * ratio),
-            c: round1((Number(item.c100) || 0) * ratio),
-            f: round1((Number(item.f100) || 0) * ratio)
-          };
-        }
-
-        function computeItemsSummary(items) {
-          const list = Array.isArray(items) ? items : [];
-          let kcal = 0, p = 0, c = 0, f = 0, totalGrams = 0;
-          list.forEach(function (it) {
-            const m = computeItemMacros(it);
-            kcal += m.kcal;
-            p += m.p;
-            c += m.c;
-            f += m.f;
-            totalGrams += m.grams;
-          });
-          return {
-            count: list.length,
-            totalGrams: Math.round(totalGrams),
-            kcal: Math.round(kcal),
-            p: round1(p),
-            c: round1(c),
-            f: round1(f)
-          };
-        }
-
-        function analyzeOfflineByImage(colorStats, scene) {
-          const st = colorStats || { greenPct: 0.18, warmPct: 0.30, whitePct: 0.28, redPct: 0.12 };
-          const sc = PHOTO_SCENES[scene] ? scene : 'chinese_box';
-          const items = [];
-          const vegGrams = clamp(Math.round((110 + st.greenPct * 260) / 10) * 10, 90, 260);
-          const riceGrams = clamp(Math.round((130 + st.whitePct * 210) / 10) * 10, 120, 260);
-          const meatGrams = clamp(Math.round((95 + st.warmPct * 180) / 10) * 10, 80, 200);
-
-          if (sc === 'fitness_bowl') {
-            items.push(buildItemFromFood('chicken_breast', clamp(meatGrams + 15, 110, 200), '约 1 掌心主蛋白', '离线估算'));
-            items.push(buildItemFromFood(st.warmPct > 0.28 ? 'sweet_potato' : 'brown_rice', clamp(riceGrams - 20, 110, 200), '约 1 拳头复合碳水', '离线估算'));
-            items.push(buildItemFromFood('broccoli', clamp(vegGrams + 10, 120, 240), '约 1.5–2 拳绿叶时蔬', '离线估算'));
-            if (st.whitePct > 0.18) {
-              items.push(buildItemFromFood('boiled_egg', 55, '约 1 个水煮蛋', '离线估算'));
-            }
-          } else if (sc === 'home_dishes') {
-            items.push(buildItemFromFood('white_rice', riceGrams, '约 1 中碗熟米饭', '离线估算'));
-            if (st.redPct >= 0.10) {
-              items.push(buildItemFromFood('stir_fry_tomato_egg', 170, '约半盘番茄炒蛋', '离线估算'));
-            }
-            items.push(buildItemFromFood('pork_tenderloin', meatGrams, '约 1 份瘦肉/禽肉主菜', '离线估算'));
-            items.push(buildItemFromFood('spinach', vegGrams, '约 1 份清炒时蔬', '离线估算'));
-            items.push(buildItemFromFood('olive_oil', 10, '家常炒菜烹调油估算', '离线估算'));
-          } else if (sc === 'noodle_soup') {
-            items.push(buildItemFromFood('beef_noodle_clear', clamp(Math.round((420 + st.whitePct * 180) / 10) * 10, 400, 560), '约 1 标准碗粉面含汤', '离线估算'));
-            items.push(buildItemFromFood('beef_shank', clamp(Math.round(meatGrams * 0.65 / 10) * 10, 50, 120), '碗内肉片/加肉估算', '离线估算'));
-            items.push(buildItemFromFood('baby_bokchoy', clamp(Math.round(vegGrams * 0.7 / 10) * 10, 70, 160), '碗内烫青菜估算', '离线估算'));
-          } else if (sc === 'breakfast_set') {
-            items.push(buildItemFromFood('boiled_egg', 110, '约 2 个鸡蛋', '离线估算'));
-            items.push(buildItemFromFood('whole_wheat_bread', 75, '约 2 片全麦主食', '离线估算'));
-            items.push(buildItemFromFood('lowfat_milk', 250, '约 1 盒牛奶/豆浆', '离线估算'));
-            if (st.redPct > 0.08 || st.greenPct > 0.14) {
-              items.push(buildItemFromFood('apple', 150, '约 1 个水果/配菜', '离线估算'));
-            }
-          } else {
-            items.push(buildItemFromFood('white_rice', riceGrams, '约 1 盒/1 中碗米饭', '离线估算'));
-            items.push(buildItemFromFood(st.redPct > 0.14 ? 'chicken_thigh' : 'pork_tenderloin', meatGrams, '约 1 份主菜肉类', '离线估算'));
-            items.push(buildItemFromFood(st.greenPct >= 0.16 ? 'baby_bokchoy' : 'broccoli', vegGrams, '约 1–1.5 份蔬菜', '离线估算'));
-            items.push(buildItemFromFood('olive_oil', 12, '外卖/快餐隐形烹调油估算', '离线估算'));
-          }
-
-          return {
-            modeUsed: 'offline',
-            note: '当前为「免密钥离线视觉估算」：已结合照片色域比例（绿蔬 ' + Math.round(st.greenPct * 100) + '% · 肉菜 ' + Math.round(st.warmPct * 100) + '% · 浅色主食 ' + Math.round(st.whitePct * 100) + '%）与所选餐盘场景生成候选清单，您可在下方一键切换食材或微调克重；如需 AI 逐项精准看图识别，点击右上角配置 AI 视觉密钥即可。',
-            items: items
-          };
-        }
-
-        function parseVisionJsonResponse(rawText) {
-          let txt = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-          const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
-          if (fenced && fenced[1]) txt = fenced[1].trim();
-          let parsed = null;
-          try {
-            parsed = JSON.parse(txt);
-          } catch (e) {
-            const objMatch = txt.match(/\{[\s\S]*\}/);
-            const arrMatch = txt.match(/\[[\s\S]*\]/);
-            const candidate = (objMatch ? objMatch[0] : (arrMatch ? arrMatch[0] : '')).replace(/,\s*([}\]])/g, '$1');
-            if (candidate) parsed = JSON.parse(candidate);
-          }
-          if (!parsed) throw new Error('模型返回内容无法解析为 JSON，请重试或更换视觉模型');
-          const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed.foods) ? parsed.foods : []));
-          if (!rawList.length) throw new Error('未能从照片中识别出明确食物，请换一张更清晰的餐盘俯拍图');
-
-          const normalized = rawList.map(function (it) {
-            const rawName = String(it.name || it.food || '未命名食物').trim();
-            const matched = matchFoodByName(rawName);
-            const grams = clamp(Math.round(Number(it.grams || it.weight || 100) || 100), 5, 2500);
-            const hasKcal = it.kcal100 !== undefined && it.kcal100 !== null && !isNaN(Number(it.kcal100)) && Number(it.kcal100) >= 0;
-            const kcal100 = hasKcal ? Math.round(Number(it.kcal100)) : (matched ? matched.kcal : 120);
-            const p100 = (it.p100 !== undefined && !isNaN(Number(it.p100))) ? round1(Number(it.p100)) : (matched ? matched.p : 6);
-            const c100 = (it.c100 !== undefined && !isNaN(Number(it.c100))) ? round1(Number(it.c100)) : (matched ? matched.c : 15);
-            const f100 = (it.f100 !== undefined && !isNaN(Number(it.f100))) ? round1(Number(it.f100)) : (matched ? matched.f : 4);
-            return {
-              id: makePhotoUid('pi'),
-              name: rawName,
-              matchedFoodId: matched ? matched.id : '',
-              grams: grams,
-              kcal100: kcal100,
-              p100: p100,
-              c100: c100,
-              f100: f100,
-              portionHint: String(it.portionHint || it.portion || '').trim(),
-              confidence: String(it.confidence || 'AI 识别').trim()
-            };
-          });
-          return {
-            note: String((!Array.isArray(parsed) && parsed.note) || 'AI 已识别出照片中的食物种类与大致克重，请核对分量并按需微调。').trim(),
-            items: normalized
-          };
-        }
-
-        async function callOpenAICompatible(activeCfg, messages, allowRetryNoTemp) {
-          const url = normalizeEndpoint(activeCfg.endpoint, activeCfg.provider);
-          const model = activeCfg.model || (VISION_PROVIDERS[activeCfg.provider] && VISION_PROVIDERS[activeCfg.provider].model) || 'qwen3-vl-plus';
-          const isZhipu = activeCfg.provider === 'zhipu' || /bigmodel\.cn/i.test(url);
-
-          async function sendOnce(includeTemp) {
-            const payload = {
-              model: model,
-              messages: messages
-            };
-            if (includeTemp && !isZhipu) {
-              payload.temperature = 0.2;
-            }
-            const res = await fetchWithTimeout(url, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Authorization': 'Bearer ' + activeCfg.apiKey
-              },
-              body: JSON.stringify(payload)
-            }, 45000);
-            const data = await res.json().catch(function () { return {}; });
-            return { res: res, data: data };
-          }
-
-          let out = await sendOnce(true);
-          if (!out.res.ok && out.res.status === 400 && allowRetryNoTemp && !isZhipu) {
-            out = await sendOnce(false);
-          }
-          if (!out.res.ok) {
-            const detail = (out.data && out.data.error && out.data.error.message) || (out.data && out.data.message) || '';
-            throw new Error('HTTP ' + out.res.status + (detail ? ('：' + detail) : ''));
-          }
-          const msg = out.data && out.data.choices && out.data.choices[0] && out.data.choices[0].message;
-          const content = msg && msg.content;
-          let text = Array.isArray(content)
-            ? content.map(function (c) { return c.text || ''; }).join('\n')
-            : String(content || '');
-          if (!text.trim() && msg && msg.reasoning_content) {
-            text = String(msg.reasoning_content);
-          }
-          return text;
-        }
-
-        async function callGeminiAPI(activeCfg, parts, jsonMode) {
-          const urlTemplate = activeCfg.endpoint || VISION_PROVIDERS.gemini.url;
-          const model = activeCfg.model || 'gemini-2.5-flash';
-          const url = urlTemplate.replace('{model}', encodeURIComponent(model)) +
-            (urlTemplate.indexOf('?') === -1 ? '?key=' : '&key=') + encodeURIComponent(activeCfg.apiKey);
-
-          async function sendOnce(withJsonMime) {
-            const genCfg = { temperature: 0.2 };
-            if (withJsonMime) genCfg.responseMimeType = 'application/json';
-            const res = await fetchWithTimeout(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                contents: [{ parts: parts }],
-                generationConfig: genCfg
-              })
-            }, 45000);
-            const data = await res.json().catch(function () { return {}; });
-            return { res: res, data: data };
-          }
-
-          let out = await sendOnce(Boolean(jsonMode));
-          if (!out.res.ok && out.res.status === 400 && jsonMode) {
-            out = await sendOnce(false);
-          }
-          if (!out.res.ok) {
-            const detail = (out.data && out.data.error && out.data.error.message) || '';
-            throw new Error('HTTP ' + out.res.status + (detail ? ('：' + detail) : ''));
-          }
-          const respParts = out.data && out.data.candidates && out.data.candidates[0] && out.data.candidates[0].content && out.data.candidates[0].content.parts;
-          if (!Array.isArray(respParts)) return '';
-          const nonThought = respParts.filter(function (p) { return !p.thought && p.text; });
-          const chosen = nonThought.length ? nonThought : respParts;
-          return chosen.map(function (p) { return p.text || ''; }).join('\n');
-        }
-
-        async function testConnection(overrideCfg) {
-          const activeCfg = overrideCfg ? {
-            provider: VISION_PROVIDERS[overrideCfg.provider] ? overrideCfg.provider : cfg.provider,
-            apiKey: cleanApiKey(overrideCfg.apiKey),
-            model: String(overrideCfg.model || '').trim() || (VISION_PROVIDERS[overrideCfg.provider] || VISION_PROVIDERS.qwen).model,
-            endpoint: normalizeEndpoint(overrideCfg.endpoint, overrideCfg.provider || cfg.provider)
-          } : getConfig();
-
-          if (!activeCfg.apiKey) {
-            return { ok: false, message: '请先填写 API Key 再进行连接测试。' };
-          }
-          const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
-          if (keyHint) {
-            return { ok: false, message: keyHint };
-          }
-          try {
-            if (activeCfg.provider === 'gemini') {
-              await callGeminiAPI(activeCfg, [{ text: 'Reply OK' }], false);
-            } else {
-              await callOpenAICompatible(activeCfg, [{ role: 'user', content: '只回复 OK' }], true);
-            }
-            return {
-              ok: true,
-              message: '连接测试通过！模型「' + activeCfg.model + '」正常响应，现在拍照或上传图片即可直接 AI 识图。'
-            };
-          } catch (err) {
-            return {
-              ok: false,
-              message: diagnoseVisionError(err, activeCfg)
-            };
-          }
-        }
-
-        async function analyzeWithAI(base64, mimeType, scene) {
-          const activeCfg = getConfig();
-          if (!activeCfg.apiKey) throw new Error('尚未配置 AI 视觉 API Key');
-          const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
-          if (keyHint) throw new Error(keyHint);
-
-          const sceneLabel = (PHOTO_SCENES[scene] && PHOTO_SCENES[scene].label) || '中式日常餐食';
-          const prompt = [
-            '你是一名专业中国注册营养师与健身饮食分析师。请仔细识别这张餐食照片中的每一种食物（用餐场景参考：' + sceneLabel + '），并结合餐盘/碗/筷子比例估算每种食物的可食部克重（g）及每 100g 的营养成分。',
-            '如果属于中式炒菜/外卖，请适当评估烹调油或将油脂体现在对应菜品的每 100g 热量中，避免严重低估。',
-            '请严格只输出纯 JSON，不要包含任何多余解释，JSON 结构如下：',
-            '{"note":"一句话总结这顿饭的营养特点与热量估算依据","items":[{"name":"食物中文名","grams":150,"kcal100":130,"p100":10.5,"c100":15.0,"f100":3.2,"portionHint":"约1中碗/1掌心","confidence":"高"}]}'
-          ].join('\n');
-
-          let rawText = '';
-          try {
-            if (activeCfg.provider === 'gemini') {
-              rawText = await callGeminiAPI(activeCfg, [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64 } }
-              ], true);
-            } else {
-              rawText = await callOpenAICompatible(activeCfg, [{
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt },
-                  { type: 'image_url', image_url: { url: 'data:' + (mimeType || 'image/jpeg') + ';base64,' + base64 } }
-                ]
-              }], true);
-            }
-          } catch (err) {
-            throw new Error(diagnoseVisionError(err, activeCfg));
-          }
-
-          const parsed = parseVisionJsonResponse(rawText);
-          return {
-            modeUsed: 'ai',
-            note: parsed.note,
-            items: parsed.items
-          };
-        }
-
-        function compressImageFile(file) {
-          return new Promise(function (resolve, reject) {
-            if (!file) { reject(new Error('未选择图片文件')); return; }
-            const reader = new FileReader();
-            reader.onerror = function () { reject(new Error('读取照片失败，请重试')); };
-            reader.onload = function (ev) {
-              const rawDataUrl = ev.target && ev.target.result;
-              if (!rawDataUrl) { reject(new Error('图片数据为空')); return; }
-              const img = new Image();
-              img.onerror = function () { reject(new Error('无法解码图片，请选择 JPG/PNG/WebP 照片')); };
-              img.onload = function () {
-                try {
-                  const maxSide = 1024;
-                  let w = img.naturalWidth || img.width || 640;
-                  let h = img.naturalHeight || img.height || 480;
-                  if (w > maxSide || h > maxSide) {
-                    const scale = maxSide / Math.max(w, h);
-                    w = Math.max(1, Math.round(w * scale));
-                    h = Math.max(1, Math.round(h * scale));
-                  }
-                  const canvas = document.createElement('canvas');
-                  canvas.width = w;
-                  canvas.height = h;
-                  const ctx = canvas.getContext('2d');
-                  ctx.drawImage(img, 0, 0, w, h);
-                  const compressedUrl = canvas.toDataURL('image/jpeg', 0.82);
-                  const base64 = compressedUrl.split(',')[1] || '';
-
-                  // Sample 48x48 pixels for offline color distribution estimate
-                  const sCanvas = document.createElement('canvas');
-                  sCanvas.width = 48;
-                  sCanvas.height = 48;
-                  const sCtx = sCanvas.getContext('2d');
-                  sCtx.drawImage(img, 0, 0, 48, 48);
-                  const pixels = sCtx.getImageData(0, 0, 48, 48).data;
-                  let green = 0, warm = 0, white = 0, red = 0, total = 48 * 48;
-                  for (let i = 0; i < pixels.length; i += 4) {
-                    const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-                    if (g > r + 14 && g > b + 12 && g > 55) green++;
-                    else if (r > 185 && g > 180 && b > 165 && Math.abs(r - g) < 28) white++;
-                    else if (r > 150 && r > g + 35 && r > b + 40) red++;
-                    else if (r > 105 && g > 65 && b < r - 18) warm++;
-                  }
-                  resolve({
-                    dataUrl: compressedUrl,
-                    base64: base64,
-                    mimeType: 'image/jpeg',
-                    colorStats: {
-                      greenPct: round1(green / total * 100) / 100,
-                      warmPct: round1(warm / total * 100) / 100,
-                      whitePct: round1(white / total * 100) / 100,
-                      redPct: round1(red / total * 100) / 100
-                    }
-                  });
-                } catch (err) {
-                  reject(new Error('压缩图片失败：' + err.message));
-                }
-              };
-              img.src = rawDataUrl;
-            };
-            reader.readAsDataURL(file);
-          });
-        }
-
-        async function analyzeCurrentPhoto() {
-          const ps = uiState.photoScan;
-          if (!ps.base64 && !ps.dataUrl) {
-            const offline = analyzeOfflineByImage(ps.colorStats, ps.scene);
-            ps.modeUsed = offline.modeUsed;
-            ps.note = offline.note;
-            ps.error = cfg.apiKey ? '请先点击上方「拍照识图」或「从相册选图」上传餐食照片，再由 AI 看图识别；以下先展示场景估算模板供参考。' : '';
-            ps.items = offline.items;
-            return offline;
-          }
-          ps.recognizing = true;
-          ps.error = '';
-          const bodyEl = document.getElementById('modal-body');
-          if (bodyEl && document.getElementById('photo-food-modal-root')) {
-            bodyEl.innerHTML = renderPhotoFoodModalBody();
-          }
-
-          try {
-            let result;
-            if (cfg.apiKey) {
-              result = await analyzeWithAI(ps.base64, ps.mimeType, ps.scene);
-            } else {
-              result = analyzeOfflineByImage(ps.colorStats, ps.scene);
-            }
-            ps.modeUsed = result.modeUsed;
-            ps.note = result.note;
-            ps.items = result.items;
-            ps.error = '';
-            return result;
-          } catch (err) {
-            const fallback = analyzeOfflineByImage(ps.colorStats, ps.scene);
-            ps.modeUsed = 'offline';
-            ps.items = fallback.items;
-            ps.note = fallback.note;
-            ps.error = 'AI 识别失败：' + (err.message || '网络/密钥异常') + '（已暂用离线估算清单兜底，您可点右上角检查配置或直接手动微调）';
-            return fallback;
-          } finally {
-            ps.recognizing = false;
-            const bodyAfter = document.getElementById('modal-body');
-            if (bodyAfter && document.getElementById('photo-food-modal-root')) {
-              bodyAfter.innerHTML = renderPhotoFoodModalBody();
-            }
-          }
-        }
-
-        function commitPhotoItemsToLog(dateStr, mealKey, items) {
-          const dStr = dateStr || uiState.nutritionDate || getLocalDateStr();
-          const meal = MEAL_NAMES[mealKey] ? mealKey : 'lunch';
-          const valid = (Array.isArray(items) ? items : []).filter(function (it) {
-            return String(it.name || '').trim() && Number(it.grams) > 0;
-          });
-          if (!valid.length) {
-            showToast('请至少保留一项克重大于 0 的食物再入账');
-            return { added: 0, kcal: 0 };
-          }
-
-          if (!appState.nutritionLogs[dStr]) appState.nutritionLogs[dStr] = [];
-          if (!Array.isArray(appState.customFoods)) appState.customFoods = [];
-          let addedKcal = 0;
-
-          valid.forEach(function (it) {
-            const cleanName = String(it.name || '').trim();
-            const grams = Math.max(1, Math.round(Number(it.grams) || 0));
-            const kcal100 = Math.max(0, Math.round(Number(it.kcal100) || 0));
-            const p100 = Math.max(0, round1(Number(it.p100) || 0));
-            const c100 = Math.max(0, round1(Number(it.c100) || 0));
-            const f100 = Math.max(0, round1(Number(it.f100) || 0));
-
-            let targetFoodId = '';
-            if (it.matchedFoodId) {
-              const matched = findFoodById(it.matchedFoodId);
-              if (
-                matched &&
-                Math.abs((Number(matched.kcal) || 0) - kcal100) <= 1 &&
-                Math.abs((Number(matched.p) || 0) - p100) <= 0.2 &&
-                Math.abs((Number(matched.c) || 0) - c100) <= 0.2 &&
-                Math.abs((Number(matched.f) || 0) - f100) <= 0.2 &&
-                cleanName === matched.name.split('（')[0]
-              ) {
-                targetFoodId = matched.id;
-              }
-            }
-
-            if (!targetFoodId) {
-              const existingCustom = appState.customFoods.find(function (cf) {
-                return cf.name === cleanName &&
-                  Math.abs((Number(cf.kcal) || 0) - kcal100) <= 1 &&
-                  Math.abs((Number(cf.p) || 0) - p100) <= 0.2 &&
-                  Math.abs((Number(cf.c) || 0) - c100) <= 0.2 &&
-                  Math.abs((Number(cf.f) || 0) - f100) <= 0.2;
-              });
-              if (existingCustom) {
-                targetFoodId = existingCustom.id;
-              } else {
-                targetFoodId = makePhotoUid('cf_photo');
-                appState.customFoods.push({
-                  id: targetFoodId,
-                  name: cleanName,
-                  category: 'fast',
-                  kcal: kcal100,
-                  p: p100,
-                  c: c100,
-                  f: f100,
-                  portions: [{ label: grams + 'g（拍照入账）', grams: grams }]
-                });
-              }
-            }
-
-            appState.nutritionLogs[dStr].push({
-              id: makePhotoUid('n'),
-              meal: meal,
-              foodId: targetFoodId,
-              grams: grams
-            });
-            addedKcal += Math.round(kcal100 * grams / 100);
-          });
-
-          appState.isDemoMode = false;
-          persistState();
-          closeModal();
-          renderApp();
-          showToast('拍照识图入账成功：已添加 ' + valid.length + ' 项到' + MEAL_NAMES[meal] + '（共约 ' + addedKcal + ' kcal）');
-          return { added: valid.length, kcal: addedKcal };
-        }
-
-        async function lookupFoodByNameWithAI(foodName) {
-          const cleanName = String(foodName || '').trim();
-          if (!cleanName) throw new Error('请输入食物名称');
-          const activeCfg = getConfig();
-          if (!activeCfg.apiKey) throw new Error('尚未配置 AI API Key');
-          const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
-          if (keyHint) throw new Error(keyHint);
-          if (isBlockedDirectZhipu(activeCfg)) throw new Error('智谱官方接口缺少浏览器 CORS 响应头，网页端直连会被拦截');
-
-          const prompt = [
-            '你是一名中国注册营养师。请根据《中国食物成分表》为食物/菜品「' + cleanName + '」估算每 100g 可食部的热量和三大营养素，以及常见 1 份重量（克或毫升）。',
-            '严格只输出纯 JSON，不要任何解释文字：',
-            '{"name":"标准中文食物名","kcal":150,"p":10.5,"c":15.0,"f":5.2,"defaultGrams":150,"portionHint":"约1碗/1份 150g","note":"简要营养估算说明"}'
-          ].join('\n');
-
-          let rawText = '';
-          try {
-            if (activeCfg.provider === 'gemini') {
-              rawText = await callGeminiAPI(activeCfg, [{ text: prompt }], true);
-            } else {
-              rawText = await callOpenAICompatible(activeCfg, [{ role: 'user', content: prompt }], true);
-            }
-          } catch (err) {
-            throw new Error(diagnoseVisionError(err, activeCfg));
-          }
-
-          let txt = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-          const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
-          if (fenced && fenced[1]) txt = fenced[1].trim();
-          let obj = null;
-          try {
-            obj = JSON.parse(txt);
-          } catch (e) {
-            const m = txt.match(/\{[\s\S]*\}/);
-            if (m) obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
-          }
-          if (!obj || typeof obj !== 'object') throw new Error('AI 未返回有效 JSON 格式，已切回离线智能估算');
-          return {
-            name: String(obj.name || cleanName).trim() || cleanName,
-            kcal: clamp(Math.round(Number(obj.kcal ?? obj.kcal100) || 120), 0, 900),
-            p: clamp(round1(Number(obj.p ?? obj.p100) || 0), 0, 100),
-            c: clamp(round1(Number(obj.c ?? obj.c100) || 0), 0, 100),
-            f: clamp(round1(Number(obj.f ?? obj.f100) || 0), 0, 100),
-            defaultGrams: clamp(Math.round(Number(obj.defaultGrams || obj.grams) || 150), 5, 2500),
-            portionHint: String(obj.portionHint || '常见 1 份'),
-            note: String(obj.note || ('AI 根据「' + cleanName + '」智能检索每 100g 营养估算')),
-            source: 'ai'
-          };
-        }
-
-        async function analyzeNutritionLabel(base64, mimeType) {
-          const activeCfg = getConfig();
-          if (!activeCfg.apiKey) throw new Error('尚未配置 AI API Key');
-          const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
-          if (keyHint) throw new Error(keyHint);
-          if (isBlockedDirectZhipu(activeCfg)) throw new Error('智谱官方接口缺少浏览器 CORS 响应头，网页端直连会被拦截');
-
-          const prompt = [
-            '你是一位食品安全与营养标签 OCR 识别专家。请读取这张包装食品背面的「营养成分表」和品名，提取每 100g/100ml 对应的热量和三大营养素；如果原表按「每份」标示，请自动折算成每 100g/100ml，并把能量从千焦(kJ)换算成千卡(kcal，1 kcal = 4.184 kJ)。',
-            '严格只输出纯 JSON，不要其他解释：',
-            '{"name":"产品名称(如未看清填包装食品)","grams":100,"kcal100":150,"p100":12.0,"c100":18.0,"f100":3.5,"note":"简要说明换算过程"}'
-          ].join('\n');
-
-          let rawText = '';
-          try {
-            if (activeCfg.provider === 'gemini') {
-              rawText = await callGeminiAPI(activeCfg, [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType || 'image/jpeg', data: base64 } }
-              ], true);
-            } else {
-              rawText = await callOpenAICompatible(activeCfg, [{
-                role: 'user',
-                content: [
-                  { type: 'text', text: prompt },
-                  { type: 'image_url', image_url: { url: 'data:' + (mimeType || 'image/jpeg') + ';base64,' + base64 } }
-                ]
-              }], true);
-            }
-          } catch (err) {
-            throw new Error(diagnoseVisionError(err, activeCfg));
-          }
-
-          let txt = String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-          const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
-          if (fenced && fenced[1]) txt = fenced[1].trim();
-          let obj = null;
-          try {
-            obj = JSON.parse(txt);
-          } catch (e) {
-            const m = txt.match(/\{[\s\S]*\}/);
-            if (m) obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
-          }
-          if (!obj || typeof obj !== 'object') throw new Error('成分表返回格式无效，可手动核对或改用下方文字解析');
-          const kcal100 = obj.kcal100 !== undefined
-            ? Math.round(Number(obj.kcal100) || 0)
-            : (obj.kj100 !== undefined ? Math.round((Number(obj.kj100) || 0) / 4.184) : 0);
-          return {
-            name: String(obj.name || '包装食品').trim() || '包装食品',
-            grams: clamp(Math.round(Number(obj.grams) || 100), 5, 2500),
-            kcal100: clamp(kcal100, 0, 950),
-            p100: clamp(round1(Number(obj.p100) || 0), 0, 100),
-            c100: clamp(round1(Number(obj.c100) || 0), 0, 100),
-            f100: clamp(round1(Number(obj.f100) || 0), 0, 100),
-            note: String(obj.note || 'AI 已识别包装营养成分表并折算为每 100g 数值')
-          };
-        }
-
-        return {
-          getConfig: getConfig,
-          saveConfig: saveConfig,
-          clearConfig: clearConfig,
-          cleanApiKey: cleanApiKey,
-          normalizeEndpoint: normalizeEndpoint,
-          detectKeyProviderHint: detectKeyProviderHint,
-          isBlockedDirectZhipu: isBlockedDirectZhipu,
-          diagnoseVisionError: diagnoseVisionError,
-          testConnection: testConnection,
-          matchFoodByName: matchFoodByName,
-          buildItemFromFood: buildItemFromFood,
-          computeItemMacros: computeItemMacros,
-          computeItemsSummary: computeItemsSummary,
-          analyzeOfflineByImage: analyzeOfflineByImage,
-          parseVisionJsonResponse: parseVisionJsonResponse,
-          analyzeWithAI: analyzeWithAI,
-          analyzeNutritionLabel: analyzeNutritionLabel,
-          lookupFoodByNameWithAI: lookupFoodByNameWithAI,
-          compressImageFile: compressImageFile,
-          analyzeCurrentPhoto: analyzeCurrentPhoto,
-          commitPhotoItemsToLog: commitPhotoItemsToLog
-        };
-      })();
+      // =========================================================
+      // 6C. Diet Photo AI & NL Meal Engine (modules/photo_ai.js)
+      // =========================================================
+      const PA_MOD = window.FitCraftPhotoAI || {};
+      const VISION_CFG_KEY = PA_MOD.VISION_CFG_KEY || 'fitcraft_vision_cfg_v1';
+      const VISION_PROVIDERS = PA_MOD.VISION_PROVIDERS || {};
+      const PHOTO_SCENES = PA_MOD.PHOTO_SCENES || {};
+      const FoodPhotoAI = PA_MOD.create ? PA_MOD.create({
+        clamp: clamp,
+        round1: round1,
+        getAllFoods: function () { return getAllFoods(); },
+        findFoodById: function (id) { return findFoodById(id); },
+        searchFoodsByName: function (q, c) { return searchFoodsByName(q, c); },
+        estimateFoodByNameOffline: function (n) { return estimateFoodByNameOffline(n); },
+        getAppState: function () { return appState; },
+        getUiState: function () { return uiState; },
+        MEAL_NAMES: MEAL_NAMES,
+        getLocalDateStr: getLocalDateStr,
+        renderPhotoFoodModalBody: function () { return renderPhotoFoodModalBody(); },
+        persistState: persistState,
+        closeModal: closeModal,
+        renderApp: renderApp,
+        showToast: showToast
+      }) : {};
 
       // =========================================================
       // 7. Helper Lookups & Business Logic
@@ -2316,6 +978,22 @@
       function findFoodById(id) {
         if (FOOD_MAP[id]) return FOOD_MAP[id];
         return (appState.customFoods || []).find(function (f) { return f.id === id; }) || null;
+      }
+
+      const BUILTIN_EXERCISE_IDS = new Set(EXERCISES.map(function (e) { return e.id; }));
+      function getAllExercises() {
+        return EXERCISES.concat((appState && appState.customExercises) || []);
+      }
+      function syncCustomExerciseMap() {
+        Object.keys(EXERCISE_MAP).forEach(function (k) {
+          if (!BUILTIN_EXERCISE_IDS.has(k)) delete EXERCISE_MAP[k];
+        });
+        ((appState && appState.customExercises) || []).forEach(function (ce) {
+          if (ce && ce.id) EXERCISE_MAP[ce.id] = ce;
+        });
+      }
+      function getAllPlans() {
+        return PLANS.concat((appState && appState.customPlans) || []);
       }
 
       function searchFoodsByName(query, categoryFilter) {
@@ -2784,7 +1462,8 @@
       }
 
       function getPlanWithOverrides(planId) {
-        const base = PLANS.find(function (p) { return p.id === planId; }) || PLANS[0];
+        const allP = getAllPlans();
+        const base = allP.find(function (p) { return p.id === planId; }) || PLANS[0];
         const ov = (appState.planOverrides && appState.planOverrides[base.id]) || {};
         const mergedDays = base.days.map(function (d, idx) {
           const dayOv = ov[idx];
@@ -2821,6 +1500,18 @@
             res.fatG += Math.round((cp.kcalDelta * 0.3) / 9);
             res.cycleKcalDelta = cp.kcalDelta;
             res.cyclePhaseLabel = cp.shortLabel;
+          }
+        }
+        if (SUITE.computeNutritionScheduleAdjustment && ((appState.carbCycle && appState.carbCycle.enabled) || (appState.calorieBank && appState.calorieBank.enabled))) {
+          const planObj = getPlanWithOverrides(appState.activePlanId);
+          const sched = SUITE.computeNutritionScheduleAdjustment(appState, dStr, planObj, getWeekdayIndex(dStr));
+          if (sched) {
+            res.targetCalories = Math.max(1100, res.targetCalories + (sched.kcalDelta || 0));
+            res.carbsG = Math.max(50, res.carbsG + (sched.carbDeltaG || 0));
+            res.fatG = Math.max(30, res.fatG + (sched.fatDeltaG || 0));
+            res.schedBadges = sched.badges || [];
+            res.bankDeltaKcal = sched.bankDeltaKcal || 0;
+            res.carbTier = sched.carbTier || '';
           }
         }
         return res;
@@ -3383,6 +2074,12 @@
               '<button type="button" class="btn btn-sm btn-primary" id="btn-copy-pairing-url">复制手机一键配对链接</button>' +
               '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-pairing-code">复制配对口令</button>' +
             '</div>' +
+            (pairingUrl && CS_MOD.renderQrCodeSvg
+              ? '<div class="qr-pair-box mt-2" id="cloud-pairing-qr-box">' +
+                  CS_MOD.renderQrCodeSvg(pairingUrl, 168) +
+                  '<div class="fs-12 text-muted">手机相机或扫码工具扫一扫即可免手敲自动配对（纯本地离线生成）</div>' +
+                '</div>'
+              : '') +
             '<div class="form-group mt-2">' +
               '<label class="form-label" for="cloud-pairing-preview">手机配对链接预览（点开后会自动隐藏地址栏参数，请勿公开分享）</label>' +
               '<input id="cloud-pairing-preview" type="text" readonly class="input input-sm tabular" value="' + escapeHtml(pairingUrl) + '" data-pairing-code="' + escapeHtml(pairingCode) + '"/>' +
@@ -5165,6 +3862,9 @@
       }
 
       function closeModal() {
+        if (SUITE.CameraBarcodeScanner && SUITE.CameraBarcodeScanner.stop) {
+          SUITE.CameraBarcodeScanner.stop();
+        }
         document.getElementById('app-modal').classList.add('hidden');
         document.getElementById('modal-body').innerHTML = '';
         syncBodyScrollLock();
@@ -5897,6 +4597,7 @@
                     (targets.cycleKcalDelta > 0 ? '<div class="mt-1"><span class="badge badge-warning">🌸 ' + escapeHtml(targets.cyclePhaseLabel || '生理期') + ' +' + targets.cycleKcalDelta + ' kcal</span></div>' : '') +
                     '<div class="flex flex-wrap gap-1 mt-2">' +
                       '<button type="button" class="btn btn-xs btn-primary" id="btn-dash-photo-food">📷 拍照记餐</button>' +
+                      '<button type="button" class="btn btn-xs btn-secondary" id="btn-dash-nl-meal">🗣️ 一句话记餐</button>' +
                       '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="nutrition">记饮食 →</button>' +
                     '</div>' +
                   '</div>' +
@@ -6180,6 +4881,9 @@
             (PRO.computeCyclePhase && PRO.renderCycleModeCardHtml
               ? PRO.renderCycleModeCardHtml(PRO.computeCyclePhase(appState.cycleMode, getLocalDateStr()), appState.cycleMode)
               : '') +
+            (SUITE.computeNutritionScheduleAdjustment && SUITE.renderCarbCycleBankCardHtml
+              ? SUITE.renderCarbCycleBankCardHtml(appState, SUITE.computeNutritionScheduleAdjustment(appState, getLocalDateStr(), getPlanWithOverrides(appState.activePlanId), getWeekdayIndex(getLocalDateStr())))
+              : '') +
           '</div>'
         );
       }
@@ -6241,8 +4945,26 @@
             // 4-step matcher
             '<div class="card">' +
               '<div class="card-header">' +
-                '<div><h3 class="card-title">4 步智能匹配最适合你的增肌减脂方案</h3><p class="card-sub">内置 13 套科学课表（含 B 站凯圣王 × 谭成义联名三分化、凯圣王经典三分化与 5×5 周期化、固定/自由器械专项与居家方案）</p></div>' +
+                '<div><h3 class="card-title">4 步智能匹配最适合你的增肌减脂方案</h3><p class="card-sub">内置 13 套科学课表（含 B 站凯圣王 × 谭成义联名三分化、固定/自由器械与居家方案），支持自建与口令分享</p></div>' +
+                '<div class="flex flex-wrap gap-2">' +
+                  '<button type="button" class="btn btn-xs btn-primary" id="btn-open-custom-plan-builder">+ 新建个人课表</button>' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-plan-share">📤 分享/导入课表口令</button>' +
+                '</div>' +
               '</div>' +
+              (((appState.customPlans || []).length > 0)
+                ? '<div class="mb-3" style="padding:10px;border-radius:10px;background:var(--secondary);border:1px dashed var(--primary);">' +
+                    '<div class="fs-12 fw-600 mb-2">我的自定义课表 (' + appState.customPlans.length + '套)</div>' +
+                    '<div class="flex flex-wrap gap-2">' +
+                      appState.customPlans.map(function (cp) {
+                        const isAct = appState.activePlanId === cp.id;
+                        return '<div class="flex items-center gap-1" style="background:var(--card);border:1px solid var(--card-border);border-radius:8px;padding:4px 8px;">' +
+                          '<button type="button" class="btn btn-xs ' + (isAct ? 'btn-primary' : 'btn-ghost') + '" data-preview-plan="' + escapeHtml(cp.id) + '">' + escapeHtml(cp.name) + (isAct ? ' (启用中)' : '') + '</button>' +
+                          '<button type="button" class="btn btn-xs btn-danger" data-del-custom-plan="' + escapeHtml(cp.id) + '">删</button>' +
+                        '</div>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>'
+                : '') +
               '<div class="grid grid-4" style="gap:12px">' +
                 '<div class="form-group"><label class="form-label" for="match-goal">1. 首要目标</label>' +
                   '<select id="match-goal" class="select">' +
@@ -6462,7 +5184,7 @@
 
       function renderExerciseListResultsHtml() {
         const f = uiState.exFilters || { muscle: 'all', equipment: 'all', difficulty: 'all', search: '' };
-        const filtered = EXERCISES.filter(function (ex) {
+        const filtered = getAllExercises().filter(function (ex) {
           if (f.muscle !== 'all' && ex.muscle !== f.muscle) return false;
           if (f.equipment !== 'all' && ex.equipment !== f.equipment) return false;
           if (f.difficulty !== 'all' && ex.difficulty !== f.difficulty) return false;
@@ -6518,7 +5240,8 @@
           '<div class="card" style="padding:12px 16px;">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div class="flex flex-wrap items-center gap-2">' +
-                '<button type="button" class="btn btn-sm ' + (viewMode === 'exercises' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="exercises">动作百科库 (' + EXERCISES.length + '个)</button>' +
+                '<button type="button" class="btn btn-sm ' + (viewMode === 'exercises' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="exercises">动作百科库 (' + getAllExercises().length + '个)</button>' +
+                '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-custom-ex-lib">+ 自建动作</button>' +
                 '<button type="button" class="btn btn-sm ' + (viewMode === 'glossary' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="glossary">健身名词解释 (' + FITNESS_GLOSSARY.length + '项)</button>' +
                 '<span class="fs-12 text-muted">所有名词解释已同步联动至「方案推荐」与「训练打卡」</span>' +
               '</div>' +
@@ -7045,11 +5768,17 @@
               // Add exercise & cardio controls
               '<div class="grid grid-2 mt-3" style="gap:12px">' +
                 '<div class="card" style="padding:12px;">' +
-                  '<div class="fs-12 fw-600 mb-2">添加力量/热身拉伸动作</div>' +
+                  '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+                    '<div class="fs-12 fw-600">添加力量/热身拉伸动作</div>' +
+                    '<div class="flex gap-1">' +
+                      '<button type="button" class="btn btn-xs btn-primary" id="btn-open-ex-picker">🔍 搜索选动作</button>' +
+                      '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-custom-ex">+ 自建</button>' +
+                    '</div>' +
+                  '</div>' +
                   '<div class="flex gap-2">' +
                     '<select id="aw-add-ex-select" class="select">' +
-                      EXERCISES.filter(function (e) { return e.muscle !== 'cardio'; }).map(function (ex) {
-                        return '<option value="' + ex.id + '">[' + MUSCLE_LABELS[ex.muscle] + '] ' + escapeHtml(ex.name) + '</option>';
+                      getAllExercises().filter(function (e) { return e.muscle !== 'cardio'; }).map(function (ex) {
+                        return '<option value="' + ex.id + '">[' + MUSCLE_LABELS[ex.muscle] + '] ' + escapeHtml(ex.name) + (ex.isCustom ? ' ★自定义' : '') + '</option>';
                       }).join('') +
                     '</select>' +
                     '<button type="button" class="btn btn-sm btn-primary" id="btn-aw-add-ex">+ 添加</button>' +
@@ -7320,9 +6049,11 @@
                   '<button type="button" class="btn btn-sm btn-secondary" data-nutr-date-delta="1">后一天</button>' +
                   '<span class="badge' + (isTrainDay ? ' badge-primary' : '') + '">' + (isTrainDay ? '训练日配额' : '休息日配额') + '</span>' +
                   (targets.cycleKcalDelta > 0 ? '<span class="badge badge-warning">🌸 ' + escapeHtml(targets.cyclePhaseLabel || '生理期') + ' +' + targets.cycleKcalDelta + ' kcal缓冲</span>' : '') +
+                  ((targets.schedBadges || []).map(function (b) { return '<span class="badge badge-primary">' + escapeHtml(b) + '</span>'; }).join('')) +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-open-photo-food">拍照识图记一餐</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-nl-meal">🗣️ 一句话/语音记餐</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-label-scanner">🏷️ 扫条码/成分表</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-jump-food-adder">+ 极速添食 ↓</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-grocery-list">🛒 买菜清单</button>' +
@@ -7376,6 +6107,8 @@
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-copy-yesterday">复制昨日饮食</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-nhc-guide">卫健委食养指南 &amp; 辨证交换表</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-meal-templates">卫健委四季食谱库 (' + MEAL_TEMPLATES.length + '套)</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-custom-food-mgr">🗂 管理自定义食物 (' + ((appState.customFoods || []).length) + ')</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">🔄 碳循环/热量银行</button>' +
               '</div>' +
             '</div>' +
 
@@ -7623,16 +6356,28 @@
                     '<button type="button" class="pill' + (addMode === 'custom' ? ' active' : '') + '" data-food-add-mode="custom">✏️ 自定义食物</button>' +
                   '</div>' +
                   (function () {
+                    const pinnedFoods = (appState.pinnedFoodIds || []).map(function (id) { return findFoodById(id); }).filter(Boolean);
                     const recents = getRecentFrequentFoods(8);
-                    if (!recents.length) return '';
+                    if (!pinnedFoods.length && !recents.length) return '';
                     return (
                       '<div class="mb-2" style="padding:7px 9px;border-radius:8px;background:var(--secondary);">' +
-                        '<div class="fs-12 text-muted mb-1">🕒 最近常吃（点击 1 键按上次份量记入当前餐次）</div>' +
-                        '<div class="pill-row pill-wrap" style="gap:6px;">' +
-                          recents.map(function (r) {
-                            return '<button type="button" class="pill" style="padding:4px 9px;font-size:12px;" data-quick-log-food="' + escapeHtml(r.food.id) + '" data-quick-log-grams="' + r.lastGrams + '">+ ' + escapeHtml(r.food.name) + ' · ' + r.lastGrams + 'g</button>';
-                          }).join('') +
-                        '</div>' +
+                        (pinnedFoods.length
+                          ? '<div class="fs-12 text-muted mb-1">📌 置顶常用食物</div>' +
+                            '<div class="pill-row pill-wrap mb-2" style="gap:6px;">' +
+                              pinnedFoods.map(function (pf) {
+                                const dg = (pf.portions && pf.portions[0] && pf.portions[0].grams) || 100;
+                                return '<button type="button" class="pill active" style="padding:4px 9px;font-size:12px;" data-quick-log-food="' + escapeHtml(pf.id) + '" data-quick-log-grams="' + dg + '">📌 ' + escapeHtml(pf.name.split('（')[0]) + ' · ' + dg + 'g</button>';
+                              }).join('') +
+                            '</div>'
+                          : '') +
+                        (recents.length
+                          ? '<div class="fs-12 text-muted mb-1">🕒 最近常吃（点击 1 键按上次份量记入当前餐次）</div>' +
+                            '<div class="pill-row pill-wrap" style="gap:6px;">' +
+                              recents.map(function (r) {
+                                return '<button type="button" class="pill" style="padding:4px 9px;font-size:12px;" data-quick-log-food="' + escapeHtml(r.food.id) + '" data-quick-log-grams="' + r.lastGrams + '">+ ' + escapeHtml(r.food.name) + ' · ' + r.lastGrams + 'g</button>';
+                              }).join('') +
+                            '</div>'
+                          : '') +
                       '</div>'
                     );
                   })() +
@@ -8335,10 +7080,13 @@
                   '</div>' +
                   (function () {
                     const usage = getLocalStorageUsageStats();
+                    const pStats = (INSIGHTS.ProgressPhotoStore && INSIGHTS.ProgressPhotoStore.getStats)
+                      ? INSIGHTS.ProgressPhotoStore.getStats()
+                      : { backend: 'localStorage', count: 0, kb: usage.photosKb };
                     return '<div id="body-storage-usage" style="padding:8px 10px;border-radius:8px;background:var(--secondary);border:1px solid var(--card-border);">' +
                       '<div class="flex flex-wrap items-center justify-between gap-1 fs-12 tabular">' +
-                        '<span class="text-muted">💾 本机存储：主数据 <strong>' + usage.mainKb + ' KB</strong> · 隐私进度照 <strong>' + usage.photosKb + ' KB</strong></span>' +
-                        '<span class="text-primary fw-600">约占 5MB 上限 ' + usage.pctOf5Mb + '%</span>' +
+                        '<span class="text-muted">💾 主数据 <strong>' + usage.mainKb + ' KB</strong>（localStorage ' + usage.pctOf5Mb + '%） · 隐私进度照 <strong>' + pStats.count + ' 张 / ' + pStats.kb + ' KB</strong></span>' +
+                        '<span class="badge badge-primary">' + escapeHtml(pStats.backend) + '</span>' +
                       '</div>' +
                       '<div class="progress-track mt-1"><div class="progress-fill" style="width:' + Math.max(2, usage.pctOf5Mb) + '%;background:' + (usage.pctOf5Mb >= 80 ? 'var(--error)' : (usage.pctOf5Mb >= 55 ? 'var(--warning)' : 'var(--primary)')) + ';"></div></div>' +
                     '</div>';
@@ -10029,6 +8777,7 @@
           const wid = target.getAttribute('data-del-workout');
           const rmIdx = (appState.workouts || []).findIndex(function (w) { return w.id === wid; });
           const removedWk = rmIdx >= 0 ? appState.workouts.splice(rmIdx, 1)[0] : null;
+          if (removedWk && CloudSync.recordDeletion) CloudSync.recordDeletion(removedWk.id);
           persistState();
           renderApp();
           showToast('已删除该条训练记录', removedWk ? {
@@ -10458,6 +9207,7 @@
             const list = appState.nutritionLogs[dStr];
             const rmIdx = list.findIndex(function (e) { return e.id === eid; });
             const removedEntry = rmIdx >= 0 ? list.splice(rmIdx, 1)[0] : null;
+            if (removedEntry && CloudSync.recordDeletion) CloudSync.recordDeletion(removedEntry.id);
             persistState();
             renderApp();
             if (removedEntry) {
@@ -11131,6 +9881,7 @@
           const bid = target.getAttribute('data-del-body');
           const rmIdx = (appState.bodyLogs || []).findIndex(function (b) { return b.id === bid; });
           const removedBody = rmIdx >= 0 ? appState.bodyLogs.splice(rmIdx, 1)[0] : null;
+          if (removedBody && CloudSync.recordDeletion) CloudSync.recordDeletion(removedBody.id);
           const prevWeight = appState.profile ? appState.profile.weight : null;
           const prevBf = appState.profile ? appState.profile.bodyFat : null;
           persistState();
@@ -11326,6 +10077,7 @@
           const delId = target.getAttribute('data-del-sleep');
           const rmIdx = (appState.sleepLogs || []).findIndex(function (r) { return r.id === delId; });
           const removedSlp = rmIdx >= 0 ? appState.sleepLogs.splice(rmIdx, 1)[0] : null;
+          if (removedSlp && CloudSync.recordDeletion) CloudSync.recordDeletion(removedSlp.id);
           persistState();
           renderApp();
           showToast('已删除该条睡眠记录', removedSlp ? {
@@ -11482,6 +10234,7 @@
           const delId = target.getAttribute('data-del-posture');
           const rmIdx = (appState.postureLogs || []).findIndex(function (r) { return r.id === delId; });
           const removedPst = rmIdx >= 0 ? appState.postureLogs.splice(rmIdx, 1)[0] : null;
+          if (removedPst && CloudSync.recordDeletion) CloudSync.recordDeletion(removedPst.id);
           persistState();
           renderApp();
           showToast('已删除该条体态评估记录', removedPst ? {
@@ -11651,6 +10404,7 @@
           return;
         }
         if (target.hasAttribute('data-label-tab')) {
+          if (SUITE.CameraBarcodeScanner) SUITE.CameraBarcodeScanner.stop();
           uiState.labelScan.tab = target.getAttribute('data-label-tab') === 'barcode' ? 'barcode' : 'label';
           uiState.labelScan.error = '';
           refreshLabelScannerModal();
@@ -11914,6 +10668,530 @@
           persistState();
           renderApp();
           showToast('已将周期进度重置为今日（第 1 周开始）');
+          return;
+        }
+
+        // =========================================================
+        // Suite Upgrades (#1, #2, #3, #6, #7, #9, #10, #11)
+        // =========================================================
+        // #1 Live Camera Barcode Scanner
+        if (target.id === 'btn-start-camera-barcode' && SUITE.CameraBarcodeScanner) {
+          SUITE.CameraBarcodeScanner.start(function (detectedCode) {
+            uiState.labelScan.barcode = detectedCode;
+            uiState.labelScan.loading = true;
+            uiState.labelScan.error = '';
+            uiState.labelScan.note = '已扫码识别条码：' + detectedCode + '，正在查询...';
+            refreshLabelScannerModal();
+            if (PRO.lookupBarcodeProduct) {
+              PRO.lookupBarcodeProduct(detectedCode).then(function (res) {
+                uiState.labelScan.loading = false;
+                if (res && res.found && res.product) {
+                  const p = res.product;
+                  uiState.labelScan.name = p.name;
+                  uiState.labelScan.grams = p.servingGrams || 100;
+                  uiState.labelScan.kcal100 = p.kcal100;
+                  uiState.labelScan.p100 = p.p100;
+                  uiState.labelScan.c100 = p.c100;
+                  uiState.labelScan.f100 = p.f100;
+                  uiState.labelScan.category = p.category || 'snack';
+                  uiState.labelScan.note = '扫码匹配成功：' + p.name;
+                } else {
+                  uiState.labelScan.error = (res && res.error) || ('未查到条码 ' + detectedCode);
+                }
+                refreshLabelScannerModal();
+              });
+            }
+          });
+          return;
+        }
+        if (target.id === 'btn-stop-camera-barcode' && SUITE.CameraBarcodeScanner) {
+          SUITE.CameraBarcodeScanner.stop();
+          return;
+        }
+
+        // #2 Searchable Exercise Picker & Custom Exercise CRUD
+        if (target.id === 'btn-open-ex-picker' && SUITE.renderExercisePickerModalBody) {
+          uiState.exPickerFilters = { search: '', filter: 'all' };
+          openModal('🔍 搜索选择动作', '支持中文、英文、肌群筛选、收藏置顶与一键自建动作',
+            SUITE.renderExercisePickerModalBody(getAllExercises(), uiState.exPickerFilters, appState.favoriteExerciseIds || [], MUSCLE_LABELS, EQUIP_LABELS));
+          return;
+        }
+        if (target.hasAttribute('data-ex-picker-filter') && SUITE.renderExercisePickerResultsHtml) {
+          uiState.exPickerFilters = Object.assign({ search: '' }, uiState.exPickerFilters || {}, { filter: target.getAttribute('data-ex-picker-filter') || 'all' });
+          const mb = document.getElementById('modal-body');
+          if (mb) mb.innerHTML = SUITE.renderExercisePickerModalBody(getAllExercises(), uiState.exPickerFilters, appState.favoriteExerciseIds || [], MUSCLE_LABELS, EQUIP_LABELS);
+          return;
+        }
+        if (target.hasAttribute('data-toggle-fav-ex')) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const eid = target.getAttribute('data-toggle-fav-ex');
+          const idx = appState.favoriteExerciseIds.indexOf(eid);
+          if (idx >= 0) appState.favoriteExerciseIds.splice(idx, 1);
+          else appState.favoriteExerciseIds.push(eid);
+          persistState();
+          const slot = document.getElementById('ex-picker-results-slot');
+          if (slot && SUITE.renderExercisePickerResultsHtml) {
+            slot.innerHTML = SUITE.renderExercisePickerResultsHtml(getAllExercises(), uiState.exPickerFilters || {}, appState.favoriteExerciseIds, MUSCLE_LABELS, EQUIP_LABELS);
+          }
+          return;
+        }
+        if (target.hasAttribute('data-picker-select-ex')) {
+          const eid = target.getAttribute('data-picker-select-ex');
+          addExerciseToActiveWorkout(eid);
+          closeModal();
+          renderApp();
+          return;
+        }
+        if ((target.id === 'btn-open-custom-ex' || target.id === 'btn-open-custom-ex-from-picker' || target.id === 'btn-open-custom-ex-lib') && SUITE.renderCustomExerciseModalBody) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          openModal('➕ 我的自定义动作库', '添加健身房特色器械动作，自动同步到动作搜索、训练打卡与课表编辑',
+            SUITE.renderCustomExerciseModalBody(appState.customExercises, MUSCLE_LABELS, EQUIP_LABELS));
+          return;
+        }
+        if (target.id === 'btn-save-custom-exercise') {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const nm = (((document.getElementById('ce-name') || {}).value) || '').trim();
+          if (!nm) { showToast('请填写自定义动作名称'); return; }
+          const muscle = ((document.getElementById('ce-muscle') || {}).value) || 'chest';
+          const equipment = ((document.getElementById('ce-equip') || {}).value) || 'machine';
+          const sets = clamp(Math.round(Number((document.getElementById('ce-sets') || {}).value) || 3), 1, 10);
+          const reps = (((document.getElementById('ce-reps') || {}).value) || '10-12').trim();
+          const restSec = clamp(Math.round(Number((document.getElementById('ce-rest') || {}).value) || 90), 15, 300);
+          const tip = (((document.getElementById('ce-tip') || {}).value) || '').trim();
+          const newEx = {
+            id: 'cex_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: nm,
+            enName: 'Custom Exercise',
+            muscle: muscle,
+            secondaryMuscles: [],
+            equipment: equipment,
+            difficulty: 'intermediate',
+            defaultSets: sets,
+            defaultReps: reps,
+            restSec: restSec,
+            isCustom: true,
+            pattern: equipment === 'bodyweight' ? 'core' : 'iso',
+            steps: [tip || '保持目标肌群发力控制，离心放慢、向心发力。'],
+            tips: tip ? [tip] : ['可按体感逐步增加训练重量或次数'],
+            mistakes: ['避免借力代偿'],
+            video: { channel: '自定义动作', title: nm }
+          };
+          appState.customExercises.push(newEx);
+          syncCustomExerciseMap();
+          persistState();
+          renderApp();
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomExerciseModalBody) {
+            mb.innerHTML = SUITE.renderCustomExerciseModalBody(appState.customExercises, MUSCLE_LABELS, EQUIP_LABELS);
+          }
+          showToast('已创建自定义动作：' + nm);
+          return;
+        }
+        if (target.hasAttribute('data-del-custom-ex')) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const delId = target.getAttribute('data-del-custom-ex');
+          const rmIdx = appState.customExercises.findIndex(function (x) { return x.id === delId; });
+          const removed = rmIdx >= 0 ? appState.customExercises.splice(rmIdx, 1)[0] : null;
+          if (removed && CloudSync.recordDeletion) CloudSync.recordDeletion(removed.id);
+          syncCustomExerciseMap();
+          persistState();
+          renderApp();
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomExerciseModalBody) {
+            mb.innerHTML = SUITE.renderCustomExerciseModalBody(appState.customExercises, MUSCLE_LABELS, EQUIP_LABELS);
+          }
+          showToast('已删除自定义动作', removed ? {
+            undoLabel: '撤销',
+            onUndo: function () {
+              appState.customExercises.splice(Math.min(rmIdx, appState.customExercises.length), 0, removed);
+              syncCustomExerciseMap();
+              persistState();
+              renderApp();
+              showToast('已恢复自定义动作');
+            }
+          } : undefined);
+          return;
+        }
+
+        // #3 Custom Food Library Manager
+        if (target.id === 'btn-open-custom-food-mgr' && SUITE.renderCustomFoodManagerModalBody) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          uiState.editingCustomFoodId = '';
+          openModal('🗂 自定义食物库管理', '支持编辑每 100g 营养值、删除清理与置顶到饮食快捷芯片',
+            SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, ''));
+          return;
+        }
+        if (target.hasAttribute('data-toggle-pin-food')) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const fid = target.getAttribute('data-toggle-pin-food');
+          const idx = appState.pinnedFoodIds.indexOf(fid);
+          if (idx >= 0) appState.pinnedFoodIds.splice(idx, 1);
+          else appState.pinnedFoodIds.push(fid);
+          persistState();
+          renderApp();
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomFoodManagerModalBody) {
+            mb.innerHTML = SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, uiState.editingCustomFoodId || '');
+          }
+          return;
+        }
+        if (target.hasAttribute('data-edit-custom-food')) {
+          uiState.editingCustomFoodId = target.getAttribute('data-edit-custom-food');
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomFoodManagerModalBody) {
+            mb.innerHTML = SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, uiState.editingCustomFoodId);
+          }
+          return;
+        }
+        if (target.hasAttribute('data-cancel-edit-cf')) {
+          uiState.editingCustomFoodId = '';
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomFoodManagerModalBody) {
+            mb.innerHTML = SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, '');
+          }
+          return;
+        }
+        if (target.hasAttribute('data-save-edit-cf')) {
+          const cfId = target.getAttribute('data-save-edit-cf');
+          const cf = (appState.customFoods || []).find(function (x) { return x.id === cfId; });
+          if (cf) {
+            const nm = (((document.getElementById('cfm-edit-name') || {}).value) || cf.name).trim();
+            if (nm) cf.name = nm;
+            cf.kcal = Math.max(0, Math.round(Number((document.getElementById('cfm-edit-kcal') || {}).value) || 0));
+            cf.p = Math.max(0, round1(Number((document.getElementById('cfm-edit-p') || {}).value) || 0));
+            cf.c = Math.max(0, round1(Number((document.getElementById('cfm-edit-c') || {}).value) || 0));
+            cf.f = Math.max(0, round1(Number((document.getElementById('cfm-edit-f') || {}).value) || 0));
+            persistState();
+            renderApp();
+            showToast('已更新自定义食物：' + cf.name);
+          }
+          uiState.editingCustomFoodId = '';
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomFoodManagerModalBody) {
+            mb.innerHTML = SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, '');
+          }
+          return;
+        }
+        if (target.hasAttribute('data-del-custom-food')) {
+          const cfId = target.getAttribute('data-del-custom-food');
+          const rmIdx = (appState.customFoods || []).findIndex(function (x) { return x.id === cfId; });
+          const removed = rmIdx >= 0 ? appState.customFoods.splice(rmIdx, 1)[0] : null;
+          if (removed && CloudSync.recordDeletion) CloudSync.recordDeletion(removed.id);
+          if (appState.pinnedFoodIds) appState.pinnedFoodIds = appState.pinnedFoodIds.filter(function (id) { return id !== cfId; });
+          persistState();
+          renderApp();
+          const mb = document.getElementById('modal-body');
+          if (mb && SUITE.renderCustomFoodManagerModalBody) {
+            mb.innerHTML = SUITE.renderCustomFoodManagerModalBody(appState.customFoods, appState.pinnedFoodIds, FOOD_CATEGORIES, '');
+          }
+          if (removed) {
+            showToast('已删除自定义食物：' + removed.name, {
+              undoLabel: '撤销',
+              onUndo: function () {
+                appState.customFoods.splice(Math.min(rmIdx, appState.customFoods.length), 0, removed);
+                persistState();
+                renderApp();
+                showToast('已恢复自定义食物：' + removed.name);
+              }
+            });
+          }
+          return;
+        }
+
+        // #6 Natural Language / Voice Meal Parser
+        if ((target.id === 'btn-open-nl-meal' || target.id === 'btn-dash-nl-meal') && SUITE.renderNlMealModalBody) {
+          if (target.id === 'btn-dash-nl-meal') {
+            const hr = new Date().getHours();
+            uiState.nutritionDate = getLocalDateStr();
+            uiState.selectedMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
+          }
+          if (!uiState.nlMeal) uiState.nlMeal = { meal: uiState.selectedMeal || 'lunch', text: '', items: [], note: '', modeUsed: 'offline', loading: false, listening: false };
+          else uiState.nlMeal.meal = uiState.selectedMeal || uiState.nlMeal.meal || 'lunch';
+          openModal('🗣️ 一句话 / 语音记餐', '说或写下一句话，自动拆分食材、估算克重并一键入账',
+            SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {}));
+          return;
+        }
+        if (target.hasAttribute('data-nl-sample') && SUITE.renderNlMealModalBody) {
+          const samples = [
+            '中午吃了半碗米饭、150克卤牛肉、一盘清炒生菜，喝了1杯无糖拿铁',
+            '早餐2个水煮蛋、2片全麦面包、250ml低脂牛奶和1根香蕉',
+            '晚上吃了200g去皮鸡胸肉、1个红薯、1份西兰花'
+          ];
+          const sIdx = Number(target.getAttribute('data-nl-sample')) || 0;
+          if (!uiState.nlMeal) uiState.nlMeal = { meal: uiState.selectedMeal || 'lunch', text: '', items: [], note: '' };
+          uiState.nlMeal.text = samples[sIdx] || samples[0];
+          const mb = document.getElementById('modal-body');
+          if (mb) mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+          return;
+        }
+        if (target.id === 'btn-nl-voice-start' && SUITE.renderNlMealModalBody) {
+          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (!SpeechRec) {
+            showToast('当前浏览器不支持网页语音识别，可直接用手机输入法语音转文字后粘贴');
+            return;
+          }
+          if (uiState._nlRec && uiState.nlMeal && uiState.nlMeal.listening) {
+            try { uiState._nlRec.stop(); } catch (e) {}
+            uiState.nlMeal.listening = false;
+            const mb = document.getElementById('modal-body');
+            if (mb) mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+            return;
+          }
+          try {
+            const rec = new SpeechRec();
+            rec.lang = 'zh-CN';
+            rec.interimResults = false;
+            rec.maxAlternatives = 1;
+            uiState._nlRec = rec;
+            if (!uiState.nlMeal) uiState.nlMeal = { meal: uiState.selectedMeal || 'lunch', text: '', items: [], note: '' };
+            uiState.nlMeal.listening = true;
+            rec.onresult = function (ev) {
+              const spoken = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
+              if (spoken) uiState.nlMeal.text = (uiState.nlMeal.text ? uiState.nlMeal.text + '，' : '') + spoken;
+            };
+            rec.onend = function () {
+              uiState.nlMeal.listening = false;
+              const mb = document.getElementById('modal-body');
+              if (mb && document.getElementById('nl-meal-modal-root')) {
+                mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+              }
+            };
+            rec.start();
+            const mb = document.getElementById('modal-body');
+            if (mb) mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+          } catch (err) {
+            uiState.nlMeal.listening = false;
+            showToast('语音启动失败，请检查麦克风权限');
+          }
+          return;
+        }
+        if (target.id === 'btn-nl-parse' && SUITE.renderNlMealModalBody && FoodPhotoAI.parseNaturalMealWithAI) {
+          const inp = document.getElementById('nl-meal-input');
+          const txt = ((inp && inp.value) || (uiState.nlMeal && uiState.nlMeal.text) || '').trim();
+          if (!uiState.nlMeal) uiState.nlMeal = { meal: uiState.selectedMeal || 'lunch', text: '', items: [], note: '' };
+          uiState.nlMeal.text = txt;
+          if (!txt) { showToast('请先输入一句饮食描述'); return; }
+          uiState.nlMeal.loading = true;
+          const mb = document.getElementById('modal-body');
+          if (mb) mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+          FoodPhotoAI.parseNaturalMealWithAI(txt).then(function (res) {
+            uiState.nlMeal.loading = false;
+            uiState.nlMeal.items = res.items || [];
+            uiState.nlMeal.note = res.note || '';
+            uiState.nlMeal.modeUsed = res.modeUsed || 'offline';
+            const mbAfter = document.getElementById('modal-body');
+            if (mbAfter && document.getElementById('nl-meal-modal-root')) {
+              mbAfter.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+            }
+          });
+          return;
+        }
+        if (target.hasAttribute('data-nl-del-item') && SUITE.renderNlMealModalBody) {
+          const idx = Number(target.getAttribute('data-nl-del-item'));
+          if (uiState.nlMeal && Array.isArray(uiState.nlMeal.items)) {
+            uiState.nlMeal.items.splice(idx, 1);
+            const mb = document.getElementById('modal-body');
+            if (mb) mb.innerHTML = SUITE.renderNlMealModalBody(uiState.nlMeal, MEAL_NAMES, FoodPhotoAI.getConfig ? FoodPhotoAI.getConfig() : {});
+          }
+          return;
+        }
+        if (target.id === 'btn-nl-meal-commit' && FoodPhotoAI.commitPhotoItemsToLog) {
+          const ns = uiState.nlMeal || {};
+          FoodPhotoAI.commitPhotoItemsToLog(uiState.nutritionDate, ns.meal || uiState.selectedMeal || 'lunch', ns.items || [], '一句话记餐入账成功');
+          return;
+        }
+
+        // #7 Carb Cycling & Weekly Calorie Bank Controls
+        if (target.hasAttribute('data-cycle-day-type')) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const idx = Number(target.getAttribute('data-cycle-day-type'));
+          const order = ['low', 'med', 'high'];
+          const cur = appState.carbCycle.dayTypes[idx] || 'med';
+          appState.carbCycle.dayTypes[idx] = order[(order.indexOf(cur) + 1) % order.length];
+          appState.carbCycle.mode = 'manual_week';
+          persistState();
+          renderApp();
+          return;
+        }
+        if (target.id === 'btn-save-carb-bank') {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const ccEn = document.getElementById('cc-enabled');
+          const ccMode = document.getElementById('cc-mode');
+          const ccHigh = document.getElementById('cc-high-delta');
+          const ccLow = document.getElementById('cc-low-delta');
+          const cbEn = document.getElementById('cb-enabled');
+          const cbDay = document.getElementById('cb-event-day');
+          const cbRes = document.getElementById('cb-reserve');
+          const cbSp = document.getElementById('cb-spread');
+          appState.carbCycle.enabled = ccEn ? ccEn.checked : appState.carbCycle.enabled;
+          appState.carbCycle.mode = (ccMode && ccMode.value) || 'train_split';
+          appState.carbCycle.highCarbDeltaKcal = ccHigh ? Number(ccHigh.value) || 250 : 250;
+          appState.carbCycle.lowCarbDeltaKcal = ccLow ? Number(ccLow.value) || -200 : -200;
+          appState.calorieBank.enabled = cbEn ? cbEn.checked : appState.calorieBank.enabled;
+          appState.calorieBank.eventDayIdx = cbDay ? Number(cbDay.value) || 0 : 5;
+          appState.calorieBank.reserveKcal = cbRes ? clamp(Number(cbRes.value) || 500, 100, 1500) : 500;
+          appState.calorieBank.spreadDays = cbSp ? clamp(Number(cbSp.value) || 5, 2, 6) : 5;
+          persistState();
+          renderApp();
+          showToast('已保存碳水循环与周热量银行设置，每日预算已动态更新！');
+          return;
+        }
+
+        // #9 Plateau Breaker 1-tap actions
+        if (target.id === 'btn-plateau-kcal') {
+          const isBulk = (Number(appState.profile.targetWeight) || 70) > (Number(appState.profile.weight) || 70);
+          const delta = isBulk ? 150 : -150;
+          appState.profile.tdeeOffset = clamp((Number(appState.profile.tdeeOffset) || 0) + delta, -600, 600);
+          persistState();
+          renderApp();
+          showToast('已执行破局策略：每日目标热量微调 ' + (delta > 0 ? '+' : '') + delta + ' kcal');
+          return;
+        }
+        if (target.id === 'btn-plateau-steps') {
+          if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(appState);
+          const hid = 'hab_plateau_steps';
+          if (!appState.habitConfig.some(function (h) { return h.id === hid; })) {
+            appState.habitConfig.push({ id: hid, name: '日增 2000 步（破平台期）', category: 'NEAT' });
+            persistState();
+            renderApp();
+            showToast('已添加微习惯：「日增 2000 步（破平台期）」');
+          } else {
+            showToast('该微习惯已在每日打卡清单中');
+          }
+          return;
+        }
+        if (target.id === 'btn-plateau-refeed') {
+          if (PRO.ensureProState) PRO.ensureProState(appState);
+          appState.mesocycle.enabled = true;
+          appState.mesocycle.manualDeloadWeek = true;
+          appState.profile.tdeeOffset = clamp((Number(appState.profile.tdeeOffset) || 0) + 200, -600, 600);
+          persistState();
+          renderApp();
+          showToast('已启动减载+回补缓冲：训练进入减载保护且热量临时 +200 kcal');
+          return;
+        }
+
+        // #10 Custom Plan Builder & Share Code
+        if (target.id === 'btn-open-custom-plan-builder' && SUITE.renderCustomPlanBuilderModalBody) {
+          openModal('📋 新建个人自定义训练课表', '可从零编排周一至周日日程，或复制现有方案作为起点自由增删动作',
+            SUITE.renderCustomPlanBuilderModalBody(getAllPlans()));
+          return;
+        }
+        if (target.id === 'btn-save-custom-plan') {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const nm = (((document.getElementById('cp-name') || {}).value) || '').trim();
+          if (!nm) { showToast('请输入新课表名称'); return; }
+          const sub = (((document.getElementById('cp-subtitle') || {}).value) || '').trim() || '我的专属周期训练课表';
+          const copyId = ((document.getElementById('cp-copy-from') || {}).value) || '';
+          const srcPlan = copyId ? getPlanWithOverrides(copyId) : null;
+          const dayNames = (SUITE.DAY_NAMES) || ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+          const days = dayNames.map(function (dn, idx) {
+            if (srcPlan && srcPlan.days && srcPlan.days[idx]) {
+              return JSON.parse(JSON.stringify(srcPlan.days[idx]));
+            }
+            const tEl = document.getElementById('cp-day-title-' + idx);
+            const rEl = document.getElementById('cp-day-rest-' + idx);
+            const isRest = rEl ? rEl.checked : false;
+            return {
+              dayName: dn,
+              title: (tEl && tEl.value.trim()) || (isRest ? '休息恢复' : '训练日'),
+              isRest: isRest,
+              warmup: '5分钟轻有氧 + 对应关节动态热身',
+              cardioTip: '视精力安排 20–30 分钟中低强度有氧',
+              stretch: '目标肌群静态拉伸 2×30 秒',
+              exercises: []
+            };
+          });
+          const trainDays = days.filter(function (d) { return !d.isRest; }).length || 3;
+          const newPlan = {
+            id: 'cp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name: nm,
+            subtitle: sub,
+            isCustom: true,
+            equipLabel: '自定义课表',
+            rationale: '个人自定义创建的训练计划，可在方案页自由增删动作并一键加载打卡。',
+            progressionRule: '遵循双渐进超负荷：目标次数区间稳定达标且 RPE≤8 时，下次小幅加重 2.5%。',
+            cardioStrategy: '配合每周 150 分钟中低强度有氧或球类运动提升心肺恢复。',
+            match: { goals: ['std_cut', 'recomp', 'lean_bulk', 'fast_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [trainDays], equip: ['gym', 'gym_machine', 'gym_free', 'dumbbell', 'home_no_eq'] },
+            days: days
+          };
+          appState.customPlans.push(newPlan);
+          appState.activePlanId = newPlan.id;
+          uiState.selectedPlanPreview = newPlan.id;
+          uiState.selectedPlanDayIdx = 0;
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('已创建并启用自定义课表：' + nm);
+          return;
+        }
+        if (target.hasAttribute('data-del-custom-plan')) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const pid = target.getAttribute('data-del-custom-plan');
+          appState.customPlans = appState.customPlans.filter(function (p) { return p.id !== pid; });
+          if (CloudSync.recordDeletion) CloudSync.recordDeletion(pid);
+          if (appState.activePlanId === pid) appState.activePlanId = PLANS[0].id;
+          if (uiState.selectedPlanPreview === pid) uiState.selectedPlanPreview = appState.activePlanId;
+          persistState();
+          renderApp();
+          showToast('已删除自定义课表');
+          return;
+        }
+        if (target.id === 'btn-open-plan-share' && SUITE.renderPlanShareModalBody) {
+          const curPlan = getPlanWithOverrides(uiState.selectedPlanPreview || appState.activePlanId);
+          openModal('📤 分享 / 导入训练课表口令', '纯离线 Base64 口令，发送给训练搭子即可一键导入整套课表',
+            SUITE.renderPlanShareModalBody(curPlan));
+          return;
+        }
+        if (target.id === 'btn-copy-plan-code') {
+          const box = document.getElementById('plan-export-code-box');
+          if (box && box.value) copyTextWithFeedback(box.value, '已复制课表口令！发给好友粘贴即可导入');
+          return;
+        }
+        if (target.id === 'btn-import-plan-code' && SUITE.decodePlanShareCode) {
+          if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(appState);
+          const inp = document.getElementById('plan-import-code-input');
+          const res = SUITE.decodePlanShareCode((inp && inp.value) || '', EXERCISE_MAP);
+          if (!res.ok) { showToast(res.error || '课表口令无效'); return; }
+          appState.customPlans.push(res.plan);
+          appState.activePlanId = res.plan.id;
+          uiState.selectedPlanPreview = res.plan.id;
+          persistState();
+          closeModal();
+          renderApp();
+          showToast('已成功导入并启用课表：' + res.plan.name);
+          return;
+        }
+
+        // #11 Printable / Save-as-PDF Monthly Coach Report
+        if (target.id === 'btn-open-print-report' && SUITE.buildMonthlyCoachReportHtml && SUITE.renderPrintReportModalBody) {
+          const ctx = buildInsightsContext();
+          const rev = INSIGHTS.computePeriodReview(ctx, 30);
+          const adap = INSIGHTS.computeAdaptiveTDEE(ctx);
+          const prData = SUITE.computeStrengthStandards(ctx);
+          const fc = SUITE.computeGoalForecastAndPlateau(ctx, adap);
+          const html = SUITE.buildMonthlyCoachReportHtml(ctx, rev, adap, prData, fc);
+          uiState._lastPrintReportHtml = html;
+          const printRoot = document.getElementById('print-report-root');
+          if (printRoot) printRoot.innerHTML = html;
+          openModal('🖨️ 月度综合复盘报告（可打印 / 另存 PDF）', '汇总训练容量、核心 PR、饮食达标率、睡眠与体态改善进度',
+            SUITE.renderPrintReportModalBody(html));
+          return;
+        }
+        if (target.id === 'btn-trigger-print-report') {
+          const printRoot = document.getElementById('print-report-root');
+          if (printRoot && uiState._lastPrintReportHtml) printRoot.innerHTML = uiState._lastPrintReportHtml;
+          if (typeof window !== 'undefined' && typeof window.print === 'function') {
+            window.print();
+          } else {
+            showToast('当前环境不支持直接调起打印，可点击左侧「下载离线报告 HTML」后用浏览器打开打印/存 PDF');
+          }
+          return;
+        }
+        if (target.id === 'btn-download-html-report' && SUITE.buildStandalonePrintableDoc) {
+          const docStr = SUITE.buildStandalonePrintableDoc(uiState._lastPrintReportHtml || '', getLocalDateStr());
+          downloadTextFile('fitcraft-monthly-report-' + getLocalDateStr() + '.html', docStr, 'text/html;charset=utf-8');
+          showToast('已下载离线月度复盘报告 HTML');
           return;
         }
 
@@ -12324,6 +11602,11 @@
           });
           return;
         }
+        if (t.id === 'nl-meal-select') {
+          if (!uiState.nlMeal) uiState.nlMeal = { meal: 'lunch', text: '', items: [], note: '' };
+          uiState.nlMeal.meal = t.value || 'lunch';
+          return;
+        }
         if (t.id === 'label-food-cat') {
           uiState.labelScan.category = t.value || 'snack';
           return;
@@ -12348,6 +11631,36 @@
           reader.readAsText(t.files[0]);
           return;
         }
+        // #1 Barcode photo fallback via AI
+        if (t.id === 'input-barcode-photo' && t.files && t.files[0]) {
+          const ls = uiState.labelScan;
+          ls.loading = true;
+          ls.error = '';
+          ls.note = '正在从照片识别条形码数字...';
+          refreshLabelScannerModal();
+          FoodPhotoAI.compressImageFile(t.files[0]).then(function (img) {
+            return FoodPhotoAI.analyzeBarcodePhoto(img.base64, img.mimeType);
+          }).then(function (digits) {
+            ls.barcode = digits;
+            return PRO.lookupBarcodeProduct(digits).then(function (res) {
+              ls.loading = false;
+              if (res && res.found && res.product) {
+                const p = res.product;
+                ls.name = p.name; ls.grams = p.servingGrams || 100;
+                ls.kcal100 = p.kcal100; ls.p100 = p.p100; ls.c100 = p.c100; ls.f100 = p.f100;
+                ls.note = '照片识码匹配成功（' + digits + '）：' + p.name;
+              } else {
+                ls.error = (res && res.error) || ('识别到条码 ' + digits + '，但未命中本地食库');
+              }
+              refreshLabelScannerModal();
+            });
+          }).catch(function (err) {
+            ls.loading = false;
+            ls.error = (err && err.message) || '照片识码失败，请手动输入条码';
+            refreshLabelScannerModal();
+          });
+          return;
+        }
         // JSON Import
         if (t.id === 'input-import-json' && t.files && t.files[0]) {
           const reader = new FileReader();
@@ -12362,7 +11675,9 @@
               ensurePostureState(parsed);
               if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(parsed);
               if (PRO.ensureProState) PRO.ensureProState(parsed);
+              if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(parsed);
               appState = parsed;
+              syncCustomExerciseMap();
               applyTheme();
               persistState();
               renderApp();
@@ -12377,14 +11692,14 @@
 
       const composingInputIds = new Set();
       document.addEventListener('compositionstart', function (ev) {
-        if (ev.target && (ev.target.id === 'food-search' || ev.target.id === 'ex-search' || ev.target.id === 'glossary-search' || ev.target.id === 'modal-glossary-search')) {
+        if (ev.target && (ev.target.id === 'food-search' || ev.target.id === 'ex-search' || ev.target.id === 'glossary-search' || ev.target.id === 'modal-glossary-search' || ev.target.id === 'ex-picker-search')) {
           composingInputIds.add(ev.target.id);
         }
       });
       document.addEventListener('compositionend', function (ev) {
         const tid = ev.target && ev.target.id;
         if (!tid) return;
-        if (composingInputIds.has(tid) || tid === 'food-search' || tid === 'ex-search' || tid === 'glossary-search' || tid === 'modal-glossary-search') {
+        if (composingInputIds.has(tid) || tid === 'food-search' || tid === 'ex-search' || tid === 'glossary-search' || tid === 'modal-glossary-search' || tid === 'ex-picker-search') {
           composingInputIds.delete(tid);
           if (tid === 'food-search') {
             uiState.foodSearch = ev.target.value;
@@ -12405,6 +11720,12 @@
             uiState.glossaryFilters.search = ev.target.value;
             const slot = document.getElementById('modal-glossary-results-slot');
             if (slot) slot.innerHTML = renderModalGlossaryListHtml();
+          } else if (tid === 'ex-picker-search') {
+            uiState.exPickerFilters = Object.assign({ filter: 'all' }, uiState.exPickerFilters || {}, { search: ev.target.value });
+            const slot = document.getElementById('ex-picker-results-slot');
+            if (slot && SUITE.renderExercisePickerResultsHtml) {
+              slot.innerHTML = SUITE.renderExercisePickerResultsHtml(getAllExercises(), uiState.exPickerFilters, appState.favoriteExerciseIds || [], MUSCLE_LABELS, EQUIP_LABELS);
+            }
           }
         }
       });
@@ -12438,6 +11759,40 @@
             const gVal = Math.max(1, Number(t.value) || 0);
             const m = getEntryMacros(Object.assign({}, entry, { grams: gVal }));
             prevEl.innerHTML = '按 ' + gVal + 'g 合计：<strong>' + m.kcal + ' kcal</strong> · 蛋白 ' + m.p + 'g / 碳水 ' + m.c + 'g / 脂肪 ' + m.f + 'g';
+          }
+          return;
+        }
+        if (t.id === 'ex-picker-search') {
+          uiState.exPickerFilters = Object.assign({ filter: 'all' }, uiState.exPickerFilters || {}, { search: t.value });
+          if (composingInputIds.has('ex-picker-search')) return;
+          const slot = document.getElementById('ex-picker-results-slot');
+          if (slot && SUITE.renderExercisePickerResultsHtml) {
+            slot.innerHTML = SUITE.renderExercisePickerResultsHtml(getAllExercises(), uiState.exPickerFilters, appState.favoriteExerciseIds || [], MUSCLE_LABELS, EQUIP_LABELS);
+          }
+          return;
+        }
+        if (t.id === 'nl-meal-input') {
+          if (!uiState.nlMeal) uiState.nlMeal = { meal: uiState.selectedMeal || 'lunch', text: '', items: [], note: '' };
+          uiState.nlMeal.text = t.value || '';
+          return;
+        }
+        if (t.hasAttribute('data-nl-field') && uiState.nlMeal && Array.isArray(uiState.nlMeal.items)) {
+          const idx = Number(t.getAttribute('data-nl-idx'));
+          const field = t.getAttribute('data-nl-field');
+          const item = uiState.nlMeal.items[idx];
+          if (item) {
+            item[field] = field === 'name' ? t.value : Math.max(0, Number(t.value) || 0);
+            const rowEl = document.querySelector('[data-nl-row-kcal="' + idx + '"]');
+            if (rowEl) rowEl.textContent = Math.round((Number(item.kcal100) || 0) * (Number(item.grams) || 0) / 100) + ' kcal';
+            let tk = 0, tp = 0, tc = 0, tf = 0;
+            uiState.nlMeal.items.forEach(function (it) {
+              const r = (Number(it.grams) || 0) / 100;
+              tk += (Number(it.kcal100) || 0) * r; tp += (Number(it.p100) || 0) * r; tc += (Number(it.c100) || 0) * r; tf += (Number(it.f100) || 0) * r;
+            });
+            const lt = document.getElementById('nl-meal-live-total');
+            if (lt) lt.innerHTML = '已拆分 ' + uiState.nlMeal.items.length + ' 项 · 合计约 <span class="text-primary">' + Math.round(tk) + ' kcal</span>（P ' + round1(tp) + 'g / C ' + round1(tc) + 'g / F ' + round1(tf) + 'g）';
+            const btn = document.getElementById('btn-nl-meal-commit');
+            if (btn) btn.textContent = '✓ 确认入账（约 ' + Math.round(tk) + ' kcal）';
           }
           return;
         }
@@ -12699,9 +12054,15 @@
       });
 
       // Boot
+      syncCustomExerciseMap();
       applyTheme();
       RestTimer.syncDOM();
       renderApp();
+      if (INSIGHTS.ProgressPhotoStore && INSIGHTS.ProgressPhotoStore.init) {
+        INSIGHTS.ProgressPhotoStore.init(function () {
+          if (uiState.activeTab === 'body') renderApp();
+        });
+      }
       CloudSync.initAutoListeners();
       document.addEventListener('visibilitychange', function () {
         if (!document.hidden && uiState.timer && uiState.timer.running) {
