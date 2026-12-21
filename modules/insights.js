@@ -351,32 +351,55 @@
       };
     }
 
-    // Use smoothed head & tail averages to suppress daily water fluctuation
-    const headCount = weights.length >= 4 ? 2 : 1;
-    const tailCount = weights.length >= 4 ? 2 : 1;
-    const headAvg = weights.slice(0, headCount).reduce(function (s, b) { return s + Number(b.weight); }, 0) / headCount;
-    const tailAvg = weights.slice(weights.length - tailCount).reduce(function (s, b) { return s + Number(b.weight); }, 0) / tailCount;
-    const weightDeltaKg = safeRound1(tailAvg - headAvg);
+    // Use EWMA exponential trend weight (alpha=0.2) to suppress daily water/sodium noise
+    let ewmaSeries = [];
+    if (CalcEngine && typeof CalcEngine.ewmaTrend === 'function') {
+      ewmaSeries = CalcEngine.ewmaTrend(weights, 0.2);
+    } else {
+      let ew = Number(weights[0].weight);
+      ewmaSeries = weights.map(function (b, idx) {
+        const w = Number(b.weight);
+        ew = idx === 0 ? w : (0.2 * w + 0.8 * ew);
+        return { date: b.date, avg: safeRound1(ew) };
+      });
+    }
+    const ewmaStart = ewmaSeries[0].avg;
+    const ewmaEnd = ewmaSeries[ewmaSeries.length - 1].avg;
+    const weightDeltaKg = safeRound1(ewmaEnd - ewmaStart);
     const weeklySlopeKg = safeRound1((weightDeltaKg / spanDays) * 7);
+
+    // Confidence scoring & damping so short windows do not swing wildly
+    let confidenceScore = 48;
+    let confidenceLabel = '初步估算（满14天更准）';
+    let confidenceWeight = 0.5;
+    if (spanDays >= 14 && validIntakeDays.length >= 10 && weights.length >= 6) {
+      confidenceScore = 92;
+      confidenceLabel = '高置信度';
+      confidenceWeight = 1.0;
+    } else if (spanDays >= 10 && weights.length >= 4) {
+      confidenceScore = 72;
+      confidenceLabel = '中置信度';
+      confidenceWeight = 0.75;
+    }
 
     const dailyEnergyBalance = (weightDeltaKg * 7700) / spanDays;
     const rawObserved = Math.round(avgIntake - dailyEnergyBalance);
     const observedTdee = safeClamp(rawObserved, staticTdee - 500, staticTdee + 500);
     const tdeeDiff = observedTdee - staticTdee;
 
-    // Goal pace comparison -> round suggested adjustment to 25 kcal step, clamp [-350, +350]
+    // Goal pace comparison -> confidence-damped offset rounded to 25 kcal step, clamp [-350, +350]
     const rawTarget = observedTdee + goalDelta;
     const staticGoalTarget = staticTdee + goalDelta;
-    const rawOffset = rawTarget - staticGoalTarget; // equals observedTdee - staticTdee
+    const rawOffset = (rawTarget - staticGoalTarget) * confidenceWeight;
     const steppedOffset = safeClamp(Math.round(rawOffset / 25) * 25, -350, 350);
 
-    let statusLabel = '估算精准';
-    let recommendation = '你的实际代谢消耗（约 ' + observedTdee + ' kcal）与公式预估（' + staticTdee + ' kcal）高度接近，保持当前饮食配额即可稳定推进。';
+    let statusLabel = '估算精准 · ' + confidenceLabel;
+    let recommendation = '基于 EWMA 趋势（' + ewmaStart + ' → ' + ewmaEnd + ' kg），你的实际代谢消耗（约 ' + observedTdee + ' kcal）与公式预估（' + staticTdee + ' kcal）高度接近，保持当前饮食配额即可稳定推进。';
     if (Math.abs(steppedOffset) >= 75) {
-      statusLabel = steppedOffset < 0 ? '实际代谢偏低 / 降重偏慢' : '实际消耗偏高 / 代谢活跃';
+      statusLabel = (steppedOffset < 0 ? '实际代谢偏低 / 降重偏慢' : '实际消耗偏高 / 代谢活跃') + ' · ' + confidenceLabel;
       recommendation = steppedOffset < 0
-        ? '近 ' + spanDays + ' 天均摄入 ' + avgIntake + ' kcal，体重变化 ' + (weightDeltaKg > 0 ? '+' : '') + weightDeltaKg + ' kg（约 ' + weeklySlopeKg + ' kg/周），反推实际 TDEE 约 ' + observedTdee + ' kcal。建议下调每日目标 ' + steppedOffset + ' kcal 保持稳定进度。'
-        : '近 ' + spanDays + ' 天日常非训练消耗与球类活动较高，反推实际 TDEE 约 ' + observedTdee + ' kcal（高于公式 ' + tdeeDiff + ' kcal）。建议上调 +' + steppedOffset + ' kcal 以保肌肉并防过度疲劳。';
+        ? '近 ' + spanDays + ' 天均摄入 ' + avgIntake + ' kcal，EWMA 趋势变化 ' + (weightDeltaKg > 0 ? '+' : '') + weightDeltaKg + ' kg（约 ' + weeklySlopeKg + ' kg/周），反推实际 TDEE 约 ' + observedTdee + ' kcal。已按 ' + confidenceScore + '% 置信度阻尼平滑，建议下调每日目标 ' + steppedOffset + ' kcal。'
+        : '近 ' + spanDays + ' 天日常活动与球类消耗较高，反推实际 TDEE 约 ' + observedTdee + ' kcal（高于公式 ' + tdeeDiff + ' kcal）。已按 ' + confidenceScore + '% 置信度阻尼平滑，建议上调 +' + steppedOffset + ' kcal 以保肌肉并防过度疲劳。';
     }
 
     return {
@@ -387,6 +410,10 @@
       intakeDays: validIntakeDays.length,
       weightPoints: weights.length,
       spanDays: spanDays,
+      ewmaStart: ewmaStart,
+      ewmaEnd: ewmaEnd,
+      confidenceScore: confidenceScore,
+      confidenceLabel: confidenceLabel,
       weightDeltaKg: weightDeltaKg,
       weeklySlopeKg: weeklySlopeKg,
       suggestedOffset: steppedOffset,
@@ -1428,6 +1455,7 @@
                   '<button type="button" class="pill' + (reviewDays === 7 ? ' active' : '') + '" data-review-days="7">近 7 天周报</button>' +
                   '<button type="button" class="pill' + (reviewDays === 30 ? ' active' : '') + '" data-review-days="30">近 30 天月报</button>' +
                 '</div>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-weekly-checkin">📋 30秒周检</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-share-card">🎴 战报卡片</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-print-report">🖨️ 打印/PDF月报</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-copy-period-report">复制文字战报</button>' +
@@ -1486,14 +1514,14 @@
           '<div class="card" id="adaptive-tdee-card">' +
             '<div class="card-header">' +
               '<div>' +
-                '<h3 class="card-title">⚖️ 动态热量校准引擎（反推真实 TDEE）</h3>' +
-                '<p class="card-sub">根据你近 28 天的实际摄入热量 + 体重趋势（1 kg 组织 ≈ 7700 kcal）动态反推真实消耗，比静态公式更贴合你的生活节奏</p>' +
+                '<h3 class="card-title">⚖️ 动态热量校准引擎（EWMA 趋势反推 TDEE）</h3>' +
+                '<p class="card-sub">依据近 28 天摄入与 EWMA 指数平滑体重趋势（1 kg ≈ 7700 kcal）动态反推，含置信度阻尼防水分波动误判</p>' +
               '</div>' +
               '<span class="badge ' + (adaptive.enoughData ? 'badge-primary' : '') + '">' + safeEscape(adaptive.statusLabel) + '</span>' +
             '</div>' +
             '<div class="grid grid-3" style="gap:10px;">' +
               '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">静态公式 TDEE</div><div class="fs-20 fw-700 tabular">' + adaptive.staticTdee + ' kcal</div></div>' +
-              '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">反推真实 TDEE</div><div class="fs-20 fw-700 tabular text-primary">' + adaptive.observedTdee + ' kcal</div><div class="fs-12 text-muted">样本：' + adaptive.intakeDays + '天饮食 / ' + adaptive.weightPoints + '次体重</div></div>' +
+              '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">反推真实 TDEE</div><div class="fs-20 fw-700 tabular text-primary">' + adaptive.observedTdee + ' kcal</div><div class="fs-12 text-muted">样本：' + adaptive.intakeDays + '天饮食 / ' + adaptive.weightPoints + '次体重' + (adaptive.confidenceScore ? (' · 置信 ' + adaptive.confidenceScore + '%') : '') + '</div></div>' +
               '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">当前应用校准值</div><div class="fs-20 fw-700 tabular">' + (adaptive.currentOffset >= 0 ? '+' : '') + adaptive.currentOffset + ' kcal</div><div class="fs-12 text-muted">推荐偏移：' + (adaptive.suggestedOffset >= 0 ? '+' : '') + adaptive.suggestedOffset + ' kcal</div></div>' +
             '</div>' +
             '<div class="fs-13 mt-3" style="line-height:1.6;">' + safeEscape(adaptive.recommendation) + '</div>' +
@@ -1511,6 +1539,9 @@
             : '') +
         '</div>';
     } else if (sub === 'recovery') {
+      const volMrvHtml = (g.FitCraftFP && g.FitCraftFP.computeEffectiveMuscleVolume && g.FitCraftFP.renderVolumeMrvCardHtml)
+        ? g.FitCraftFP.renderVolumeMrvCardHtml(g.FitCraftFP.computeEffectiveMuscleVolume(ctx.appState.workouts, ctx.EXERCISE_MAP, ctx.getLocalDateStr(), ctx.addDaysStr))
+        : '';
       bodyHtml =
         '<div class="split-layout">' +
           '<div class="card">' +
@@ -1548,7 +1579,8 @@
               '</ul>' +
             '</div>' +
           '</div>' +
-        '</div>';
+        '</div>' +
+        volMrvHtml;
     } else if (sub === 'habits') {
       const slotOrder = ['morning', 'pre_workout', 'post_workout', 'bedtime', 'anytime'];
       bodyHtml =

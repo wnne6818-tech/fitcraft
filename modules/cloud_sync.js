@@ -485,6 +485,10 @@
     // 6. Maps (newer wins per key)
     merged.groceryChecks = Object.assign({}, older.groceryChecks || {}, newer.groceryChecks || {});
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
+    merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
+    merged.checkinHistory = mergeArrayByKey(loc.checkinHistory, rem.checkinHistory, byDate, deletedIds, localTs, remoteTs)
+      .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
+      .slice(0, 24);
 
     merged.isDemoMode = Boolean(loc.isDemoMode && rem.isDemoMode);
     merged.updatedAt = Math.max(localTs, remoteTs, now);
@@ -942,10 +946,90 @@
       setStatus('idle', '');
     }
 
+    function isEncryptedPairingInput(raw) {
+      const s = String(raw || '').trim();
+      return s.indexOf('#sync_enc=') !== -1 || s.indexOf('FITCRAFT_SYNC_ENC:') === 0;
+    }
+
+    function bytesToB64Url(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function b64UrlToBytes(b64) {
+      let norm = String(b64 || '').replace(/-/g, '+').replace(/_/g, '/');
+      while (norm.length % 4) norm += '=';
+      const bin = atob(norm);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+
+    async function derivePinKey(pin, saltBytes) {
+      const subtle = (typeof g.crypto !== 'undefined' && g.crypto.subtle) ? g.crypto.subtle : null;
+      if (!subtle) throw new Error('当前环境不支持 WebCrypto 加密');
+      const enc = new TextEncoder();
+      const baseKey = await subtle.importKey('raw', enc.encode(String(pin || '')), 'PBKDF2', false, ['deriveKey']);
+      return subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 100000, hash: 'SHA-256' },
+        baseKey,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPairingPayload(token, gistId, pin) {
+      const cleanPin = String(pin || '').trim();
+      if (!/^\d{4,6}$/.test(cleanPin)) throw new Error('请输入 4–6 位数字 PIN 码');
+      const subtle = (typeof g.crypto !== 'undefined' && g.crypto.subtle) ? g.crypto.subtle : null;
+      if (!subtle) throw new Error('当前浏览器不支持原生 AES-GCM 加密');
+      const salt = g.crypto.getRandomValues(new Uint8Array(16));
+      const iv = g.crypto.getRandomValues(new Uint8Array(12));
+      const key = await derivePinKey(cleanPin, salt);
+      const plain = new TextEncoder().encode(JSON.stringify({ t: String(token || ''), g: String(gistId || '') }));
+      const ctBuf = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, plain);
+      const env = { v: 1, s: bytesToB64Url(salt), iv: bytesToB64Url(iv), ct: bytesToB64Url(new Uint8Array(ctBuf)) };
+      return 'FITCRAFT_SYNC_ENC:' + encodeBase64Url(JSON.stringify(env));
+    }
+
+    async function decryptPairingPayload(rawInput, pin) {
+      const text = String(rawInput || '').trim();
+      let encoded = '';
+      const hashIdx = text.indexOf('#sync_enc=');
+      if (hashIdx !== -1) encoded = text.slice(hashIdx + 10).split(/[&#\s]/)[0];
+      else if (text.indexOf('FITCRAFT_SYNC_ENC:') === 0) encoded = text.slice('FITCRAFT_SYNC_ENC:'.length).trim();
+      if (!encoded) throw new Error('加密配对码格式无效');
+      try {
+        const env = JSON.parse(decodeBase64Url(encoded));
+        const salt = b64UrlToBytes(env.s);
+        const iv = b64UrlToBytes(env.iv);
+        const ct = b64UrlToBytes(env.ct);
+        const key = await derivePinKey(String(pin || '').trim(), salt);
+        const plainBuf = await g.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+        const obj = JSON.parse(new TextDecoder().decode(plainBuf));
+        if (!obj || !obj.t) throw new Error('empty');
+        return { token: String(obj.t).trim(), gistId: String(obj.g || '').trim() };
+      } catch (e) {
+        throw new Error('PIN 码错误或加密配对码已损坏');
+      }
+    }
+
     function checkUrlPairingHash() {
       try {
         if (!window.location || !window.location.hash) return false;
         const h = window.location.hash;
+        if (h.indexOf('#sync_enc=') === 0) {
+          const encCode = 'FITCRAFT_SYNC_ENC:' + h.slice(10).split(/[&#\s]/)[0];
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(null, '', window.location.pathname + (window.location.search || ''));
+          }
+          if (typeof deps.onEncryptedPairingHash === 'function') {
+            deps.onEncryptedPairingHash(encCode);
+          }
+          return true;
+        }
         if (h.indexOf('#sync=') !== 0) return false;
         const parsed = parsePairingInput(h);
         if (window.history && typeof window.history.replaceState === 'function') {
@@ -1006,6 +1090,9 @@
       getStatusSummaryText: getStatusSummaryText,
       updateStatusUI: updateStatusUI,
       parsePairingInput: parsePairingInput,
+      isEncryptedPairingInput: isEncryptedPairingInput,
+      encryptPairingPayload: encryptPairingPayload,
+      decryptPairingPayload: decryptPairingPayload,
       buildPairingCode: buildPairingCode,
       buildPairingUrl: buildPairingUrl,
       recordDeletion: recordDeletion,

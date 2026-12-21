@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261223" />
+  <link rel="stylesheet" href="./styles.css?v=20261224" />
 </head>
 <body>
   <header class="app-header">
@@ -74,7 +74,8 @@
         <strong>当前为 7 天示例体验模式</strong>
         <span class="text-muted">（已内置体重曲线、4 次训练和饮食样本，方便您提前熟悉所有图表与功能）</span>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="btn btn-xs btn-secondary" id="btn-open-onboarding-banner">🚀 60秒快速建档</button>
         <button type="button" class="btn btn-xs btn-primary" id="btn-clear-demo">清空示例，开始我的真实记录</button>
       </div>
     </div>
@@ -183,14 +184,16 @@
 
   <div id="print-report-root" class="print-only-root"></div>
 
-  <script src="./data/exercises.js?v=20261223"></script>
-  <script src="./data/plans.js?v=20261223"></script>
-  <script src="./data/foods.js?v=20261223"></script>
-  <script src="./modules/insights.js?v=20261223"></script>
-  <script src="./modules/pro_features.js?v=20261223"></script>
-  <script src="./modules/cloud_sync.js?v=20261223"></script>
-  <script src="./modules/photo_ai.js?v=20261223"></script>
-  <script src="./modules/suite_upgrades.js?v=20261223"></script>
-  <script src="./app.js?v=20261223"></script>
+  <script src="./data/exercises.js?v=20261224"></script>
+  <script src="./data/plans.js?v=20261224"></script>
+  <script src="./data/foods.js?v=20261224"></script>
+  <script src="./modules/insights.js?v=20261224"></script>
+  <script src="./modules/pro_features.js?v=20261224"></script>
+  <script src="./modules/cloud_sync.js?v=20261224"></script>
+  <script src="./modules/photo_ai.js?v=20261224"></script>
+  <script src="./modules/suite_upgrades.js?v=20261224"></script>
+  <script src="./modules/charts.js?v=20261224"></script>
+  <script src="./modules/first_principles.js?v=20261224"></script>
+  <script src="./app.js?v=20261224"></script>
 </body>
 </html>

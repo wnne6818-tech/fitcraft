@@ -265,7 +265,7 @@
     );
   }
 
-  function renderCustomExerciseModalBody(customExercises, muscleLabels, equipLabels) {
+  function renderCustomExerciseModalBody(customExercises, muscleLabels, equipLabels, editingExId) {
     const mLabels = muscleLabels || { chest: '胸部', back: '背部', legs: '腿臀', shoulders: '肩部', arms: '手臂', core: '核心' };
     const eLabels = equipLabels || { machine: '固定器械', barbell: '杠铃', dumbbell: '哑铃', cable: '龙门架/绳索', smith: '史密斯架', bodyweight: '徒手自重' };
     const list = Array.isArray(customExercises) ? customExercises : [];
@@ -294,10 +294,35 @@
         (list.length
           ? '<div class="card" style="padding:12px;"><div class="fw-600 fs-13 mb-2">我的自定义动作 (' + list.length + '个)</div><div class="space-y-2">' +
               list.map(function (ex) {
+                if (editingExId && editingExId === ex.id) {
+                  return '<div class="space-y-2" style="padding:9px;background:var(--accent);border-radius:8px;border:1px solid var(--primary);">' +
+                    '<div class="grid grid-2 kpi-grid-2" style="gap:6px;">' +
+                      '<div class="form-group" style="grid-column:1/-1;"><label class="form-label" for="ce-edit-name">名称</label><input id="ce-edit-name" type="text" class="input input-sm" value="' + esc(ex.name) + '"/></div>' +
+                      '<div class="form-group"><label class="form-label" for="ce-edit-muscle">肌群</label><select id="ce-edit-muscle" class="select">' +
+                        ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'warmup', 'stretch'].map(function (mk) {
+                          return '<option value="' + mk + '"' + (ex.muscle === mk ? ' selected' : '') + '>' + esc(mLabels[mk] || mk) + '</option>';
+                        }).join('') +
+                      '</select></div>' +
+                      '<div class="form-group"><label class="form-label" for="ce-edit-equip">器械</label><select id="ce-edit-equip" class="select">' +
+                        ['machine', 'barbell', 'dumbbell', 'cable', 'smith', 'bodyweight'].map(function (ek) {
+                          return '<option value="' + ek + '"' + (ex.equipment === ek ? ' selected' : '') + '>' + esc(eLabels[ek] || ek) + '</option>';
+                        }).join('') +
+                      '</select></div>' +
+                      '<div class="form-group"><label class="form-label" for="ce-edit-sets">组数</label><input id="ce-edit-sets" type="number" min="1" max="10" class="input input-sm tabular" value="' + (Number(ex.defaultSets) || 3) + '"/></div>' +
+                      '<div class="form-group"><label class="form-label" for="ce-edit-reps">次数</label><input id="ce-edit-reps" type="text" class="input input-sm tabular" value="' + esc(ex.defaultReps || '10-12') + '"/></div>' +
+                      '<div class="form-group" style="grid-column:1/-1;"><label class="form-label" for="ce-edit-rest">休息(秒)</label><input id="ce-edit-rest" type="number" min="15" max="300" class="input input-sm tabular" value="' + (Number(ex.restSec) || 90) + '"/></div>' +
+                    '</div>' +
+                    '<div class="flex justify-end gap-1">' +
+                      '<button type="button" class="btn btn-xs btn-secondary" data-cancel-edit-ce="1">取消</button>' +
+                      '<button type="button" class="btn btn-xs btn-primary" data-save-edit-ce="' + esc(ex.id) + '">保存修改</button>' +
+                    '</div>' +
+                  '</div>';
+                }
                 return '<div class="flex items-center justify-between gap-2" style="padding:7px 9px;background:var(--secondary);border-radius:8px;">' +
                   '<div style="min-width:0;flex:1;"><div class="fs-13 fw-600">' + esc(ex.name) + '</div><div class="fs-12 text-muted">' + esc(mLabels[ex.muscle] || ex.muscle) + ' · ' + esc(eLabels[ex.equipment] || ex.equipment) + ' · ' + ex.defaultSets + '×' + esc(ex.defaultReps) + '</div></div>' +
                   '<div class="flex gap-1">' +
                     '<button type="button" class="btn btn-xs btn-primary" data-add-ex-workout="' + esc(ex.id) + '">练</button>' +
+                    '<button type="button" class="btn btn-xs btn-secondary" data-edit-custom-ex="' + esc(ex.id) + '">编辑</button>' +
                     '<button type="button" class="btn btn-xs btn-danger" data-del-custom-ex="' + esc(ex.id) + '">删</button>' +
                   '</div>' +
                 '</div>';
@@ -463,33 +488,51 @@
     let bankDeltaKcal = 0, bankLabel = '';
     const badges = [];
 
+    let weeklyNetKcal = 0;
+    let weeklyBalanced = false;
     if (cc && cc.enabled) {
-      let tier = 'med';
-      if (cc.mode === 'manual_week') {
-        tier = (cc.dayTypes && cc.dayTypes[weekdayIdx]) || 'med';
-      } else {
-        const dayObj = planObj && planObj.days && planObj.days[weekdayIdx];
-        if (!dayObj || dayObj.isRest) tier = 'low';
-        else if (/腿|下肢|臀|硬拉|深蹲|leg|lower/i.test(String(dayObj.title || ''))) tier = 'high';
-        else tier = 'med';
+      const getTierForIdx = function (dIdx) {
+        if (cc.mode === 'manual_week') {
+          return (cc.dayTypes && cc.dayTypes[dIdx]) || 'med';
+        }
+        const dy = planObj && planObj.days && planObj.days[dIdx];
+        if (!dy || dy.isRest) return 'low';
+        if (/腿|下肢|臀|硬拉|深蹲|leg|lower/i.test(String(dy.title || ''))) return 'high';
+        return 'med';
+      };
+      let highCount = 0, lowCount = 0;
+      for (let i = 0; i < 7; i++) {
+        const ti = getTierForIdx(i);
+        if (ti === 'high') highCount++;
+        else if (ti === 'low') lowCount++;
       }
+      const highDelta = Math.abs(Number(cc.highCarbDeltaKcal) || 250);
+      let lowDelta = -Math.abs(Number(cc.lowCarbDeltaKcal) || 200);
+      if (cc.conserveWeekly !== false && highCount > 0 && lowCount > 0) {
+        lowDelta = -clamp(Math.round((highCount * highDelta) / lowCount), 50, 450);
+        weeklyBalanced = true;
+      }
+      weeklyNetKcal = highCount * highDelta + lowCount * lowDelta;
+
+      const tier = getTierForIdx(weekdayIdx);
       carbTier = tier;
       if (tier === 'high') {
-        const d = Number(cc.highCarbDeltaKcal) || 250;
-        kcalDelta += d;
-        carbDeltaG += Math.round(d / 4);
-        carbLabel = '高碳日 +' + d + ' kcal';
+        kcalDelta += highDelta;
+        carbDeltaG += Math.round(highDelta / 4);
+        carbLabel = '高碳日 +' + highDelta + ' kcal';
         badges.push('🍚 ' + carbLabel);
       } else if (tier === 'low') {
-        const d = Number(cc.lowCarbDeltaKcal) || -200;
-        kcalDelta += d;
-        carbDeltaG += Math.round((d * 0.8) / 4);
-        fatDeltaG += Math.round((d * 0.2) / 9);
-        carbLabel = '低碳日 ' + d + ' kcal';
+        kcalDelta += lowDelta;
+        carbDeltaG += Math.round((lowDelta * 0.8) / 4);
+        fatDeltaG += Math.round((lowDelta * 0.2) / 9);
+        carbLabel = '低碳日 ' + lowDelta + ' kcal';
         badges.push('🥦 ' + carbLabel);
       } else {
         carbLabel = '中碳日 ±0 kcal';
         badges.push('⚖️ ' + carbLabel);
+      }
+      if (weeklyBalanced) {
+        badges.push('周守恒净差 ' + (weeklyNetKcal >= 0 ? '+' : '') + weeklyNetKcal);
       }
     }
 
@@ -525,6 +568,8 @@
       carbLabel: carbLabel,
       bankDeltaKcal: bankDeltaKcal,
       bankLabel: bankLabel,
+      weeklyNetKcal: weeklyNetKcal,
+      weeklyBalanced: weeklyBalanced,
       badges: badges
     };
   }
@@ -539,7 +584,7 @@
         '<div class="card-header">' +
           '<div>' +
             '<h3 class="card-title">🔄 碳水循环 &amp; 周热量银行（聚餐不破戒）</h3>' +
-            '<p class="card-sub">按训练部位切换高/中/低碳日，或将周末聚餐预算平摊到工作日微扣，保持周总赤字不变</p>' +
+            '<p class="card-sub">全站唯一碳循环引擎：自动按周热量守恒配平高/低碳日，或将周末聚餐预算平摊至工作日微扣</p>' +
           '</div>' +
           (todayAdj && todayAdj.badges && todayAdj.badges.length
             ? '<div class="flex flex-wrap gap-1">' + todayAdj.badges.map(function (b) { return '<span class="badge badge-primary">' + esc(b) + '</span>'; }).join('') + '</div>'
@@ -547,16 +592,19 @@
         '</div>' +
         '<div class="grid grid-2" style="gap:12px;">' +
           '<div class="card" style="background:var(--secondary);padding:12px;">' +
-            '<label class="flex items-center gap-2 fw-600 fs-13" style="cursor:pointer;">' +
-              '<input id="cc-enabled" type="checkbox"' + (cc.enabled ? ' checked' : '') + '/> 启用碳水循环' +
-            '</label>' +
+            '<div class="flex flex-wrap items-center justify-between gap-1">' +
+              '<label class="flex items-center gap-2 fw-600 fs-13" style="cursor:pointer;">' +
+                '<input id="cc-enabled" type="checkbox"' + (cc.enabled ? ' checked' : '') + '/> 启用碳水循环' +
+              '</label>' +
+              (todayAdj && todayAdj.weeklyBalanced ? '<span class="badge badge-success">周热量守恒已自动配平</span>' : '') +
+            '</div>' +
             '<div class="grid grid-3 kpi-grid-2 mt-2" style="gap:8px;">' +
               '<div class="form-group"><label class="form-label" for="cc-mode">分配模式</label><select id="cc-mode" class="select">' +
                 '<option value="train_split"' + (cc.mode !== 'manual_week' ? ' selected' : '') + '>自动(练腿高/休低)</option>' +
                 '<option value="manual_week"' + (cc.mode === 'manual_week' ? ' selected' : '') + '>按周一~日手动</option>' +
               '</select></div>' +
               '<div class="form-group"><label class="form-label" for="cc-high-delta">高碳增量(kcal)</label><input id="cc-high-delta" type="number" inputmode="numeric" step="50" class="input input-sm tabular" value="' + (Number(cc.highCarbDeltaKcal) || 250) + '"/></div>' +
-              '<div class="form-group"><label class="form-label" for="cc-low-delta">低碳扣减(kcal)</label><input id="cc-low-delta" type="number" inputmode="numeric" step="50" class="input input-sm tabular" value="' + (Number(cc.lowCarbDeltaKcal) || -200) + '"/></div>' +
+              '<div class="form-group"><label class="form-label" for="cc-low-delta">低碳参考(kcal)</label><input id="cc-low-delta" type="number" inputmode="numeric" step="50" class="input input-sm tabular" value="' + (Number(cc.lowCarbDeltaKcal) || -200) + '"/></div>' +
             '</div>' +
             '<div class="pill-row pill-wrap mt-2" style="gap:5px;">' +
               DAY_NAMES.map(function (dn, idx) {
@@ -814,8 +862,15 @@
     const doneProg = Math.abs(curW - startW);
     const progPct = (!wantCut && !wantBulk) ? 100 : (totalNeeded > 0.1 ? clamp(Math.round((doneProg / totalNeeded) * 100), 0, 100) : 0);
 
+    // Cross-check waist circumference to avoid mislabeling body recomp as a plateau
+    const waistLogs = recent.filter(function (b) { return Number(b.waist) > 30; });
+    const waistDelta = waistLogs.length >= 2
+      ? round1(Number(waistLogs[waistLogs.length - 1].waist) - Number(waistLogs[0].waist))
+      : null;
+
     const movingRightWay = (wantCut && weeklyRateKg < -0.05) || (wantBulk && weeklyRateKg > 0.05);
-    const isPlateau = (wantCut || wantBulk) && recent.length >= 4 && spanDays >= 10 && Math.abs(weeklyRateKg) < 0.1 && Math.abs(diffKg) >= 1.2;
+    const isRecomp = wantCut && Math.abs(weeklyRateKg) < 0.1 && waistDelta !== null && waistDelta <= -1.0;
+    const isPlateau = !isRecomp && (wantCut || wantBulk) && recent.length >= 4 && spanDays >= 10 && Math.abs(weeklyRateKg) < 0.1 && Math.abs(diffKg) >= 1.2;
 
     let etaText = '已达成目标体重';
     let etaDays = 0;
@@ -837,28 +892,35 @@
       wantCut: wantCut,
       wantBulk: wantBulk,
       weeklyRateKg: weeklyRateKg,
+      waistDelta: waistDelta,
+      isRecomp: isRecomp,
       spanDays: spanDays,
       sampleCount: recent.length,
       progPct: progPct,
       etaText: etaText,
       etaDays: etaDays,
       isPlateau: isPlateau,
-      adaptiveOffset: adaptive ? adaptive.currentOffset : (Number(profile.tdeeOffset) || 0)
+      adaptiveOffset: adaptive ? adaptive.currentOffset : (Number(profile.adaptiveKcalOffset) || 0)
     };
   }
 
   function renderGoalForecastCardHtml(fc) {
     if (!fc) return '';
     const paceLabel = fc.weeklyRateKg === 0 ? '持平' : ((fc.weeklyRateKg > 0 ? '+' : '') + fc.weeklyRateKg + ' kg/周');
+    const badgeCls = fc.isRecomp ? 'badge-success' : (fc.isPlateau ? 'badge-warning' : 'badge-success');
+    const badgeTxt = fc.isRecomp ? '✨ 黄金重组期' : (fc.isPlateau ? '疑似平台期' : (fc.diffKg === 0 ? '已达标' : '推进中'));
     return (
       '<div class="card" id="goal-forecast-card">' +
         '<div class="card-header">' +
           '<div>' +
             '<h3 class="card-title">📈 目标体重达标预测 &amp; 平台期破局助手</h3>' +
-            '<p class="card-sub">依据近 ' + fc.spanDays + ' 天（' + fc.sampleCount + ' 次）体重线性趋势自动推演达标日</p>' +
+            '<p class="card-sub">依据近 ' + fc.spanDays + ' 天（' + fc.sampleCount + ' 次）体重线性趋势与腰围交叉校验' + (fc.waistDelta !== null ? (' · 腰围变化 ' + (fc.waistDelta > 0 ? '+' : '') + fc.waistDelta + ' cm') : '') + '</p>' +
           '</div>' +
-          '<span class="badge ' + (fc.isPlateau ? 'badge-warning' : 'badge-success') + '">' + (fc.isPlateau ? '疑似平台期' : (fc.diffKg === 0 ? '已达标' : '推进中')) + '</span>' +
+          '<span class="badge ' + badgeCls + '">' + badgeTxt + '</span>' +
         '</div>' +
+        (fc.isRecomp
+          ? '<div class="mb-3" style="padding:10px 12px;border-radius:8px;background:var(--accent);border:1px solid var(--success);font-size:12px;">✨ <strong>黄金重组期（非平台期）：</strong>体重稳住但腰围缩小 ' + Math.abs(fc.waistDelta) + ' cm，说明你正在同步减脂增肌，<strong>无需削减热量</strong>！</div>'
+          : '') +
         '<div class="grid grid-3 kpi-grid-2" style="gap:10px;">' +
           '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">当前 → 目标体重</div><div class="fs-20 fw-700 tabular">' + fc.curW + ' → ' + fc.targetW + ' kg</div><div class="fs-12 text-muted tabular">还差 ' + Math.abs(fc.diffKg) + ' kg</div></div>' +
           '<div style="padding:10px 12px;border-radius:8px;background:var(--secondary);"><div class="fs-12 text-muted">近期周均速率</div><div class="fs-20 fw-700 tabular text-primary">' + paceLabel + '</div><div class="fs-12 text-muted">减脂理想 0.3~0.7 kg/周</div></div>' +
@@ -869,7 +931,7 @@
           '<div class="progress-track"><div class="progress-fill" style="width:' + fc.progPct + '%;background:var(--primary);"></div></div>' +
         '</div>' +
         '<div class="mt-3 p-2" style="background:var(--secondary);border-radius:10px;padding:10px 12px;">' +
-          '<div class="fw-600 fs-13 mb-2">' + (fc.isPlateau ? '⚠️ 检测到体重已停滞 ≥10 天，点击一键执行破局策略：' : '💡 备选调整工具（遇平台期可一键应用）：') + '</div>' +
+          '<div class="fw-600 fs-13 mb-2">' + (fc.isPlateau ? '⚠️ 检测到体重已停滞 ≥10 天且腰围未明显缩小，点击一键破局（写入真实热量校准偏移）：' : '💡 备选调整工具（修改后立即生效至每日热量预算）：') + '</div>' +
           '<div class="flex flex-wrap gap-2">' +
             '<button type="button" class="btn btn-xs btn-primary" id="btn-plateau-kcal">' + (fc.wantBulk ? '每日 +150 kcal 推高盈余' : '每日 -150 kcal 微调缺口') + '</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-plateau-steps">+ 添加「日增 2000 步」微习惯</button>' +
