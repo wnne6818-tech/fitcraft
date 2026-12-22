@@ -75,6 +75,9 @@
     if (typeof st.lastCheckinDate !== 'string') st.lastCheckinDate = '';
     if (!Array.isArray(st.checkinHistory)) st.checkinHistory = [];
     st.onboardingDone = Boolean(st.onboardingDone);
+    if (st.strengthCalib && (typeof st.strengthCalib !== 'object' || !st.strengthCalib.exerciseId || !(Number(st.strengthCalib.est1RM) > 0))) {
+      st.strengthCalib = null;
+    }
     return st;
   }
 
@@ -935,6 +938,64 @@
     );
   }
 
+
+  // ==================================================================
+  // 13. 1RM Calibration Card Status & Output Helpers
+  // ==================================================================
+  function renderRmCalibStatusHtml(strengthCalib, EXERCISE_MAP) {
+    const sc = strengthCalib && Number(strengthCalib.est1RM) > 0 ? strengthCalib : null;
+    if (!sc) return '<span class="fs-12 text-muted">当前方案默认按体重/体脂与评估推算；修改上方数值即自动联动</span>';
+    const ex = EXERCISE_MAP && EXERCISE_MAP[sc.exerciseId];
+    const nm = ex ? ex.name.split('（')[0] : sc.exerciseId;
+    return '<span class="badge badge-success">✅ 已联动方案与打卡：' + esc(nm) + ' 1RM ≈ ' + sc.est1RM + 'kg</span>' +
+      '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-rm-calib">恢复按体重推算</button>';
+  }
+
+  function render1RMOutputHtml(weight, reps, CalcEngine) {
+    const res = CalcEngine.estimate1RM(weight, reps);
+    const pcts = [
+      { p: 95, reps: '2次', label: '最大力量峰值' },
+      { p: 85, reps: '5-6次', label: '复合力量增长' },
+      { p: 75, reps: '8-10次', label: '黄金肌肥大区间' },
+      { p: 65, reps: '12-15次', label: '代谢泵感/耐力' }
+    ];
+    return (
+      '<div class="flex items-center justify-between p-2 mb-2" style="background:var(--secondary);padding:10px 12px;border-radius:8px;">' +
+        '<div><div class="fs-12 text-muted">综合预估 1RM（Epley &amp; Brzycki/Lombardi 均值）</div><div class="fs-20 fw-700 text-primary tabular">' + res.avg + ' kg</div></div>' +
+        '<div class="fs-12 text-muted tabular">Epley: ' + res.epley + 'kg · Brzycki: ' + res.brzycki + 'kg</div>' +
+      '</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>强度</th><th>参考重量</th><th>推荐次数</th><th>训练侧重</th></tr></thead><tbody>' +
+        pcts.map(function (row) {
+          const wt = round1(res.avg * row.p / 100);
+          return '<tr><td class="tabular fw-600">' + row.p + '%</td><td class="tabular">' + wt + ' kg</td><td>' + row.reps + '</td><td class="text-muted">' + row.label + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>'
+    );
+  }
+
+
+  function renderRmEstimatorCardHtml(strengthCalib, uiState, allExercises, EXERCISE_MAP) {
+    const sc = strengthCalib && Number(strengthCalib.est1RM) > 0 ? strengthCalib : null;
+    const rmExId = (sc && sc.exerciseId) || uiState.rmExerciseId || 'barbell_bench_press';
+    const rmW = sc ? sc.weight : uiState.rmWeight;
+    const rmR = sc ? sc.reps : uiState.rmReps;
+    const weightedEx = (allExercises || []).filter(function (e) { return e.equipment !== 'bodyweight' && e.equipment !== 'cardio_eq' && e.muscle !== 'cardio' && e.muscle !== 'warmup' && e.muscle !== 'stretch'; });
+    return '<div class="card">' +
+      '<div class="card-header">' +
+        '<div><h3 class="card-title">1RM 最大力量与训练配重推算器</h3><p class="card-sub">修改数值后将实时联动「方案推荐」与未完成组配重</p></div>' +
+      '</div>' +
+      '<div class="form-group mb-2"><label class="form-label" for="rm-ex-select">基准动作（修改下方重量/次数将实时联动方案与训练配重）</label><select id="rm-ex-select" class="select">' +
+        weightedEx.map(function (ex) { return '<option value="' + esc(ex.id) + '"' + (ex.id === rmExId ? ' selected' : '') + '>' + esc(ex.name) + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="grid grid-2 kpi-grid-2" style="gap:10px">' +
+        '<div class="form-group"><label class="form-label" for="rm-weight">完成重量 (kg)</label><input id="rm-weight" type="number" min="2" max="400" step="2.5" value="' + esc(rmW) + '" class="input tabular"/></div>' +
+        '<div class="form-group"><label class="form-label" for="rm-reps">完成次数 (1-20次)</label><input id="rm-reps" type="number" min="1" max="20" step="1" value="' + esc(rmR) + '" class="input tabular"/></div>' +
+      '</div>' +
+      '<div class="flex flex-wrap items-center justify-between gap-2 mt-2" id="rm-calib-status">' + renderRmCalibStatusHtml(sc, EXERCISE_MAP) + '</div>' +
+      '<div id="rm-output" class="mt-3"></div>' +
+    '</div>';
+  }
+
   g.FitCraftFP = {
     OIL_MODIFIERS: OIL_MODIFIERS,
     VOLUME_LANDMARKS: VOLUME_LANDMARKS,
@@ -958,6 +1019,9 @@
     renderWeeklyCheckinModalBody: renderWeeklyCheckinModalBody,
     renderExerciseNoteModalBody: renderExerciseNoteModalBody,
     LocalSnapshotStore: LocalSnapshotStore,
-    renderSnapshotsCardHtml: renderSnapshotsCardHtml
+    renderSnapshotsCardHtml: renderSnapshotsCardHtml,
+    renderRmCalibStatusHtml: renderRmCalibStatusHtml,
+    render1RMOutputHtml: render1RMOutputHtml,
+    renderRmEstimatorCardHtml: renderRmEstimatorCardHtml
   };
 })(typeof window !== 'undefined' ? window : globalThis);

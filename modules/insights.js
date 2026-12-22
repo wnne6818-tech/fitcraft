@@ -1855,6 +1855,17 @@
       muscleScoreMap[m.id] = m.score;
     });
 
+    const rawCalib = appState.strengthCalib;
+    const strengthCalib = (rawCalib && rawCalib.exerciseId && Number(rawCalib.est1RM) > 0)
+      ? {
+          exerciseId: String(rawCalib.exerciseId),
+          weight: Number(rawCalib.weight) || 0,
+          reps: Number(rawCalib.reps) || 1,
+          est1RM: safeRound1(Number(rawCalib.est1RM)),
+          updatedAt: Number(rawCalib.updatedAt) || 0
+        }
+      : null;
+
     const summaryParts = [
       '体重 ' + weightKg + 'kg',
       gender === 'female' ? '女性' : '男性',
@@ -1862,9 +1873,11 @@
       lvlInfo.label + '水平',
       '准备度 ' + readinessInfo.readiness + '分'
     ];
+    if (strengthCalib) summaryParts.push('1RM基准 ' + strengthCalib.est1RM + 'kg');
 
     return {
       weightKg: weightKg,
+      strengthCalib: strengthCalib,
       effWeight: safeRound1(effWeight),
       gender: gender,
       heightCm: heightCm,
@@ -1931,11 +1944,38 @@
     const genderFactor = prof.bodyRegion === 'lower' ? aCtx.genderLowerFactor : aCtx.genderUpperFactor;
     const assess1RM = aCtx.effWeight * prof.ratio1RM * genderFactor * aCtx.levelFactor * aCtx.ageFactor * aCtx.goalFactor;
 
+    const calib = (options.preferCalib !== false && aCtx.strengthCalib && aCtx.strengthCalib.est1RM > 0)
+      ? aCtx.strengthCalib
+      : null;
+    let calib1RM = 0;
+    let calibRefName = '';
+    if (calib) {
+      const refEx = EXERCISE_MAP[calib.exerciseId];
+      const refProf = getExerciseWeightProfile(refEx);
+      calibRefName = refEx ? refEx.name.split('（')[0] : calib.exerciseId;
+      if (calib.exerciseId === exerciseId) {
+        calib1RM = calib.est1RM;
+      } else if (!refProf.isBodyweight && refProf.ratio1RM > 0) {
+        const refGenderF = refProf.bodyRegion === 'lower' ? aCtx.genderLowerFactor : aCtx.genderUpperFactor;
+        const refAssess1RM = Math.max(1, aCtx.effWeight * refProf.ratio1RM * refGenderF * aCtx.levelFactor * aCtx.ageFactor * aCtx.goalFactor);
+        const rawScale = safeClamp(calib.est1RM / refAssess1RM, 0.4, 2.5);
+        const effScale = (prof.bodyRegion === refProf.bodyRegion) ? rawScale : (1 + (rawScale - 1) * 0.6);
+        calib1RM = assess1RM * effScale;
+      }
+    }
+
     const realBest1RM = (options.preferHistory !== false && ctx.CalcEngine)
       ? getRealPersonalBest1RM(ctx.appState, exerciseId, ctx.CalcEngine)
       : 0;
-    const base1RM = realBest1RM > 0 ? realBest1RM : assess1RM;
-    const source = realBest1RM > 0 ? 'history' : 'assessment';
+    let base1RM = assess1RM;
+    let source = 'assessment';
+    if (calib1RM > 0) {
+      base1RM = calib1RM;
+      source = 'calibrated';
+    } else if (realBest1RM > 0) {
+      base1RM = realBest1RM;
+      source = 'history';
+    }
 
     const modifiers = [];
 
@@ -2022,7 +2062,9 @@
     const weight = roundToGymIncrement(base1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
     const assessmentWeight = roundToGymIncrement(assess1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
 
-    const basisLabel = source === 'history' ? '历史1RM校准' : (aCtx.weightKg + 'kg·' + aCtx.levelLabel);
+    const basisLabel = source === 'calibrated'
+      ? ('1RM联动(' + calibRefName + ' ' + calib.est1RM + 'kg)')
+      : (source === 'history' ? '历史1RM校准' : (aCtx.weightKg + 'kg·' + aCtx.levelLabel));
     const summary = basisLabel + ' · ' + reps + '次@RPE' + rpe + (modifiers.length ? (' · ' + modifiers.join(' / ')) : '');
 
     return {
