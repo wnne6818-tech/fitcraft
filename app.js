@@ -976,7 +976,7 @@
         onEncryptedPairingHash: function (encCode) {
           uiState.pendingEncPairing = encCode;
           openCloudSyncModal();
-          showToast('检测到 PIN 加密配对链接，请输入 4–6 位 PIN 解锁');
+          showToast(CloudSync.getConfig().enabled ? '当前已连接云同步，如需切换请先断开后再解锁新配对链接' : '检测到 PIN 加密配对链接，请输入 4–6 位 PIN 解锁');
         }
       }) : {
         getConfig: function () { return { enabled: false }; },
@@ -5537,7 +5537,7 @@
           activeSectionHtml =
             '<div class="card">' +
               '<div class="card-header">' +
-                '<div style="flex:1;min-width:200px">' +
+                '<div style="flex:1;min-width:0">' +
                   '<input id="active-workout-title" type="text" class="input fw-600" value="' + escapeHtml(aw.title) + '" style="max-width:340px;"/>' +
                   '<div id="aw-live-stats" class="fs-12 text-muted mt-1 tabular">进行中 · 已耗时 ' + elapsedMin + ' 分钟 · 有效组 ' + doneSetsCount + ' 组' + (doneWarmupCount > 0 ? (' (+' + doneWarmupCount + '热身)') : '') + ' · 总容量 ' + totalVol + ' kg <button type="button" class="term-help-btn" data-open-term="volume" title="查看训练容量说明">?</button> · 估算消耗 ' + estKcal + ' kcal</div>' +
                   (totalSetsAll > 0
@@ -5623,10 +5623,10 @@
                       return (
                         '<div id="aw-ex-card-' + exIdx + '" class="card" style="background:var(--secondary);padding:12px;">' +
                           '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
-                            '<div style="flex:1;min-width:200px;">' +
+                            '<div style="flex:1;min-width:0;">' +
                               (ssLabel ? '<span class="superset-badge" style="margin-right:6px;">超级组 ' + escapeHtml(ssLabel) + '</span>' : '') +
                               '<button type="button" class="btn btn-xs btn-secondary fw-600" data-open-ex="' + ex.id + '">' + (exIdx + 1) + '. ' + escapeHtml(ex.name) + '</button>' +
-                              (exNoteTxt ? ' <span class="badge badge-primary" style="font-size:10px;margin-left:4px;">🏷 ' + escapeHtml(exNoteTxt) + '</span>' : '') +
+                              (exNoteTxt ? '<div class="fs-12 text-primary mt-1" style="overflow-wrap:anywhere;">🏷 ' + escapeHtml(exNoteTxt) + '</div>' : '') +
                               '<span class="fs-12 text-muted" style="margin-left:8px;">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
                               (lastPerf
                                 ? '<div class="ghost-perf-bar">' +
@@ -7892,6 +7892,8 @@
         }
         if (target.id === 'btn-cloud-disconnect') {
           CloudSync.disconnect();
+          uiState.encPairingUrl = '';
+          uiState.pendingEncPairing = '';
           showToast('已断开本机云同步（本机与云端数据均已保留）');
           document.getElementById('modal-body').innerHTML = renderCloudSyncModalBody();
           if (uiState.activeTab === 'body') renderApp();
@@ -8924,6 +8926,7 @@
         if (target.hasAttribute('data-select-food')) {
           const fid = target.getAttribute('data-select-food');
           uiState.selectedFoodId = fid;
+          uiState.selectedFoodOil = 'clean';
           const fd = findFoodById(fid);
           if (fd && fd.portions && fd.portions.length) uiState.selectedFoodGrams = fd.portions[0].grams;
           else uiState.selectedFoodGrams = 100;
@@ -9133,6 +9136,7 @@
             newEntry.oilF = oilMod.f;
           }
           appState.nutritionLogs[dStr].push(newEntry);
+          uiState.selectedFoodOil = 'clean';
           persistState();
           renderApp();
           showToast('已记录：' + food.name + ' ' + uiState.selectedFoodGrams + 'g' + (oilMod.kcal > 0 ? ('（含' + (oilMod.short || '油') + ' +' + oilMod.kcal + 'kcal）') : ''));

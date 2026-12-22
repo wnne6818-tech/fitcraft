@@ -78,12 +78,12 @@
         const h = Math.max(2, padT + innerH - y);
         const fill = hrs >= tgt - 0.1 ? 'var(--success)' : (hrs >= 6.5 ? 'var(--warning)' : 'var(--danger)');
         bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="' + fill + '" fill-opacity="0.88"><title>' +
-          escapeHtml(r.date) + '：' + hrs + 'h（' + (r.bedtime || '--') + '→' + (r.wakeTime || '--') + '，质量 ' + (r.quality || 3) + '/5★）</title></rect>';
+          escapeHtml(r.date) + '：' + hrs + 'h（' + escapeHtml(r.bedtime || '--') + '→' + escapeHtml(r.wakeTime || '--') + '，质量 ' + (r.quality || 3) + '/5★）</title></rect>';
         if (recent.length <= 10 || idx % 2 === 0 || idx === recent.length - 1) {
           bars += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + Math.max(14, y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">' + hrs + '</text>';
         }
         if (recent.length <= 8 || idx % 2 === 0 || idx === recent.length - 1) {
-          bars += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + r.date.slice(5) + '</text>';
+          bars += '<text x="' + (x + barW / 2).toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + escapeHtml(String(r.date || '').slice(5)) + '</text>';
         }
       });
 
@@ -128,7 +128,9 @@
       const recent = sorted.slice(-21);
       const trendAll = (CalcEngine && CalcEngine.ewmaTrend)
         ? CalcEngine.ewmaTrend(sorted, 0.2).slice(-recent.length)
-        : CalcEngine.movingAverage(sorted, 7).slice(-recent.length);
+        : ((CalcEngine && CalcEngine.movingAverage)
+            ? CalcEngine.movingAverage(sorted, 7).slice(-recent.length)
+            : sorted.slice(-recent.length).map(function (pt) { return { date: pt.date, avg: pt.weight }; }));
       const values = recent.map(function (x) { return x.weight; });
       if (targetWeight) values.push(Number(targetWeight));
       const minV = Math.floor(Math.min.apply(null, values) - 1);
@@ -182,9 +184,9 @@
         const x = xFor(idx);
         const y = yFor(pt.weight);
         const trVal = trendAll[idx] ? trendAll[idx].avg : pt.weight;
-        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="var(--chart-2)" stroke="var(--card)" stroke-width="1.5" class="weight-pt" data-date="' + escapeHtml(pt.date) + '" data-weight="' + pt.weight + '" data-ma="' + trVal + '"><title>' + pt.date + '：原始 ' + pt.weight + 'kg（EWMA 趋势 ' + trVal + 'kg）</title></circle>';
+        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="4.5" fill="var(--chart-2)" stroke="var(--card)" stroke-width="1.5" class="weight-pt" data-date="' + escapeHtml(pt.date) + '" data-weight="' + pt.weight + '" data-ma="' + trVal + '"><title>' + escapeHtml(pt.date) + '：原始 ' + pt.weight + 'kg（EWMA 趋势 ' + trVal + 'kg）</title></circle>';
         if (idx % step === 0 || idx === recent.length - 1) {
-          xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + pt.date.slice(5) + '</text>';
+          xLabels += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + escapeHtml(String(pt.date || '').slice(5)) + '</text>';
         }
       });
 
@@ -230,11 +232,11 @@
           else if (diff > 180) color = 'var(--error)';
           else color = 'var(--warning)';
         }
-        bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="' + color + '"><title>' + it.date + '：' + it.kcal + ' kcal</title></rect>';
+        bars += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + h.toFixed(1) + '" rx="5" fill="' + color + '"><title>' + escapeHtml(it.date) + '：' + it.kcal + ' kcal</title></rect>';
         if (it.kcal > 0) {
           bars += '<text x="' + cx.toFixed(1) + '" y="' + Math.max(padT + 10, y - 5).toFixed(1) + '" text-anchor="middle" fill="var(--foreground)" font-size="12">' + it.kcal + '</text>';
         }
-        bars += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + it.date.slice(5) + '</text>';
+        bars += '<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + escapeHtml(String(it.date || '').slice(5)) + '</text>';
       });
 
       return '<svg class="svg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="近7天热量摄入柱状图">' +
@@ -486,7 +488,7 @@
             const rp = Number(s.reps) || 0;
             const est = (CalcEngine && CalcEngine.estimateEffective1RM)
               ? CalcEngine.estimateEffective1RM(wt, rp, exMeta, bodyWeightKg).avg
-              : CalcEngine.estimate1RM(wt, rp).avg;
+              : ((CalcEngine && CalcEngine.estimate1RM) ? CalcEngine.estimate1RM(wt, rp).avg : wt);
             if (wt > maxWt) maxWt = wt;
             if (est > max1RM) max1RM = est;
           });
@@ -520,9 +522,9 @@
         const y2 = yFor(pt.weight);
         p1 += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y1.toFixed(1) + ' ';
         p2 += (idx === 0 ? 'M' : 'L') + x.toFixed(1) + ' ' + y2.toFixed(1) + ' ';
-        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="4.5" fill="var(--primary)"><title>' + pt.date + (isBw ? ' 折算总负荷1RM: ' : ' 预估1RM: ') + pt.e1rm + 'kg</title></circle>';
-        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="4" fill="var(--chart-2)"><title>' + pt.date + (isBw ? ' 附加负重: ' : ' 最大重量: ') + pt.weight + 'kg</title></circle>';
-        xlabs += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + pt.date.slice(5) + '</text>';
+        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y1.toFixed(1) + '" r="4.5" fill="var(--primary)"><title>' + escapeHtml(pt.date) + (isBw ? ' 折算总负荷1RM: ' : ' 预估1RM: ') + pt.e1rm + 'kg</title></circle>';
+        dots += '<circle cx="' + x.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="4" fill="var(--chart-2)"><title>' + escapeHtml(pt.date) + (isBw ? ' 附加负重: ' : ' 最大重量: ') + pt.weight + 'kg</title></circle>';
+        xlabs += '<text x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">' + escapeHtml(String(pt.date || '').slice(5)) + '</text>';
       });
       return '<svg class="svg-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="力量进步曲线">' +
         grid +

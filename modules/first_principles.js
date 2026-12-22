@@ -156,7 +156,10 @@
 
     let weeklyBudget = 0;
     let consumedSoFar = 0;
-    let plannedSoFar = 0;
+    let pastLoggedIntake = 0;
+    let pastLoggedTarget = 0;
+    let remainingTargetTotal = 0;
+    let todayIntake = 0;
     let loggedDays = 0;
     let remainingDays = 0;
     const days = [];
@@ -166,22 +169,32 @@
       const t = getTgt ? getTgt(ds) : { targetCalories: 2000 };
       const sum = getSum ? getSum(ds) : { kcal: 0 };
       const tgtK = Number(t.targetCalories) || 2000;
-      const inK = Number(sum.kcal) || 0;
+      const inK = Math.max(0, Number(sum.kcal) || 0);
       weeklyBudget += tgtK;
-      if (inK > 0) {
-        consumedSoFar += inK;
-        plannedSoFar += tgtK;
-        loggedDays += 1;
-      } else if (ds >= today) {
+      consumedSoFar += inK;
+      if (ds < today) {
+        if (inK > 0) {
+          pastLoggedIntake += inK;
+          pastLoggedTarget += tgtK;
+          loggedDays += 1;
+        }
+      } else if (ds === today) {
+        todayIntake = inK;
+        remainingTargetTotal += tgtK;
+        remainingDays += 1;
+      } else {
+        remainingTargetTotal += tgtK;
         remainingDays += 1;
       }
       days.push({ date: ds, idx: i, target: tgtK, intake: inK, isToday: ds === today, isPast: ds < today });
     }
 
     const effRemDays = Math.max(1, remainingDays);
-    const remainingBudget = Math.max(0, weeklyBudget - consumedSoFar);
-    const varianceFromPlan = loggedDays > 0 ? Math.round(consumedSoFar - plannedSoFar) : 0;
-    const suggestedDailyKcal = remainingDays > 0 ? Math.round(remainingBudget / effRemDays) : Math.round(weeklyBudget / 7);
+    const varianceFromPlan = loggedDays > 0 ? Math.round(pastLoggedIntake - pastLoggedTarget) : 0;
+    const remainingBudget = Math.max(0, Math.round(remainingTargetTotal - todayIntake - varianceFromPlan));
+    const suggestedDailyKcal = remainingDays > 0
+      ? Math.max(0, Math.round((remainingTargetTotal - varianceFromPlan) / effRemDays))
+      : Math.round(weeklyBudget / 7);
     const pctUsed = clamp(Math.round((consumedSoFar / Math.max(1, weeklyBudget)) * 100), 0, 130);
 
     let advice = '本周刚起步，按每日预算平稳执行即可。';
@@ -523,7 +536,7 @@
               (ssLabels[focusExIdx] ? '<span class="superset-badge">超级组 ' + esc(ssLabels[focusExIdx]) + '</span>' : '') +
               '<h3 class="card-title">' + (focusExIdx + 1) + '. ' + esc(ex.name) + '</h3>' +
             '</div>' +
-            (specTxt ? '<div class="fs-12 text-primary mt-1">🏷 器械备忘：' + esc(specTxt) + '</div>' : '') +
+            (specTxt ? '<div class="fs-12 text-primary mt-1" style="overflow-wrap:anywhere;">🏷 器械备忘：' + esc(specTxt) + '</div>' : '') +
           '</div>' +
           '<div class="flex gap-1">' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械备注</button>' +
@@ -572,9 +585,16 @@
   // 8. Macro-Fit Meal Solver ("剩预算吃什么")
   // ==================================================================
   function solveMacroFitMeals(remainKcal, remainP, remainC, remainF, allFoods) {
-    const rk = Math.max(120, Math.round(Number(remainKcal) || 400));
-    const rp = Math.max(10, Math.round(Number(remainP) || 30));
-    const rf = Math.max(5, Math.round(Number(remainF) || 12));
+    const hasK = remainKcal !== undefined && remainKcal !== null && remainKcal !== '' && isFinite(Number(remainKcal));
+    const hasP = remainP !== undefined && remainP !== null && remainP !== '' && isFinite(Number(remainP));
+    const hasF = remainF !== undefined && remainF !== null && remainF !== '' && isFinite(Number(remainF));
+    const rawK = hasK ? Math.round(Number(remainKcal)) : 400;
+    if (rawK < 80) {
+      return [];
+    }
+    const rk = Math.max(80, rawK);
+    const rp = Math.max(0, hasP ? Math.round(Number(remainP)) : 30);
+    const rf = Math.max(0, hasF ? Math.round(Number(remainF)) : 12);
     const foods = Array.isArray(allFoods) ? allFoods : [];
     const pick = function (ids, cat) {
       const list = foods.filter(function (f) { return ids.indexOf(f.id) !== -1; });
@@ -647,7 +667,9 @@
           '<div class="fs-13 fw-600 tabular">当前剩余预算：' + Math.max(0, Math.round(rem.kcal)) + ' kcal · 蛋白缺口 ' + Math.max(0, Math.round(rem.p)) + 'g · 脂肪上限约 ' + Math.max(0, Math.round(rem.f)) + 'g</div>' +
           '<div class="fs-12 text-muted mt-1">系统自动从 181 种内置食物中反向组合出 3 套精准贴合剩余配额的方案，一键填入【' + esc(mealLabel) + '】。</div>' +
         '</div>' +
-        combos.map(function (cb, idx) {
+        (combos.length === 0
+          ? '<div class="card" style="padding:14px;text-align:center;"><div class="fw-600 fs-13">今日剩余热量预算已不足 80 kcal</div><div class="fs-12 text-muted mt-1">无需强行加餐；如确有明显饥饿感或蛋白缺口较大，可补充 1 个水煮蛋白、黄瓜/生菜或明日按正常节奏恢复。</div></div>'
+          : combos.map(function (cb, idx) {
           return '<div class="card" style="padding:12px;">' +
             '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
               '<div class="flex items-center gap-2"><span class="badge badge-primary">' + esc(cb.tag) + '</span><span class="fw-600 fs-13">' + esc(cb.title) + '</span></div>' +
@@ -660,7 +682,7 @@
             '</div>' +
             '<div class="flex justify-end"><button type="button" class="btn btn-sm btn-primary" data-commit-solver-combo="' + idx + '">+ 一键填入【' + esc(mealLabel) + '】</button></div>' +
           '</div>';
-        }).join('') +
+        }).join('')) +
         '<div class="modal-sticky-footer modal-sticky-footer-actions">' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-close-modal-inner">关闭</button>' +
         '</div>' +
@@ -815,8 +837,15 @@
             const req = tx.objectStore(SNAP_STORE).getAll();
             req.onsuccess = function () {
               const rows = Array.isArray(req.result) ? req.result : [];
-              rows.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
-              self._cache = rows.slice(0, MAX_SNAPS);
+              const mergedMap = {};
+              rows.concat(self._cache || []).forEach(function (r) {
+                if (r && r.id && (!mergedMap[r.id] || (r.ts || 0) >= (mergedMap[r.id].ts || 0))) {
+                  mergedMap[r.id] = r;
+                }
+              });
+              const merged = Object.keys(mergedMap).map(function (k) { return mergedMap[k]; });
+              merged.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+              self._cache = merged.slice(0, MAX_SNAPS);
               if (onReady) onReady(self._cache);
               resolve(self._cache);
             };
@@ -828,7 +857,11 @@
         try {
           const raw = g.localStorage && g.localStorage.getItem(SNAP_LS_KEY);
           const rows = raw ? JSON.parse(raw) : [];
-          self._cache = Array.isArray(rows) ? rows.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 3) : [];
+          const mergedMap = {};
+          (Array.isArray(rows) ? rows : []).concat(self._cache || []).forEach(function (r) {
+            if (r && r.id && (!mergedMap[r.id] || (r.ts || 0) >= (mergedMap[r.id].ts || 0))) mergedMap[r.id] = r;
+          });
+          self._cache = Object.keys(mergedMap).map(function (k) { return mergedMap[k]; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); }).slice(0, 1);
         } catch (e) { self._cache = []; }
         if (onReady) onReady(self._cache);
         return self._cache;
@@ -860,7 +893,7 @@
         payload: serialized
       };
       this._cache = [rec].concat(this._cache.filter(function (s) { return s.id !== id; }));
-      const maxKeep = this._backend === 'IndexedDB' ? MAX_SNAPS : 3;
+      const maxKeep = this._backend === 'IndexedDB' ? MAX_SNAPS : 1;
       const pruned = this._cache.slice(maxKeep);
       this._cache = this._cache.slice(0, maxKeep);
 
@@ -871,7 +904,7 @@
           store.put(rec);
           pruned.forEach(function (old) { store.delete(old.id); });
         } catch (e) {}
-      } else {
+      } else if (serialized.length <= 300000) {
         try {
           if (g.localStorage) g.localStorage.setItem(SNAP_LS_KEY, JSON.stringify(this._cache));
         } catch (e) {}

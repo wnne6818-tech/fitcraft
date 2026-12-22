@@ -329,7 +329,7 @@
     const px = Number(displaySize) || 168;
     const mat = encodeQrMatrix(text);
     if (!mat) {
-      return '<div class="fs-12 text-muted" style="padding:12px;text-align:center;border:1px dashed var(--border);border-radius:8px;">当前配对链接过长（超过二维码容量），请使用上方「复制手机一键配对链接」。</div>';
+      return '<div class="fs-12 text-muted" style="padding:12px;text-align:center;border:1px dashed var(--border);border-radius:8px;">当前配对链接过长（超过二维码容量），请直接点击上方复制按钮。</div>';
     }
     const quiet = 4;
     const n = mat.length + quiet * 2;
@@ -1056,6 +1056,9 @@
         syncNow('auto', { silent: true });
       }
       if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('hashchange', function () {
+          checkUrlPairingHash();
+        });
         window.addEventListener('online', function () {
           if (cfg.enabled && cfg.autoSync) syncNow('auto', { silent: true });
         });

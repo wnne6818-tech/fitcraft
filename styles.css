@@ -60,6 +60,7 @@
 html, body {
   margin: 0;
   padding: 0;
+  overflow-x: clip;
   background-color: var(--background);
   color: var(--foreground);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
@@ -205,6 +206,8 @@ button, .btn, .pill, .nav-tab, .mobile-nav-btn, .set-type-btn, .grocery-row, sum
 
 /* Cards & Grids */
 .card {
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--card);
   border: 1px solid var(--card-border);
   border-radius: 12px;
@@ -1546,11 +1549,7 @@ body.modal-open { overflow: hidden; }
 }
 .aw-sticky-bar {
   position: fixed;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: 14px;
   z-index: 45;
-  width: calc(100% - 24px);
   max-width: 720px;
   background-color: var(--card);
   border: 1px solid var(--primary);
@@ -1562,8 +1561,16 @@ body.modal-open { overflow: hidden; }
   gap: 8px;
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
 }
-body.has-aw-sticky .rest-timer-bar {
-  bottom: 72px;
+@media (min-width: 768px) {
+  .aw-sticky-bar {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 14px;
+    width: calc(100% - 24px);
+  }
+  body.has-aw-sticky .rest-timer-bar {
+    bottom: 72px;
+  }
 }
 .edit-wk-set-row {
   display: grid;
