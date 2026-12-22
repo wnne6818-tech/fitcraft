@@ -1,26 +1,34 @@
-const CACHE_NAME = 'fitcraft-v20261233';
+const CACHE_NAME = 'fitcraft-v20261234';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261233',
+  './styles.css?v=20261234',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/exercises.js?v=20261233',
-  './data/plans.js?v=20261233',
-  './data/foods.js?v=20261233',
-  './modules/insights.js?v=20261233',
-  './modules/pro_features.js?v=20261233',
-  './modules/cloud_sync.js?v=20261233',
-  './modules/photo_ai.js?v=20261233',
-  './modules/suite_upgrades.js?v=20261233',
-  './modules/charts.js?v=20261233',
-  './modules/first_principles.js?v=20261233',
-  './modules/watch_bridge.js?v=20261233',
-  './app.js?v=20261233'
+  './data/exercises.js?v=20261234',
+  './data/plans.js?v=20261234',
+  './data/foods.js?v=20261234',
+  './modules/insights.js?v=20261234',
+  './modules/pro_features.js?v=20261234',
+  './modules/cloud_sync.js?v=20261234',
+  './modules/photo_ai.js?v=20261234',
+  './modules/suite_upgrades.js?v=20261234',
+  './modules/charts.js?v=20261234',
+  './modules/first_principles.js?v=20261234',
+  './modules/watch_bridge.js?v=20261234',
+  './app.js?v=20261234'
 ];
 
 const SCHEDULED_WATCH_ALERTS = Object.create(null);
+
+function replyPort(event, payload) {
+  try {
+    if (event && event.ports && event.ports[0] && typeof event.ports[0].postMessage === 'function') {
+      event.ports[0].postMessage(payload);
+    }
+  } catch (e) {}
+}
 
 function cancelScheduledWatchAlert(slot) {
   const key = String(slot || 'rest');
@@ -58,8 +66,14 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('message', function (event) {
   const data = event && event.data;
   if (!data || typeof data !== 'object') return;
+  if (data.type === 'FITCRAFT_PING_SW') {
+    replyPort(event, { ack: true, version: CACHE_NAME, supportsSchedule: true });
+    return;
+  }
   if (data.type === 'FITCRAFT_CANCEL_WATCH_NOTIFY') {
-    cancelScheduledWatchAlert(data.slot || 'rest');
+    const slot = String(data.slot || 'rest');
+    cancelScheduledWatchAlert(slot);
+    replyPort(event, { ack: true, version: CACHE_NAME, slot: slot });
     return;
   }
   if (data.type === 'FITCRAFT_SCHEDULE_WATCH_NOTIFY') {
@@ -80,6 +94,8 @@ self.addEventListener('message', function (event) {
               });
             }).catch(function () {})
           : Promise.resolve();
+        let firedOk = true;
+        let firedErr = '';
         closeOld.then(function () {
           return self.registration.showNotification(title, {
             body: body,
@@ -92,12 +108,15 @@ self.addEventListener('message', function (event) {
             vibrate: [300, 100, 300, 100, 400],
             data: { alertId: id, slot: slot }
           });
+        }).catch(function (err) {
+          firedOk = false;
+          firedErr = (err && err.message) || 'showNotification failed';
         }).then(function () {
           if (!self.clients || typeof self.clients.matchAll !== 'function') return;
           return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
             (list || []).forEach(function (cl) {
               if (cl && typeof cl.postMessage === 'function') {
-                cl.postMessage({ type: 'FITCRAFT_WATCH_NOTIFY_FIRED', id: id, slot: slot, tag: tag });
+                cl.postMessage({ type: 'FITCRAFT_WATCH_NOTIFY_FIRED', id: id, slot: slot, tag: tag, ok: firedOk, error: firedErr });
               }
             });
           }).catch(function () {});
@@ -105,6 +124,7 @@ self.addEventListener('message', function (event) {
       }, delayMs);
       SCHEDULED_WATCH_ALERTS[slot] = { timerId: timerId, id: id, done: resolve };
     });
+    replyPort(event, { ack: true, version: CACHE_NAME, id: id, slot: slot, delayMs: delayMs });
     if (event.waitUntil) event.waitUntil(work);
   }
 });

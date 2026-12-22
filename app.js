@@ -12092,6 +12092,6 @@
             });
           });
         }
-        navigator.serviceWorker.register('./sw.js').catch(function () {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (r) { if (r && r.update) r.update().catch(function () {}); }).catch(function () {});
       }
     })();
