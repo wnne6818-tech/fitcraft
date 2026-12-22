@@ -1106,6 +1106,142 @@
     };
   }
 
+  function renderModalBody(CloudSync, uiState, escapeHtmlFn) {
+    const esc = escapeHtmlFn || function (v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (ch) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]; }); };
+    const cfg = CloudSync.getConfig();
+    const rt = CloudSync.getRuntime();
+    const pairingUrl = CloudSync.buildPairingUrl();
+    const pairingCode = CloudSync.buildPairingCode();
+
+    if (!cfg.enabled) {
+      const unlockCardHtml = uiState.pendingEncPairing
+        ? '<div class="card" id="cloud-pin-unlock-card" style="padding:12px;border-color:var(--primary);background:var(--accent);">' +
+            '<div class="fw-600 fs-13 text-primary mb-1">🔒 检测到 PIN 加密配对码</div>' +
+            '<div class="fs-12 text-muted mb-2">请输入生成配对链接时设置的 4–6 位数字 PIN 码，本地 AES-256-GCM 解密后自动连接云端同步。</div>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<input id="cloud-unlock-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="输入 4–6 位 PIN" class="input input-sm tabular" style="width:150px;"/>' +
+              '<button type="button" class="btn btn-sm btn-primary" id="btn-cloud-unlock-pair">🔓 解锁并连接</button>' +
+              '<button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-cancel-unlock">取消</button>' +
+            '</div>' +
+          '</div>'
+        : '';
+      return '<div class="space-y-3">' +
+        unlockCardHtml +
+        '<div class="card" style="background:var(--secondary);padding:12px;">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="badge badge-primary">0 费用 · 私有加密存储</span>' +
+            '<span class="fw-600 fs-13">手机 &amp; 电脑自动云端同步（基于你自己的 GitHub 私有 Gist）</span>' +
+          '</div>' +
+          '<div class="fs-12 text-muted mt-1" style="line-height:1.6;">开启后，你的训练打卡、饮食账本、体重维度与方案偏好将自动同步到你自己的 <strong>GitHub 私有 Gist</strong>（外人不可见，不经第三方服务器），且可在电脑端一键生成<strong>手机配对链接</strong>，手机点开即可秒配对同步。</div>' +
+        '</div>' +
+
+        '<div class="card" style="padding:12px;">' +
+          '<div class="fw-600 fs-13 mb-2">只需 2 步完成首次配置（约 30 秒）</div>' +
+          '<ol style="margin:0;padding-left:18px;line-height:1.8;" class="fs-12 text-muted">' +
+            '<li>点击下方按钮打开 GitHub 授权页（已自动仅勾选最低权限 <code>gist</code>），建议有效期选 <strong>No expiration</strong> 或 1 年，点击页面底部绿色 <strong>Generate token</strong> 并复制生成的 <code>ghp_...</code> 密钥；</li>' +
+            '<li>将密钥粘贴到下方输入框，点击「连接并开启自动云同步」即可（若另一台设备已配置好，也可直接粘贴它的「配对口令」）。</li>' +
+          '</ol>' +
+          '<div class="mt-2">' +
+            '<a href="' + CLOUD_TOKEN_SETUP_URL + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">第 1 步：一键打开 GitHub 生成 gist 专用 Token ↗</a>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="card" style="padding:12px;">' +
+          '<div class="form-group mb-2">' +
+            '<label class="form-label" for="cloud-sync-token">第 2 步：粘贴 GitHub Token（或另一台设备的配对口令 / 配对链接）*</label>' +
+            '<input id="cloud-sync-token" type="password" autocomplete="off" placeholder="ghp_xxxxxxxxxxxx 或 FITCRAFT_SYNC:..." class="input"/>' +
+          '</div>' +
+          '<div class="form-group mb-3">' +
+            '<label class="form-label" for="cloud-sync-gist-id">已有私有 Gist ID（选填，留空自动查找或新建）</label>' +
+            '<input id="cloud-sync-gist-id" type="text" autocomplete="off" placeholder="留空即可：系统会自动识别你的云端档案，首次自动创建私有 Gist" class="input"/>' +
+          '</div>' +
+          (rt.lastError ? '<div class="fs-12 text-error mb-2">上次连接提示：' + esc(rt.lastError) + '</div>' : '') +
+          '<div class="flex flex-wrap items-center justify-between gap-2">' +
+            '<span class="fs-12 text-muted">Token 仅保存在本机浏览器，不会写入 JSON 备份文件</span>' +
+            '<button type="button" class="btn btn-sm btn-primary" id="btn-cloud-connect"' + (rt.status === 'busy' ? ' disabled' : '') + '>' + (rt.status === 'busy' ? '正在连接...' : '连接并开启自动云同步') + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    const statusBadgeClass = rt.status === 'error' ? 'badge-warning' : (rt.status === 'ok' ? 'badge-success' : 'badge-primary');
+    const statusLabel = rt.status === 'busy' ? '同步中...' : (rt.status === 'pending' ? '待自动上传' : (rt.status === 'error' ? '同步异常' : (rt.status === 'offline' ? '离线' : '已连接 · 正常')));
+
+    return '<div class="space-y-3">' +
+      '<div class="card" style="background:var(--secondary);padding:12px;">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<span class="badge ' + statusBadgeClass + '">' + statusLabel + '</span>' +
+            (cfg.ownerLogin ? '<span class="fw-600 fs-13">@' + esc(cfg.ownerLogin) + '</span>' : '') +
+            '<span class="fs-12 text-muted tabular">上次同步：' + formatSyncTime(cfg.lastSyncAt) + '</span>' +
+          '</div>' +
+          '<a href="https://gist.github.com/' + encodeURIComponent(cfg.gistId) + '" target="_blank" rel="noopener noreferrer" class="btn btn-xs btn-secondary">查看私有 Gist ↗</a>' +
+        '</div>' +
+        '<div class="fs-12 text-muted mt-1 tabular">云端档案 ID：<code>' + esc(cfg.gistId) + '</code> · 文件：<code>' + CLOUD_SYNC_FILE + '</code></div>' +
+        (rt.lastError ? '<div class="fs-12 text-error mt-1">错误信息：' + esc(rt.lastError) + '</div>' : '') +
+      '</div>' +
+
+      '<div class="card" style="padding:12px;">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+          '<label class="flex items-center gap-2 fs-13 fw-600" style="cursor:pointer;">' +
+            '<input id="chk-cloud-autosync" type="checkbox"' + (cfg.autoSync ? ' checked' : '') + '/>' +
+            '<span>开启全自动同步（修改记录 2 秒后自动上传 · 切回页面自动拉取）</span>' +
+          '</label>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-2 mt-2">' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-cloud-sync-now"' + (rt.status === 'busy' ? ' disabled' : '') + '>' + (rt.status === 'busy' ? '同步中...' : '立即双向智能同步') + '</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-force-push"' + (rt.status === 'busy' ? ' disabled' : '') + '>以本机覆盖云端</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-cloud-force-pull"' + (rt.status === 'busy' ? ' disabled' : '') + '>从云端拉取覆盖本机</button>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="card" style="padding:12px;border-color:var(--primary);">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div>' +
+            '<div class="fw-600 fs-13 text-primary">手机一键配对（免手敲 Token，秒同步）</div>' +
+            '<div class="fs-12 text-muted mt-1">把下方「一键配对链接」通过微信文件传输助手发到手机，用手机浏览器（Safari / Chrome / Edge）打开即可自动绑定并拉取全部数据。</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex flex-wrap gap-2 mt-2">' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-copy-pairing-url">复制手机一键配对链接</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-copy-pairing-code">复制配对口令</button>' +
+        '</div>' +
+        (pairingUrl && renderQrCodeSvg
+          ? '<div class="qr-pair-box mt-2" id="cloud-pairing-qr-box">' +
+              renderQrCodeSvg(pairingUrl, 168) +
+              '<div class="fs-12 text-muted">手机相机或扫码工具扫一扫即可免手敲自动配对（纯本地离线生成）</div>' +
+            '</div>'
+          : '') +
+        '<div class="mt-2 pt-2" style="border-top:1px dashed var(--card-border);">' +
+          '<div class="fs-12 fw-600 mb-1">🔒 可选：生成 PIN 加密配对链接（防链接泄露）</div>' +
+          '<div class="flex flex-wrap items-center gap-2">' +
+            '<input id="cloud-pair-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="设 4–6 位数字 PIN" class="input input-sm tabular" style="width:150px;"/>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-gen-encrypted-pair">生成加密配对链接</button>' +
+          '</div>' +
+          (uiState.encPairingUrl
+            ? '<div class="mt-2 space-y-2" id="cloud-enc-pair-result">' +
+                '<div class="flex flex-wrap items-center gap-2">' +
+                  '<input id="cloud-enc-pair-url" type="text" readonly class="input input-sm tabular" style="flex:1;min-width:180px;" value="' + esc(uiState.encPairingUrl) + '"/>' +
+                  '<button type="button" class="btn btn-xs btn-primary" id="btn-copy-enc-pair-url">复制加密链接</button>' +
+                '</div>' +
+                (renderQrCodeSvg ? '<div class="qr-pair-box">' + renderQrCodeSvg(uiState.encPairingUrl, 148) + '<div class="fs-12 text-muted">扫码后需输入刚才设置的 PIN 码才可解锁 Token</div></div>' : '') +
+              '</div>'
+            : '') +
+        '</div>' +
+        '<div class="form-group mt-2">' +
+          '<label class="form-label" for="cloud-pairing-preview">手机配对链接预览（点开后会自动隐藏地址栏参数，请勿公开分享）</label>' +
+          '<input id="cloud-pairing-preview" type="text" readonly class="input input-sm tabular" value="' + esc(pairingUrl) + '" data-pairing-code="' + esc(pairingCode) + '"/>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="flex flex-wrap items-center justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:12px;">' +
+        '<span class="fs-12 text-muted">断开仅清除本机凭据，不会删除云端或本机健身记录</span>' +
+        '<button type="button" class="btn btn-sm btn-danger" id="btn-cloud-disconnect">断开本机云同步</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+
   g.FitCraftCloudSync = {
     CLOUD_SYNC_KEY: CLOUD_SYNC_KEY,
     CLOUD_SYNC_FILE: CLOUD_SYNC_FILE,
@@ -1116,6 +1252,7 @@
     decodeBase64Url: decodeBase64Url,
     encodeQrMatrix: encodeQrMatrix,
     renderQrCodeSvg: renderQrCodeSvg,
+    renderModalBody: renderModalBody,
     mergeStates: mergeStates,
     create: create
   };
