@@ -486,10 +486,24 @@
     merged.groceryChecks = Object.assign({}, older.groceryChecks || {}, newer.groceryChecks || {});
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
     merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
-    const lCal = loc.strengthCalib && Number(loc.strengthCalib.est1RM) > 0 ? loc.strengthCalib : null;
-    const rCal = rem.strengthCalib && Number(rem.strengthCalib.est1RM) > 0 ? rem.strengthCalib : null;
-    if (lCal && rCal) merged.strengthCalib = (Number(lCal.updatedAt) || 0) >= (Number(rCal.updatedAt) || 0) ? lCal : rCal;
-    else merged.strengthCalib = lCal || rCal || null;
+    const mergedCals = {};
+    const pullCalMap = function (st) {
+      const m = Object.assign({}, (st && st.strengthCalibs) || {});
+      if (st && st.strengthCalib && st.strengthCalib.exerciseId && Number(st.strengthCalib.est1RM) > 0 && !m[st.strengthCalib.exerciseId]) {
+        m[st.strengthCalib.exerciseId] = st.strengthCalib;
+      }
+      return m;
+    };
+    const lCals = pullCalMap(loc);
+    const rCals = pullCalMap(rem);
+    Array.from(new Set(Object.keys(rCals).concat(Object.keys(lCals)))).forEach(function (k) {
+      if (deletedIds[k]) return;
+      const a = lCals[k], b = rCals[k];
+      if (a && b) mergedCals[k] = (Number(a.updatedAt) || 0) >= (Number(b.updatedAt) || 0) ? a : b;
+      else if (a || b) mergedCals[k] = a || b;
+    });
+    merged.strengthCalibs = mergedCals;
+    delete merged.strengthCalib;
     merged.checkinHistory = mergeArrayByKey(loc.checkinHistory, rem.checkinHistory, byDate, deletedIds, localTs, remoteTs)
       .sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); })
       .slice(0, 24);

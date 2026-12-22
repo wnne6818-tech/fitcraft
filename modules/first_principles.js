@@ -75,9 +75,11 @@
     if (typeof st.lastCheckinDate !== 'string') st.lastCheckinDate = '';
     if (!Array.isArray(st.checkinHistory)) st.checkinHistory = [];
     st.onboardingDone = Boolean(st.onboardingDone);
-    if (st.strengthCalib && (typeof st.strengthCalib !== 'object' || !st.strengthCalib.exerciseId || !(Number(st.strengthCalib.est1RM) > 0))) {
-      st.strengthCalib = null;
+    if (!st.strengthCalibs || typeof st.strengthCalibs !== 'object') st.strengthCalibs = {};
+    if (st.strengthCalib && typeof st.strengthCalib === 'object' && st.strengthCalib.exerciseId && Number(st.strengthCalib.est1RM) > 0) {
+      if (!st.strengthCalibs[st.strengthCalib.exerciseId]) st.strengthCalibs[st.strengthCalib.exerciseId] = st.strengthCalib;
     }
+    delete st.strengthCalib;
     return st;
   }
 
@@ -942,13 +944,44 @@
   // ==================================================================
   // 13. 1RM Calibration Card Status & Output Helpers
   // ==================================================================
-  function renderRmCalibStatusHtml(strengthCalib, EXERCISE_MAP) {
-    const sc = strengthCalib && Number(strengthCalib.est1RM) > 0 ? strengthCalib : null;
-    if (!sc) return '<span class="fs-12 text-muted">当前方案默认按体重/体脂与评估推算；修改上方数值即自动联动</span>';
-    const ex = EXERCISE_MAP && EXERCISE_MAP[sc.exerciseId];
-    const nm = ex ? ex.name.split('（')[0] : sc.exerciseId;
-    return '<span class="badge badge-success">✅ 已联动方案与打卡：' + esc(nm) + ' 1RM ≈ ' + sc.est1RM + 'kg</span>' +
-      '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-rm-calib">恢复按体重推算</button>';
+  function renderRmGroupChipsHtml(strengthCalibs, activeExId, INSIGHTS, EXERCISE_MAP) {
+    const groups = (INSIGHTS && INSIGHTS.STRENGTH_GROUPS) || [];
+    const pick = INSIGHTS && INSIGHTS.pickGroupAnchorCalib;
+    const getGrp = INSIGHTS && INSIGHTS.getStrengthGroup;
+    const activeGrp = (getGrp && activeExId && EXERCISE_MAP && EXERCISE_MAP[activeExId]) ? getGrp(EXERCISE_MAP[activeExId]) : '';
+    const map = strengthCalibs || {};
+    return '<div class="grid grid-3 kpi-grid-2 mb-2" style="gap:6px;">' +
+      groups.map(function (gr) {
+        const anchor = pick ? pick(map, gr.id, EXERCISE_MAP) : null;
+        const isAct = activeGrp === gr.id;
+        return '<button type="button" data-rm-group="' + esc(gr.id) + '" style="text-align:left;padding:7px 9px;border-radius:8px;cursor:pointer;border:1px solid ' + (isAct ? 'var(--primary)' : (anchor ? 'var(--success)' : 'var(--card-border)')) + ';background:' + (isAct ? 'var(--accent)' : 'var(--secondary)') + ';">' +
+          '<div class="flex items-center justify-between gap-1 fs-12 fw-600"><span>' + esc(gr.label) + '</span><span>' + (anchor ? '✅' : '○') + '</span></div>' +
+          '<div class="fs-11 text-muted tabular mt-1">' + (anchor ? ('1RM ' + anchor.est1RM + 'kg') : '按体重推算') + '</div>' +
+        '</button>';
+      }).join('') +
+    '</div>';
+  }
+
+  function renderRmCalibStatusHtml(strengthCalibs, activeExId, INSIGHTS, EXERCISE_MAP) {
+    const map = strengthCalibs && typeof strengthCalibs === 'object' ? strengthCalibs : {};
+    const keys = Object.keys(map).filter(function (k) { return map[k] && Number(map[k].est1RM) > 0; });
+    const curCal = activeExId && map[activeExId] && Number(map[activeExId].est1RM) > 0 ? map[activeExId] : null;
+    const groups = (INSIGHTS && INSIGHTS.STRENGTH_GROUPS) || [];
+    const pick = INSIGHTS && INSIGHTS.pickGroupAnchorCalib;
+    const hitCnt = groups.filter(function (gr) { return pick && pick(map, gr.id, EXERCISE_MAP); }).length;
+    const exName = curCal && EXERCISE_MAP && EXERCISE_MAP[activeExId] ? EXERCISE_MAP[activeExId].name.split('（')[0] : activeExId;
+    return (
+      '<div class="fs-12">' +
+        (curCal
+          ? '<span class="badge badge-success">✅ ' + esc(exName) + '：1RM ' + curCal.est1RM + 'kg</span> '
+          : '<span class="text-muted">仅联动同动作链，跨链独立互不干扰（已校准 ' + hitCnt + '/5 链）</span>') +
+      '</div>' +
+      '<div class="flex flex-wrap gap-1">' +
+        '<button type="button" class="btn btn-xs btn-secondary" id="btn-import-rm-from-history">导入历史实测</button>' +
+        (curCal ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-remove-cur-rm-calib">清除此动作</button>' : '') +
+        (keys.length > 0 ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-rm-calib">全部重置</button>' : '') +
+      '</div>'
+    );
   }
 
   function render1RMOutputHtml(weight, reps, CalcEngine) {
@@ -973,27 +1006,134 @@
     );
   }
 
-
-  function renderRmEstimatorCardHtml(strengthCalib, uiState, allExercises, EXERCISE_MAP) {
-    const sc = strengthCalib && Number(strengthCalib.est1RM) > 0 ? strengthCalib : null;
-    const rmExId = (sc && sc.exerciseId) || uiState.rmExerciseId || 'barbell_bench_press';
-    const rmW = sc ? sc.weight : uiState.rmWeight;
-    const rmR = sc ? sc.reps : uiState.rmReps;
+  function renderRmEstimatorCardHtml(strengthCalibs, uiState, allExercises, EXERCISE_MAP, INSIGHTS) {
+    const map = strengthCalibs && typeof strengthCalibs === 'object' ? strengthCalibs : {};
+    const rmExId = uiState.rmExerciseId || 'barbell_bench_press';
+    const curCal = map[rmExId] && Number(map[rmExId].est1RM) > 0 ? map[rmExId] : null;
+    const rmW = curCal ? curCal.weight : uiState.rmWeight;
+    const rmR = curCal ? curCal.reps : uiState.rmReps;
     const weightedEx = (allExercises || []).filter(function (e) { return e.equipment !== 'bodyweight' && e.equipment !== 'cardio_eq' && e.muscle !== 'cardio' && e.muscle !== 'warmup' && e.muscle !== 'stretch'; });
-    return '<div class="card">' +
+    return '<div class="card" id="rm-estimator-card">' +
       '<div class="card-header">' +
-        '<div><h3 class="card-title">1RM 最大力量与训练配重推算器</h3><p class="card-sub">修改数值后将实时联动「方案推荐」与未完成组配重</p></div>' +
+        '<div><h3 class="card-title">分动作链 1RM 力量校准与配重推算</h3><p class="card-sub">胸推 / 推肩 / 背拉 / 腿蹲 / 后链 5 条动作链独立计算，绝不拿卧推硬套深蹲或下拉</p></div>' +
       '</div>' +
-      '<div class="form-group mb-2"><label class="form-label" for="rm-ex-select">基准动作（修改下方重量/次数将实时联动方案与训练配重）</label><select id="rm-ex-select" class="select">' +
-        weightedEx.map(function (ex) { return '<option value="' + esc(ex.id) + '"' + (ex.id === rmExId ? ' selected' : '') + '>' + esc(ex.name) + '</option>'; }).join('') +
+      '<div id="rm-group-chips">' + renderRmGroupChipsHtml(map, rmExId, INSIGHTS, EXERCISE_MAP) + '</div>' +
+      '<div class="form-group mb-2"><label class="form-label" for="rm-ex-select">当前校准动作（改重量/次数实时联动所属动作链）</label><select id="rm-ex-select" class="select">' +
+        weightedEx.map(function (ex) {
+          const mark = map[ex.id] && map[ex.id].est1RM > 0 ? (' [1RM ' + map[ex.id].est1RM + 'kg]') : '';
+          return '<option value="' + esc(ex.id) + '"' + (ex.id === rmExId ? ' selected' : '') + '>' + esc(ex.name + mark) + '</option>';
+        }).join('') +
       '</select></div>' +
       '<div class="grid grid-2 kpi-grid-2" style="gap:10px">' +
         '<div class="form-group"><label class="form-label" for="rm-weight">完成重量 (kg)</label><input id="rm-weight" type="number" min="2" max="400" step="2.5" value="' + esc(rmW) + '" class="input tabular"/></div>' +
         '<div class="form-group"><label class="form-label" for="rm-reps">完成次数 (1-20次)</label><input id="rm-reps" type="number" min="1" max="20" step="1" value="' + esc(rmR) + '" class="input tabular"/></div>' +
       '</div>' +
-      '<div class="flex flex-wrap items-center justify-between gap-2 mt-2" id="rm-calib-status">' + renderRmCalibStatusHtml(sc, EXERCISE_MAP) + '</div>' +
+      '<div class="flex flex-wrap items-center justify-between gap-2 mt-2" id="rm-calib-status">' + renderRmCalibStatusHtml(map, rmExId, INSIGHTS, EXERCISE_MAP) + '</div>' +
       '<div id="rm-output" class="mt-3"></div>' +
     '</div>';
+  }
+
+
+  function handleRmClick(target, ctx) {
+    const id = target.id;
+    const appState = ctx.appState, uiState = ctx.uiState, INSIGHTS = ctx.INSIGHTS, EXERCISE_MAP = ctx.EXERCISE_MAP, CalcEngine = ctx.CalcEngine;
+    const prefill = function (exId, preferCalib) {
+      uiState.rmExerciseId = exId;
+      const cal = appState.strengthCalibs && appState.strengthCalibs[exId];
+      if (cal) { uiState.rmWeight = cal.weight; uiState.rmReps = cal.reps; }
+      else if (INSIGHTS.recommendExerciseWeight) {
+        const r = INSIGHTS.recommendExerciseWeight(ctx.buildInsightsContext(), exId, 8, 8, { preferHistory: false, preferCalib: preferCalib });
+        if (r && r.weight > 0) { uiState.rmWeight = r.weight; uiState.rmReps = 8; }
+      }
+    };
+    if (target.hasAttribute('data-rm-group')) {
+      const gid = target.getAttribute('data-rm-group');
+      const gMeta = (INSIGHTS.STRENGTH_GROUPS || []).find(function (gr) { return gr.id === gid; });
+      const anc = INSIGHTS.pickGroupAnchorCalib ? INSIGHTS.pickGroupAnchorCalib(appState.strengthCalibs, gid, EXERCISE_MAP) : null;
+      prefill((anc && anc.exerciseId) || (gMeta && gMeta.anchorId) || 'barbell_bench_press', false);
+      ctx.renderApp(); return true;
+    }
+    if (target.hasAttribute('data-open-ex-calib')) {
+      prefill(target.getAttribute('data-open-ex-calib'), true);
+      uiState.activeTab = 'calculator'; ctx.renderApp();
+      const card = typeof document !== 'undefined' ? document.getElementById('rm-estimator-card') : null;
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return true;
+    }
+    if (id === 'btn-import-rm-from-history') {
+      const imported = INSIGHTS.extractStrengthCalibsFromHistory ? INSIGHTS.extractStrengthCalibsFromHistory(appState, EXERCISE_MAP, CalcEngine) : {};
+      const keys = Object.keys(imported);
+      if (!keys.length) { ctx.showToast('暂无真实历史力量记录可导入（示例记录不计入）'); return true; }
+      appState.strengthCalibs = Object.assign({}, appState.strengthCalibs || {}, imported);
+      if (appState.activeWorkout) ctx.recalc(false, -1);
+      ctx.persistState(); ctx.renderApp();
+      ctx.showToast('已从真实历史记录导入 ' + keys.length + ' 条动作链力量基准'); return true;
+    }
+    if (id === 'btn-remove-cur-rm-calib') {
+      const exId = uiState.rmExerciseId || 'barbell_bench_press';
+      const grp = INSIGHTS.getStrengthGroup ? INSIGHTS.getStrengthGroup(EXERCISE_MAP[exId]) : '';
+      if (appState.strengthCalibs && appState.strengthCalibs[exId]) {
+        delete appState.strengthCalibs[exId];
+        if (appState.activeWorkout) ctx.recalc(false, -1, grp);
+        ctx.persistState(); ctx.renderApp();
+        ctx.showToast('已清除该动作 1RM 校准，所属链将回退至同链其他基准或体重推算');
+      }
+      return true;
+    }
+    if (id === 'btn-reset-rm-calib') {
+      appState.strengthCalibs = {};
+      if (appState.activeWorkout) ctx.recalc(false, -1);
+      ctx.persistState(); ctx.renderApp();
+      ctx.showToast('已清空全部动作链校准，恢复按体重与评估自动推算'); return true;
+    }
+    return false;
+  }
+
+
+  function bindRmHandlers(ctx) {
+    const appState = ctx.appState, uiState = ctx.uiState, INSIGHTS = ctx.INSIGHTS, EXERCISE_MAP = ctx.EXERCISE_MAP, CalcEngine = ctx.CalcEngine;
+    const refresh1RM = function (commit) {
+      const exEl = document.getElementById('rm-ex-select');
+      const wEl = document.getElementById('rm-weight');
+      const rEl = document.getElementById('rm-reps');
+      if (!wEl || !rEl) return;
+      const exId = (exEl && exEl.value) || uiState.rmExerciseId || 'barbell_bench_press';
+      const w = wEl.value, r = rEl.value;
+      uiState.rmExerciseId = exId; uiState.rmWeight = w; uiState.rmReps = r;
+      const outEl = document.getElementById('rm-output');
+      if (outEl) outEl.innerHTML = render1RMOutputHtml(w, r, CalcEngine);
+      if (commit) {
+        const est = CalcEngine.estimate1RM(w, r).avg;
+        if (est > 0) {
+          const grp = INSIGHTS.getStrengthGroup ? INSIGHTS.getStrengthGroup(EXERCISE_MAP[exId]) : 'other';
+          appState.strengthCalibs = appState.strengthCalibs || {};
+          appState.strengthCalibs[exId] = { exerciseId: exId, group: grp, weight: Number(w) || 0, reps: Math.max(1, Math.round(Number(r) || 1)), est1RM: est, updatedAt: Date.now() };
+          if (appState.activeWorkout) ctx.recalc(false, -1, grp);
+          ctx.persistState();
+        }
+        const stEl = document.getElementById('rm-calib-status');
+        if (stEl) stEl.innerHTML = renderRmCalibStatusHtml(appState.strengthCalibs, exId, INSIGHTS, EXERCISE_MAP);
+        const chipsEl = document.getElementById('rm-group-chips');
+        if (chipsEl) chipsEl.innerHTML = renderRmGroupChipsHtml(appState.strengthCalibs, exId, INSIGHTS, EXERCISE_MAP);
+      }
+    };
+    ['rm-weight', 'rm-reps'].forEach(function (id) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', function () { refresh1RM(true); });
+    });
+    const rmExEl = document.getElementById('rm-ex-select');
+    if (rmExEl) rmExEl.addEventListener('change', function () {
+      const nextId = rmExEl.value;
+      uiState.rmExerciseId = nextId;
+      const cal = appState.strengthCalibs && appState.strengthCalibs[nextId];
+      if (cal) { uiState.rmWeight = cal.weight; uiState.rmReps = cal.reps; }
+      else if (INSIGHTS.recommendExerciseWeight) {
+        const rec = INSIGHTS.recommendExerciseWeight(ctx.buildInsightsContext(), nextId, 8, 8, { preferHistory: false, preferCalib: false });
+        if (rec && rec.weight > 0) { uiState.rmWeight = rec.weight; uiState.rmReps = 8; }
+      }
+      ctx.renderApp();
+    });
+    refresh1RM(false);
   }
 
   g.FitCraftFP = {
@@ -1020,8 +1160,11 @@
     renderExerciseNoteModalBody: renderExerciseNoteModalBody,
     LocalSnapshotStore: LocalSnapshotStore,
     renderSnapshotsCardHtml: renderSnapshotsCardHtml,
+    renderRmGroupChipsHtml: renderRmGroupChipsHtml,
     renderRmCalibStatusHtml: renderRmCalibStatusHtml,
     render1RMOutputHtml: render1RMOutputHtml,
-    renderRmEstimatorCardHtml: renderRmEstimatorCardHtml
+    renderRmEstimatorCardHtml: renderRmEstimatorCardHtml,
+    handleRmClick: handleRmClick,
+    bindRmHandlers: bindRmHandlers
   };
 })(typeof window !== 'undefined' ? window : globalThis);

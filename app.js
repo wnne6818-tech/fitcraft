@@ -4792,7 +4792,7 @@
                   '</div>' +
                 '</div>' +
 
-                (FP.renderRmEstimatorCardHtml ? FP.renderRmEstimatorCardHtml(appState.strengthCalib, uiState, getAllExercises(), EXERCISE_MAP) : '') +
+                (FP.renderRmEstimatorCardHtml ? FP.renderRmEstimatorCardHtml(appState.strengthCalibs, uiState, getAllExercises(), EXERCISE_MAP, INSIGHTS) : '') +
               '</div>' +
             '</div>' +
             (PRO.computeCyclePhase && PRO.renderCycleModeCardHtml
@@ -4805,13 +4805,15 @@
         );
       }
 
-      function renderRmCalibStatusHtml() { return FP.renderRmCalibStatusHtml ? FP.renderRmCalibStatusHtml(appState.strengthCalib, EXERCISE_MAP) : ''; }
-      function recalcActiveWorkoutWeights(preferHistory, targetExIdx) {
+      function renderRmCalibStatusHtml() { return FP.renderRmCalibStatusHtml ? FP.renderRmCalibStatusHtml(appState.strengthCalibs, uiState.rmExerciseId || 'barbell_bench_press', INSIGHTS, EXERCISE_MAP) : ''; }
+      function recalcActiveWorkoutWeights(preferHistory, targetExIdx, targetGroup) {
         const aw = appState.activeWorkout;
         if (!aw) return null;
         const wCtx = buildInsightsContext();
         const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
-        const list = targetExIdx >= 0 ? [aw.exercises[targetExIdx]].filter(Boolean) : (aw.exercises || []);
+        const list = (targetExIdx >= 0 ? [aw.exercises[targetExIdx]].filter(Boolean) : (aw.exercises || [])).filter(function (item) {
+          return !targetGroup || !INSIGHTS.getStrengthGroup || INSIGHTS.getStrengthGroup(EXERCISE_MAP[item.exerciseId]) === targetGroup;
+        });
         list.forEach(function (item) {
           const firstSet = (item.sets && item.sets[0]) || { reps: 10, rpe: 8 };
           const rec0 = INSIGHTS.recommendExerciseWeight
@@ -4864,7 +4866,7 @@
         const dayObj = previewPlan.days[selectedDayIdx];
         const planWCtx = buildInsightsContext();
         const planAssessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(planWCtx) : null;
-        const planSc = appState.strengthCalib && Number(appState.strengthCalib.est1RM) > 0 ? appState.strengthCalib : null;
+        const planCalCnt = planAssessCtx && planAssessCtx.calibratedGroups ? planAssessCtx.calibratedGroups.length : 0;
 
         return (
           '<div class="space-y-4">' +
@@ -5031,10 +5033,10 @@
                 (dayObj.isRest
                   ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、点击上方拉伸/泡沫轴详解进行放松并保证优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
                   : '<div class="flex flex-wrap items-center justify-between gap-2 mt-2" id="plan-weight-basis-bar" style="padding:7px 10px;border-radius:8px;background:var(--card);border:1px solid var(--card-border);">' +
-                      '<span class="fs-12 text-muted">⚖️ <strong>推荐配重基准：</strong>' + escapeHtml(planSc ? ('1RM 推算联动（' + (EXERCISE_MAP[planSc.exerciseId] ? EXERCISE_MAP[planSc.exerciseId].name.split('（')[0] : planSc.exerciseId) + ' ' + planSc.est1RM + 'kg）') : (planAssessCtx ? planAssessCtx.summaryText : '默认推算')) + '</span>' +
+                      '<span class="fs-12 text-muted">⚖️ <strong>推荐配重基准：</strong>' + escapeHtml(planCalCnt > 0 ? ('已独立校准 ' + planCalCnt + '/5 条动作链，其余按体重 ' + (planAssessCtx ? planAssessCtx.weightKg : appState.profile.weight) + 'kg 推算') : (planAssessCtx ? planAssessCtx.summaryText : '默认推算')) + '</span>' +
                       '<div class="flex flex-wrap gap-1">' +
-                        (planSc ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-rm-calib">恢复按体重推算</button>' : '') +
-                        '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">调整体重/1RM</button>' +
+                        (planCalCnt > 0 ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-reset-rm-calib">全部恢复体重推算</button>' : '') +
+                        '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">校准 5 大动作链</button>' +
                       '</div>' +
                     '</div>' +
                     '<div class="table-wrap mt-2" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
@@ -5046,11 +5048,11 @@
                             if (!ex) return '';
                             const repNum = parseInt(String(item.reps), 10) || 10;
                             const rec = INSIGHTS.recommendExerciseWeight ? INSIGHTS.recommendExerciseWeight(planWCtx, item.exerciseId, repNum, item.rpe || 8, { assessmentCtx: planAssessCtx, preferHistory: false }) : null;
-                            const histRec = (!planSc && INSIGHTS.recommendExerciseWeight) ? INSIGHTS.recommendExerciseWeight(planWCtx, item.exerciseId, repNum, item.rpe || 8, { assessmentCtx: planAssessCtx, preferHistory: true }) : null;
-                            const srcTag = rec && rec.source === 'calibrated' ? '1RM联动' : ((histRec && histRec.source === 'history' && histRec.weight !== rec.weight) ? ('历史 ' + histRec.weight + 'kg') : '');
+                            const histRec = (rec && rec.source === 'assessment' && INSIGHTS.recommendExerciseWeight) ? INSIGHTS.recommendExerciseWeight(planWCtx, item.exerciseId, repNum, item.rpe || 8, { assessmentCtx: planAssessCtx, preferHistory: true }) : null;
+                            const srcTag = rec && rec.source === 'calibrated_exact' ? '精确1RM' : (rec && rec.source === 'calibrated_group' ? ((rec.groupShort || '同链') + '联动') : ((histRec && histRec.source === 'history' && histRec.weight !== rec.weight) ? ('历史 ' + histRec.weight + 'kg') : '按体重推算'));
                             const wtCell = !rec || rec.weight <= 0
                               ? '<span class="fs-12 text-muted">徒手自重</span>'
-                              : '<div class="tabular fw-600 text-primary">' + rec.weight + ' kg</div><div class="fs-11 text-muted">' + escapeHtml([rec.unit, srcTag].filter(Boolean).join(' · ')) + '</div>';
+                              : '<button type="button" class="btn btn-xs btn-ghost" data-open-ex-calib="' + escapeHtml(ex.id) + '" style="padding:2px 4px;text-align:left;height:auto;flex-direction:column;align-items:flex-start;" title="点击去校准该动作 1RM"><span class="tabular fw-600 text-primary">' + rec.weight + ' kg</span><span class="fs-11 text-muted">' + escapeHtml([rec.unit, srcTag].filter(Boolean).join(' · ')) + '</span></button>';
                             return '<tr>' +
                               '<td>' +
                                 '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + ex.id + '">' + escapeHtml(ex.name) + '</button>' +
@@ -7612,32 +7614,7 @@
           });
         }
 
-        // 1RM live calc (only commits calibration on user edit, never on passive render)
-        const refresh1RM = function (commit) {
-          const exEl = document.getElementById('rm-ex-select');
-          const exId = (exEl && exEl.value) || uiState.rmExerciseId || 'barbell_bench_press';
-          const w = document.getElementById('rm-weight').value;
-          const r = document.getElementById('rm-reps').value;
-          uiState.rmExerciseId = exId; uiState.rmWeight = w; uiState.rmReps = r;
-          document.getElementById('rm-output').innerHTML = render1RMOutputHtml(w, r);
-          if (commit) {
-            const est = CalcEngine.estimate1RM(w, r).avg;
-            if (est > 0) {
-              appState.strengthCalib = { exerciseId: exId, weight: Number(w) || 0, reps: Math.max(1, Math.round(Number(r) || 1)), est1RM: est, updatedAt: Date.now() };
-              if (appState.activeWorkout) recalcActiveWorkoutWeights(false, -1);
-              persistState();
-            }
-            const stEl = document.getElementById('rm-calib-status');
-            if (stEl) stEl.innerHTML = renderRmCalibStatusHtml();
-          }
-        };
-        ['rm-weight', 'rm-reps'].forEach(function (id) {
-          const el = document.getElementById(id);
-          if (el) el.addEventListener('input', function () { refresh1RM(true); });
-        });
-        const rmExEl = document.getElementById('rm-ex-select');
-        if (rmExEl) rmExEl.addEventListener('change', function () { refresh1RM(true); });
-        refresh1RM(false);
+        if (FP.bindRmHandlers) FP.bindRmHandlers({ appState: appState, uiState: uiState, INSIGHTS: INSIGHTS, EXERCISE_MAP: EXERCISE_MAP, CalcEngine: CalcEngine, buildInsightsContext: buildInsightsContext, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp });
       }
 
       // =========================================================
@@ -8133,13 +8110,7 @@
           return;
         }
 
-        if (target.id === 'btn-reset-rm-calib') {
-          appState.strengthCalib = null;
-          if (appState.activeWorkout) recalcActiveWorkoutWeights(false, -1);
-          persistState(); renderApp();
-          showToast('已恢复按体重、体脂与评估自动推算配重');
-          return;
-        }
+        if (FP.handleRmClick && FP.handleRmClick(target, { appState: appState, uiState: uiState, INSIGHTS: INSIGHTS, EXERCISE_MAP: EXERCISE_MAP, CalcEngine: CalcEngine, buildInsightsContext: buildInsightsContext, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast })) return;
         // Calculator Apply (read live DOM values even if input wasn't blurred yet)
         if (target.id === 'btn-apply-calc') {
           const p = Object.assign({}, appState.profile, uiState.calculatorPreview || {});

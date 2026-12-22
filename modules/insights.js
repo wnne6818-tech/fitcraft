@@ -1758,6 +1758,136 @@
     'romanian_deadlift', 'ohp_barbell', 'barbell_row'
   ]);
 
+  const STRENGTH_GROUPS = [
+    { id: 'push', label: '胸·水平推', short: '胸推', anchorId: 'barbell_bench_press', hint: '卧推 / 夹胸 / 臂屈伸' },
+    { id: 'ohp', label: '肩·垂直推', short: '推肩', anchorId: 'ohp_barbell', hint: '推肩 / 侧平举' },
+    { id: 'pull', label: '背·拉', short: '背拉', anchorId: 'lat_pulldown', hint: '下拉 / 划船 / 后束 / 弯举' },
+    { id: 'squat', label: '腿·蹲', short: '腿蹲', anchorId: 'barbell_back_squat', hint: '深蹲 / 倒蹬 / 腿屈伸 / 提踵' },
+    { id: 'hinge', label: '髋·后链', short: '后链', anchorId: 'barbell_deadlift', hint: '硬拉 / RDL / 腿弯举' }
+  ];
+  const STRENGTH_GROUP_MAP = Object.create(null);
+  STRENGTH_GROUPS.forEach(function (gItem) { STRENGTH_GROUP_MAP[gItem.id] = gItem; });
+
+  function getStrengthGroup(ex) {
+    if (!ex) return 'other';
+    const id = String(ex.id || '');
+    const nm = String(ex.name || '');
+    if (ex.muscle === 'chest') return 'push';
+    if (ex.muscle === 'back') return 'pull';
+    if (ex.muscle === 'legs') {
+      if (ex.pattern === 'hinge' || /deadlift|rdl|curl|thrust|硬拉|弯举|臀推/i.test(id + nm)) return 'hinge';
+      return 'squat';
+    }
+    if (ex.muscle === 'shoulders') {
+      if (/reverse|rear|face_pull|后束|面拉/i.test(id + nm)) return 'pull';
+      return 'ohp';
+    }
+    if (ex.muscle === 'arms') {
+      if (/tricep|pushdown|skull|overhead_tricep|dip|三头|下压|臂屈伸|碎颅/i.test(id + nm)) return 'push';
+      return 'pull';
+    }
+    if (ex.muscle === 'core') return 'core';
+    return 'other';
+  }
+
+  function normalizeStrengthCalibsMap(appState, EXERCISE_MAP) {
+    const out = Object.create(null);
+    if (!appState || typeof appState !== 'object') return out;
+    const rawMap = appState.strengthCalibs;
+    if (rawMap && typeof rawMap === 'object') {
+      Object.keys(rawMap).forEach(function (k) {
+        const c = rawMap[k];
+        if (!c || !c.exerciseId || !(Number(c.est1RM) > 0)) return;
+        const ex = EXERCISE_MAP && EXERCISE_MAP[c.exerciseId];
+        out[c.exerciseId] = {
+          exerciseId: String(c.exerciseId),
+          group: c.group || getStrengthGroup(ex),
+          weight: Number(c.weight) || 0,
+          reps: Math.max(1, Math.round(Number(c.reps) || 1)),
+          est1RM: safeRound1(Number(c.est1RM)),
+          updatedAt: Number(c.updatedAt) || 0
+        };
+      });
+    }
+    // Backward compatibility with legacy single strengthCalib
+    const leg = appState.strengthCalib;
+    if (leg && leg.exerciseId && Number(leg.est1RM) > 0 && !out[leg.exerciseId]) {
+      const exL = EXERCISE_MAP && EXERCISE_MAP[leg.exerciseId];
+      out[leg.exerciseId] = {
+        exerciseId: String(leg.exerciseId),
+        group: getStrengthGroup(exL),
+        weight: Number(leg.weight) || 0,
+        reps: Math.max(1, Math.round(Number(leg.reps) || 1)),
+        est1RM: safeRound1(Number(leg.est1RM)),
+        updatedAt: Number(leg.updatedAt) || 0
+      };
+    }
+    return out;
+  }
+
+  function pickGroupAnchorCalib(calibsMap, groupId, EXERCISE_MAP) {
+    if (!calibsMap || !groupId) return null;
+    let best = null;
+    Object.keys(calibsMap).forEach(function (exId) {
+      const c = calibsMap[exId];
+      if (!c || !(c.est1RM > 0)) return;
+      const ex = EXERCISE_MAP && EXERCISE_MAP[exId];
+      const grp = c.group || getStrengthGroup(ex);
+      if (grp !== groupId) return;
+      const isComp = ex && ex.pattern !== 'isolation' && ex.muscle !== 'arms' ? 1 : 0;
+      const bestComp = best && EXERCISE_MAP && EXERCISE_MAP[best.exerciseId] && EXERCISE_MAP[best.exerciseId].pattern !== 'isolation' && EXERCISE_MAP[best.exerciseId].muscle !== 'arms' ? 1 : 0;
+      if (!best || (isComp > bestComp) || (isComp === bestComp && (c.updatedAt || 0) >= (best.updatedAt || 0))) {
+        best = c;
+      }
+    });
+    return best;
+  }
+
+  function extractStrengthCalibsFromHistory(appState, EXERCISE_MAP, CalcEngine) {
+    const bestByGroup = Object.create(null);
+    if (!appState || !CalcEngine) return bestByGroup;
+    (appState.workouts || []).forEach(function (w) {
+      if (!w || String(w.id || '').indexOf('demo_w_') === 0) return;
+      (w.exercises || []).forEach(function (item) {
+        const ex = EXERCISE_MAP && EXERCISE_MAP[item.exerciseId];
+        if (!ex) return;
+        const prof = getExerciseWeightProfile(ex);
+        if (prof.isBodyweight) return;
+        const grp = getStrengthGroup(ex);
+        if (!STRENGTH_GROUP_MAP[grp]) return;
+        const isComp = ex.pattern !== 'isolation' && ex.muscle !== 'arms' ? 1 : 0;
+        (item.sets || []).forEach(function (s) {
+          if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
+          const wt = Number(s.weight) || 0;
+          const rp = Number(s.reps) || 0;
+          if (wt <= 0 || rp <= 0) return;
+          const est = CalcEngine.estimate1RM(wt, rp).avg;
+          if (!(est > 0)) return;
+          const cur = bestByGroup[grp];
+          const curComp = cur ? cur._isComp : -1;
+          if (!cur || isComp > curComp || (isComp === curComp && est > cur.est1RM)) {
+            bestByGroup[grp] = {
+              exerciseId: ex.id,
+              group: grp,
+              weight: wt,
+              reps: rp,
+              est1RM: safeRound1(est),
+              updatedAt: Date.now(),
+              _isComp: isComp
+            };
+          }
+        });
+      });
+    });
+    const result = Object.create(null);
+    Object.keys(bestByGroup).forEach(function (grp) {
+      const r = bestByGroup[grp];
+      delete r._isComp;
+      result[r.exerciseId] = r;
+    });
+    return result;
+  }
+
   function getExerciseWeightProfile(ex) {
     if (!ex || ex.equipment === 'bodyweight' || ex.equipment === 'cardio_eq' ||
         ex.muscle === 'warmup' || ex.muscle === 'stretch' || ex.muscle === 'cardio') {
@@ -1855,16 +1985,8 @@
       muscleScoreMap[m.id] = m.score;
     });
 
-    const rawCalib = appState.strengthCalib;
-    const strengthCalib = (rawCalib && rawCalib.exerciseId && Number(rawCalib.est1RM) > 0)
-      ? {
-          exerciseId: String(rawCalib.exerciseId),
-          weight: Number(rawCalib.weight) || 0,
-          reps: Number(rawCalib.reps) || 1,
-          est1RM: safeRound1(Number(rawCalib.est1RM)),
-          updatedAt: Number(rawCalib.updatedAt) || 0
-        }
-      : null;
+    const strengthCalibs = normalizeStrengthCalibsMap(appState, ctx.EXERCISE_MAP);
+    const calibratedGroups = STRENGTH_GROUPS.filter(function (gr) { return Boolean(pickGroupAnchorCalib(strengthCalibs, gr.id, ctx.EXERCISE_MAP)); });
 
     const summaryParts = [
       '体重 ' + weightKg + 'kg',
@@ -1873,11 +1995,14 @@
       lvlInfo.label + '水平',
       '准备度 ' + readinessInfo.readiness + '分'
     ];
-    if (strengthCalib) summaryParts.push('1RM基准 ' + strengthCalib.est1RM + 'kg');
+    if (calibratedGroups.length > 0) {
+      summaryParts.push('已校准 ' + calibratedGroups.length + '/5 条动作链');
+    }
 
     return {
       weightKg: weightKg,
-      strengthCalib: strengthCalib,
+      strengthCalibs: strengthCalibs,
+      calibratedGroups: calibratedGroups.map(function (gr) { return gr.id; }),
       effWeight: safeRound1(effWeight),
       gender: gender,
       heightCm: heightCm,
@@ -1944,22 +2069,29 @@
     const genderFactor = prof.bodyRegion === 'lower' ? aCtx.genderLowerFactor : aCtx.genderUpperFactor;
     const assess1RM = aCtx.effWeight * prof.ratio1RM * genderFactor * aCtx.levelFactor * aCtx.ageFactor * aCtx.goalFactor;
 
-    const calib = (options.preferCalib !== false && aCtx.strengthCalib && aCtx.strengthCalib.est1RM > 0)
-      ? aCtx.strengthCalib
+    const exGroup = getStrengthGroup(ex);
+    const groupMeta = STRENGTH_GROUP_MAP[exGroup] || null;
+    const calibsMap = aCtx.strengthCalibs || normalizeStrengthCalibsMap(ctx.appState, EXERCISE_MAP);
+    const exactCalib = (options.preferCalib !== false && calibsMap[exerciseId]) ? calibsMap[exerciseId] : null;
+    const groupCalib = (!exactCalib && options.preferCalib !== false && STRENGTH_GROUP_MAP[exGroup])
+      ? pickGroupAnchorCalib(calibsMap, exGroup, EXERCISE_MAP)
       : null;
+
     let calib1RM = 0;
     let calibRefName = '';
-    if (calib) {
-      const refEx = EXERCISE_MAP[calib.exerciseId];
+    if (exactCalib) {
+      calib1RM = exactCalib.est1RM;
+      calibRefName = ex ? ex.name.split('（')[0] : exerciseId;
+    } else if (groupCalib) {
+      const refEx = EXERCISE_MAP[groupCalib.exerciseId];
       const refProf = getExerciseWeightProfile(refEx);
-      calibRefName = refEx ? refEx.name.split('（')[0] : calib.exerciseId;
-      if (calib.exerciseId === exerciseId) {
-        calib1RM = calib.est1RM;
-      } else if (!refProf.isBodyweight && refProf.ratio1RM > 0) {
+      calibRefName = refEx ? refEx.name.split('（')[0] : groupCalib.exerciseId;
+      if (!refProf.isBodyweight && refProf.ratio1RM > 0) {
         const refGenderF = refProf.bodyRegion === 'lower' ? aCtx.genderLowerFactor : aCtx.genderUpperFactor;
         const refAssess1RM = Math.max(1, aCtx.effWeight * refProf.ratio1RM * refGenderF * aCtx.levelFactor * aCtx.ageFactor * aCtx.goalFactor);
-        const rawScale = safeClamp(calib.est1RM / refAssess1RM, 0.4, 2.5);
-        const effScale = (prof.bodyRegion === refProf.bodyRegion) ? rawScale : (1 + (rawScale - 1) * 0.6);
+        const rawScale = safeClamp(groupCalib.est1RM / refAssess1RM, 0.45, 2.2);
+        const isAccessory = ex.pattern === 'isolation' || ex.muscle === 'arms' || /calf|raise|fly|提踵|侧平举|夹胸/i.test(String(ex.id || ''));
+        const effScale = isAccessory ? (1 + (rawScale - 1) * 0.75) : rawScale;
         calib1RM = assess1RM * effScale;
       }
     }
@@ -1969,9 +2101,12 @@
       : 0;
     let base1RM = assess1RM;
     let source = 'assessment';
-    if (calib1RM > 0) {
+    if (exactCalib) {
       base1RM = calib1RM;
-      source = 'calibrated';
+      source = 'calibrated_exact';
+    } else if (groupCalib && calib1RM > 0 && (options.preferHistory === false || realBest1RM <= 0)) {
+      base1RM = calib1RM;
+      source = 'calibrated_group';
     } else if (realBest1RM > 0) {
       base1RM = realBest1RM;
       source = 'history';
@@ -2062,9 +2197,11 @@
     const weight = roundToGymIncrement(base1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
     const assessmentWeight = roundToGymIncrement(assess1RM * invEpley * totalMod, ex.equipment, prof.min, prof.step);
 
-    const basisLabel = source === 'calibrated'
-      ? ('1RM联动(' + calibRefName + ' ' + calib.est1RM + 'kg)')
-      : (source === 'history' ? '历史1RM校准' : (aCtx.weightKg + 'kg·' + aCtx.levelLabel));
+    const basisLabel = source === 'calibrated_exact'
+      ? ('精确1RM ' + exactCalib.est1RM + 'kg')
+      : (source === 'calibrated_group'
+          ? ((groupMeta ? groupMeta.short : '同链') + '联动(' + calibRefName + ' ' + groupCalib.est1RM + 'kg)')
+          : (source === 'history' ? '历史1RM校准' : (aCtx.weightKg + 'kg·' + aCtx.levelLabel)));
     const summary = basisLabel + ' · ' + reps + '次@RPE' + rpe + (modifiers.length ? (' · ' + modifiers.join(' / ')) : '');
 
     return {
@@ -2072,6 +2209,8 @@
       assessmentWeight: assessmentWeight,
       unit: prof.unit,
       source: source,
+      group: exGroup,
+      groupShort: groupMeta ? groupMeta.short : '',
       modifiers: modifiers,
       summary: summary,
       assessmentCtx: aCtx
@@ -2102,6 +2241,10 @@
     renderCardioTrendSvg: renderCardioTrendSvg,
     renderInsightsTab: renderInsightsTab,
     computeAssessmentWeightContext: computeAssessmentWeightContext,
+    STRENGTH_GROUPS: STRENGTH_GROUPS,
+    getStrengthGroup: getStrengthGroup,
+    pickGroupAnchorCalib: pickGroupAnchorCalib,
+    extractStrengthCalibsFromHistory: extractStrengthCalibsFromHistory,
     recommendExerciseWeight: recommendExerciseWeight
   };
 })(window);
