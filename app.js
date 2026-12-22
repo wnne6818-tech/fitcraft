@@ -3172,7 +3172,7 @@
           uiState.timer.finished = false;
           if (uiState.timer.intervalId) clearInterval(uiState.timer.intervalId);
           uiState.timer.running = true; uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
-          if (WATCH.onRestTimerStarted) WATCH.onRestTimerStarted();
+          if (WATCH.onRestTimerStarted) WATCH.onRestTimerStarted(buildWatchCtx());
           uiState.timer.intervalId = setInterval(function () {
             RestTimer.tick();
           }, 500);
@@ -3189,7 +3189,7 @@
             clearInterval(uiState.timer.intervalId);
             uiState.timer.intervalId = null;
           }
-          this.syncDOM();
+          if (WATCH.onRestTimerPaused) WATCH.onRestTimerPaused(); this.syncDOM();
         },
         reset() {
           this.pause();
@@ -3204,7 +3204,7 @@
             : uiState.timer.remainSec;
           uiState.timer.remainSec = Math.max(5, curRem + delta);
           if (uiState.timer.running) {
-            uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
+            uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000; if (WATCH.onRestTimerStarted) WATCH.onRestTimerStarted(buildWatchCtx());
           }
           uiState.timer.totalSec = Math.max(uiState.timer.totalSec, uiState.timer.remainSec);
           uiState.timer.finished = false;

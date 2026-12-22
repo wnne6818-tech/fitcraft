@@ -531,6 +531,14 @@
     knownDevices: [],
     lastScanResult: null,
     showManualHrBox: false,
+    lastNotifyDiag: null,
+    pendingRestAlertId: '',
+    pendingRestAlertEndAt: 0,
+    pendingRestAlertSwSent: false,
+    swFiredAlertIds: Object.create(null),
+    delayedTestTimer: null,
+    delayedTestLeftSec: 0,
+    swListenerBound: false,
     boundCtx: null
   };
 
@@ -680,48 +688,245 @@
     return '本课表动作已全部完成，记得点击「完成并保存训练」！';
   }
 
+  let notifyTagSeq = 0;
+  function makeUniqueTag(prefix) {
+    notifyTagSeq++;
+    return String(prefix || 'fitcraft-watch') + '-' + Date.now() + '-' + notifyTagSeq;
+  }
+
+  function bindSwMessageListener() {
+    if (rt.swListenerBound) return;
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker || typeof navigator.serviceWorker.addEventListener !== 'function') return;
+    rt.swListenerBound = true;
+    try {
+      navigator.serviceWorker.addEventListener('message', function (ev) {
+        const data = ev && ev.data;
+        if (data && data.type === 'FITCRAFT_WATCH_NOTIFY_FIRED' && data.id) {
+          rt.swFiredAlertIds[String(data.id)] = true;
+          if (data.slot === 'test') {
+            if (rt.delayedTestTimer) {
+              clearInterval(rt.delayedTestTimer);
+              rt.delayedTestTimer = null;
+            }
+            rt.delayedTestLeftSec = 0;
+            rt.lastNotifyDiag = {
+              ok: true,
+              channel: 'sw-scheduled',
+              permission: getNotifyStatus(),
+              swState: 'active',
+              tag: String(data.tag || ''),
+              error: '',
+              ts: Date.now()
+            };
+            if (rt.modalTab === 'live' && rt.boundCtx) refreshModalIfOpen(rt.boundCtx);
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
+  function isUsableSwReg(reg) {
+    if (!reg || typeof reg.showNotification !== 'function') return false;
+    if ('active' in reg) return Boolean(reg.active);
+    return true;
+  }
+
+  function ensureActiveSwRegistration() {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker) return Promise.resolve(null);
+    const waitReady = function () {
+      if (!navigator.serviceWorker.ready) return Promise.resolve(null);
+      return Promise.race([
+        navigator.serviceWorker.ready.catch(function () { return null; }),
+        new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1400); })
+      ]).then(function (reg) {
+        return isUsableSwReg(reg) ? reg : null;
+      }).catch(function () { return null; });
+    };
+    if (typeof navigator.serviceWorker.getRegistration === 'function') {
+      return Promise.resolve(navigator.serviceWorker.getRegistration()).then(function (reg) {
+        if (isUsableSwReg(reg)) return reg;
+        if (!reg && typeof navigator.serviceWorker.register === 'function' && typeof location !== 'undefined' &&
+            (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          return Promise.resolve(navigator.serviceWorker.register('./sw.js')).catch(function () { return null; }).then(function (newReg) {
+            return isUsableSwReg(newReg) ? newReg : waitReady();
+          });
+        }
+        return waitReady();
+      }).catch(function () { return waitReady(); });
+    }
+    return waitReady();
+  }
+
+  function postToActiveSw(msg) {
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker) return Promise.resolve(false);
+    bindSwMessageListener();
+    const ctrl = navigator.serviceWorker.controller;
+    if (ctrl && typeof ctrl.postMessage === 'function') {
+      try {
+        ctrl.postMessage(msg);
+        return Promise.resolve(true);
+      } catch (e) {}
+    }
+    return ensureActiveSwRegistration().then(function (reg) {
+      if (reg && reg.active && typeof reg.active.postMessage === 'function') {
+        try {
+          reg.active.postMessage(msg);
+          return true;
+        } catch (e) {}
+      }
+      return false;
+    }).catch(function () { return false; });
+  }
+
+  function scheduleSwWatchNotification(slot, id, delayMs, title, body, tag) {
+    return postToActiveSw({
+      type: 'FITCRAFT_SCHEDULE_WATCH_NOTIFY',
+      slot: String(slot || 'rest'),
+      id: String(id || Date.now()),
+      delayMs: Math.max(0, Math.min(300000, Math.round(Number(delayMs) || 0))),
+      title: String(title || '⌚ FitCraft 提醒'),
+      body: String(body || ''),
+      tag: String(tag || makeUniqueTag('fitcraft-sw'))
+    });
+  }
+
+  function cancelSwWatchNotification(slot) {
+    return postToActiveSw({
+      type: 'FITCRAFT_CANCEL_WATCH_NOTIFY',
+      slot: String(slot || 'rest')
+    });
+  }
+
   function sendWatchNotification(title, body, opts) {
     const o = opts || {};
-    if (getNotifyStatus() !== 'granted') return Promise.resolve(false);
+    bindSwMessageListener();
+    const perm = getNotifyStatus();
+    if (perm !== 'granted') {
+      rt.lastNotifyDiag = {
+        ok: false,
+        channel: 'blocked',
+        permission: perm,
+        swState: 'n/a',
+        tag: '',
+        error: '浏览器未授予通知权限',
+        ts: Date.now()
+      };
+      return Promise.resolve(false);
+    }
+    const tag = o.tag || makeUniqueTag('fitcraft-watch');
     const payload = {
       body: String(body || ''),
       icon: './icon-192.png',
       badge: './icon-192.png',
-      tag: o.tag || 'fitcraft-watch-alert',
+      tag: tag,
       renotify: true,
-      vibrate: [220, 100, 220],
-      silent: false
+      requireInteraction: Boolean(o.requireInteraction),
+      vibrate: [300, 100, 300, 100, 400],
+      silent: false,
+      timestamp: Date.now()
     };
-    const fallbackCtor = function () {
-      try { new Notification(title, payload); return true; } catch (e) { return false; }
+    const fallbackCtor = function (prevErr) {
+      try {
+        new Notification(title, payload);
+        rt.lastNotifyDiag = {
+          ok: true,
+          channel: 'ctor',
+          permission: 'granted',
+          swState: 'fallback',
+          tag: tag,
+          error: '',
+          ts: Date.now()
+        };
+        return true;
+      } catch (e) {
+        rt.lastNotifyDiag = {
+          ok: false,
+          channel: 'failed',
+          permission: 'granted',
+          swState: prevErr ? 'inactive' : 'unavailable',
+          tag: tag,
+          error: (e && e.message) || (prevErr && prevErr.message) || '当前环境不支持直接弹窗通知',
+          ts: Date.now()
+        };
+        return false;
+      }
     };
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
-      const showViaReg = function (reg) {
-        if (reg && typeof reg.showNotification === 'function') {
-          return reg.showNotification(title, payload).then(function () { return true; }).catch(fallbackCtor);
-        }
-        return Promise.resolve(fallbackCtor());
-      };
-      if (typeof navigator.serviceWorker.getRegistration === 'function') {
-        return navigator.serviceWorker.getRegistration().then(function (reg) {
-          if (reg) return showViaReg(reg);
-          if (navigator.serviceWorker.ready) {
-            return Promise.race([
-              navigator.serviceWorker.ready,
-              new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1200); })
-            ]).then(showViaReg);
+    return ensureActiveSwRegistration().then(function (reg) {
+      if (!reg) return fallbackCtor(null);
+      const closeOld = (typeof reg.getNotifications === 'function')
+        ? Promise.resolve(reg.getNotifications()).then(function (list) {
+            (list || []).forEach(function (n) {
+              if (n && String(n.tag || '').indexOf('fitcraft-') === 0 && n.tag !== tag && typeof n.close === 'function') {
+                n.close();
+              }
+            });
+          }).catch(function () {})
+        : Promise.resolve();
+      return closeOld.then(function () {
+        return reg.showNotification(title, payload);
+      }).then(function () {
+        rt.lastNotifyDiag = {
+          ok: true,
+          channel: 'sw',
+          permission: 'granted',
+          swState: (reg.active && reg.active.state) || 'active',
+          tag: tag,
+          error: '',
+          ts: Date.now()
+        };
+        return true;
+      }).catch(function (err) {
+        return fallbackCtor(err);
+      });
+    }).catch(function (err) {
+      return fallbackCtor(err);
+    });
+  }
+
+  function scheduleDelayedWatchTest(ctx, delaySec) {
+    bindSwMessageListener();
+    const sec = Math.max(1, Math.min(30, Math.round(Number(delaySec) || 5)));
+    const startCountdown = function () {
+      if (rt.delayedTestTimer) {
+        clearInterval(rt.delayedTestTimer);
+        rt.delayedTestTimer = null;
+      }
+      const brief = getNextSetBrief(ctx && ctx.appState && ctx.appState.activeWorkout, ctx && ctx.EXERCISE_MAP);
+      const testId = 'test-' + Date.now() + '-' + (++notifyTagSeq);
+      const tag = 'fitcraft-test-' + testId;
+      const title = '⌚ FitCraft 锁屏手表测试';
+      const body = '锁屏状态下收到这条震动＝通道完全正常！' + brief;
+      rt.delayedTestLeftSec = sec;
+      let swAccepted = false;
+      const swPromise = scheduleSwWatchNotification('test', testId, sec * 1000, title, body, tag).then(function (ok) {
+        swAccepted = Boolean(ok);
+        return swAccepted;
+      });
+      if (ctx && ctx.showToast) {
+        ctx.showToast('⏳ 已预约 ' + sec + ' 秒后推送！请立刻按手机电源键【锁屏/息屏】，观察 OPPO Watch X2 是否震动');
+      }
+      if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+      rt.delayedTestTimer = setInterval(function () {
+        rt.delayedTestLeftSec = Math.max(0, rt.delayedTestLeftSec - 1);
+        if (rt.delayedTestLeftSec <= 0) {
+          clearInterval(rt.delayedTestTimer);
+          rt.delayedTestTimer = null;
+          if (!swAccepted && !rt.swFiredAlertIds[testId]) {
+            sendWatchNotification(title, body, { tag: tag }).then(function () {
+              if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+            });
           }
-          return fallbackCtor();
-        }).catch(fallbackCtor);
-      }
-      if (navigator.serviceWorker.ready) {
-        return Promise.race([
-          navigator.serviceWorker.ready,
-          new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1200); })
-        ]).then(showViaReg).catch(fallbackCtor);
-      }
+        }
+        if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+      }, 1000);
+      return swPromise;
+    };
+    if (getNotifyStatus() !== 'granted') {
+      return requestNotificationPermission(ctx).then(function (p) {
+        return p === 'granted' ? startCountdown() : false;
+      });
     }
-    return Promise.resolve(fallbackCtor());
+    return startCountdown();
   }
 
   function requestNotificationPermission(ctx) {
@@ -734,7 +939,7 @@
     }
     return Notification.requestPermission().then(function (perm) {
       if (perm === 'granted') {
-        if (ctx && ctx.showToast) ctx.showToast('通知权限已开启！请确保手机「欢太健康/OPPO健康」已允许同步 Chrome 通知到 OPPO Watch X2');
+        if (ctx && ctx.showToast) ctx.showToast('通知权限已开启！请确保手机「欢太健康/OPPO健康」已允许同步 Chrome 与 FitCraft 通知到 OPPO Watch X2');
       } else {
         if (ctx && ctx.showToast) ctx.showToast('通知权限未授予，请在浏览器网站设置中允许通知');
       }
@@ -756,6 +961,7 @@
     rt.restStartedAt = 0;
     rt.restReadyNotified = false;
     rt.showManualHrBox = false;
+    onRestTimerPaused();
   }
 
   function snapshotSessionBuffers() {
@@ -781,24 +987,66 @@
     rt.currentHrvMs = Number(snap.currentHrvMs) || 0;
   }
 
-  function onRestTimerStarted() {
+  function onRestTimerPaused() {
+    const hadPending = Boolean(rt.pendingRestAlertId);
+    rt.pendingRestAlertId = '';
+    rt.pendingRestAlertEndAt = 0;
+    rt.pendingRestAlertSwSent = false;
+    if (hadPending || (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller)) {
+      cancelSwWatchNotification('rest');
+    }
+  }
+
+  function onRestTimerStarted(ctx) {
     rt.restStartedAt = Date.now();
     rt.restPeakBpm = rt.currentBpm || 0;
     rt.restReadyNotified = false;
+    if (ctx && ctx.appState && ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.running) {
+      ensureWatchState(ctx.appState);
+      if (ctx.appState.watchPrefs.notifyOnRestDone && getNotifyStatus() === 'granted') {
+        const endAt = ctx.uiState.timer.endAt || (Date.now() + (Number(ctx.uiState.timer.remainSec) || 60) * 1000);
+        const delayMs = Math.max(1000, endAt - Date.now());
+        if (delayMs <= 300000) {
+          const alertId = 'rest-' + Date.now() + '-' + (++notifyTagSeq);
+          rt.pendingRestAlertId = alertId;
+          rt.pendingRestAlertEndAt = endAt;
+          rt.pendingRestAlertSwSent = false;
+          const modeLbl = ctx.uiState.timer.modeLabel || '';
+          const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
+          const title = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
+          const body = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+          const tag = 'fitcraft-rest-' + alertId;
+          scheduleSwWatchNotification('rest', alertId, delayMs + 400, title, body, tag).then(function (ok) {
+            if (rt.pendingRestAlertId === alertId && ok) rt.pendingRestAlertSwSent = true;
+          });
+        }
+      }
+    }
   }
 
   function onRestTimerFinished(ctx) {
+    const alertId = rt.pendingRestAlertId;
+    const endAt = rt.pendingRestAlertEndAt;
+    const swSent = rt.pendingRestAlertSwSent;
+    rt.pendingRestAlertId = '';
+    rt.pendingRestAlertEndAt = 0;
+    rt.pendingRestAlertSwSent = false;
+    if (alertId || swSent) cancelSwWatchNotification('rest');
+    if (alertId && (rt.swFiredAlertIds[alertId] || (swSent && endAt > 0 && Date.now() - endAt >= 1500))) {
+      return;
+    }
     if (!ctx || !ctx.appState) return;
     ensureWatchState(ctx.appState);
     if (!ctx.appState.watchPrefs.notifyOnRestDone) return;
+    const tag = 'fitcraft-rest-' + (alertId || (Date.now() + '-' + (++notifyTagSeq)));
     const modeLbl = (ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.modeLabel) || '';
     if (modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1) {
-      sendWatchNotification('🧘 拉伸/热身计时结束', '可换边或进入下一动作', { tag: 'fitcraft-rest-done' });
+      sendWatchNotification('🧘 拉伸/热身计时结束', '可换边或进入下一动作', { tag: tag });
       return;
     }
     const brief = getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
     const hrNote = rt.connected && rt.currentBpm > 0 ? (' · 当前心率 ' + rt.currentBpm + ' bpm') : '';
-    sendWatchNotification('⏱ 组间休息结束 · 开下一组', brief + hrNote, { tag: 'fitcraft-rest-done' });
+    sendWatchNotification('⏱ 组间休息结束 · 开下一组', brief + hrNote, { tag: tag });
   }
 
   function handleIncomingBeat(bpm, rrMs, ctx) {
@@ -846,7 +1094,7 @@
           const brief = getNextSetBrief(appState.activeWorkout, ctx.EXERCISE_MAP);
           if (ctx.showToast) ctx.showToast('💚 心率已回落至 ' + rt.currentBpm + ' bpm（就绪区），可开下一组！');
           if (wp.notifyOnHrReady) {
-            sendWatchNotification('💚 心率就绪 (' + rt.currentBpm + ' bpm)', brief, { tag: 'fitcraft-hr-ready' });
+            sendWatchNotification('💚 心率就绪 (' + rt.currentBpm + ' bpm)', brief, { tag: makeUniqueTag('fitcraft-hr') });
           }
         }
       }
@@ -1565,15 +1813,48 @@
           '</ol>' +
         '</details>';
 
+      const lockBtnTxt = rt.delayedTestLeftSec > 0
+        ? ('⏳ ' + rt.delayedTestLeftSec + '秒后推送，请立刻锁屏…')
+        : '🔒 5秒后测试（点完立刻锁屏）';
+      const lockBtnShort = rt.delayedTestLeftSec > 0
+        ? ('⏳ ' + rt.delayedTestLeftSec + 's 锁屏…')
+        : '🔒 5秒锁屏测';
+      const nDiag = rt.lastNotifyDiag;
+      let notifyDiagHtml = '';
+      if (rt.delayedTestLeftSec > 0) {
+        notifyDiagHtml = '<div class="fs-12 text-primary pt-1">⏳ 已预约 ' + rt.delayedTestLeftSec + ' 秒后推送，<strong>请立刻按电源键锁屏</strong>观察手表是否震动！</div>';
+      } else if (nDiag) {
+        const chLabel = nDiag.channel === 'sw'
+          ? ('SW ' + esc(nDiag.swState || 'active'))
+          : (nDiag.channel === 'sw-scheduled' ? 'SW 后台定时' : (nDiag.channel === 'ctor' ? '页面直弹' : esc(nDiag.channel)));
+        notifyDiagHtml = nDiag.ok
+          ? ('<div class="fs-12 pt-1" style="color:var(--primary);">✅ 已投递至手机系统通知栏（' + chLabel + '）。若手机响/震但手表不震，请展开下方 4 步排查。</div>')
+          : ('<div class="fs-12 pt-1" style="color:var(--error);">❌ 浏览器未能发出通知（' + esc(nDiag.error || '权限或后台服务未就绪') + '）。</div>');
+      }
+      const openNotifyHelp = Boolean(nDiag || rt.delayedTestLeftSec > 0);
+      const notifyTroubleshootHtml =
+        '<details class="watch-troubleshoot fs-12" id="watch-notify-troubleshoot"' + (openNotifyHelp ? ' open' : '') + '>' +
+          '<summary class="fw-600" style="cursor:pointer;">❓ 手机震了但手表不震 / 震动传不到 OPPO Watch X2？4 步排查</summary>' +
+          '<ol style="margin:8px 0 0 0;padding-left:18px;line-height:1.6;" class="text-muted">' +
+            '<li><strong>头号原因：OPPO 健康默认「手机亮屏时不推手表」：</strong>点上方 <strong>「🔒 5秒后测试（点完立刻锁屏）」</strong> 后马上按电源键息屏测一次！若锁屏能震而亮屏不震，请打开 <strong>OPPO 健康（欢太健康）→ 设备 → 消息通知</strong> → 开启 <strong>「手机亮屏使用时推送通知」</strong>（或关闭「仅在手机息屏时推送」）；训练休息时也可直接锁屏放兜里（新版已支持后台定时推手表）。</li>' +
+            '<li><strong>确认手机顶部状态栏有没有弹出通知：</strong>若连手机状态栏都没弹或无震动：进 <strong>手机设置 → 应用管理 → Chrome（或 Edge / FitCraft）→ 通知管理</strong> → 点进 <strong>「网站 / Sites」</strong> 渠道 → 开启 <strong>响铃与震动 / 横幅</strong> 并关闭 <strong>「静默通知」</strong>（Android 8+ 静默通知不会转发到手表震动）。</li>' +
+            '<li><strong>安装到桌面（PWA）后应用名可能是 <code>FitCraft</code> 而非 <code>Chrome</code>：</strong>在 <strong>OPPO 健康 → 设备 → 消息通知 → 同步手机通知</strong> 里，把 <strong>Chrome（或 Edge）</strong> 和 <strong>FitCraft</strong> 两个都打开！</li>' +
+            '<li><strong>检查 OPPO 健康权限与手表勿扰：</strong>手机系统设置确认 <strong>OPPO 健康</strong> 拥有 <strong>「通知使用权」</strong> 且允许后台运行；手表下滑快捷栏确认未开启 <strong>勿扰 / 睡眠 / 影院模式</strong>，且佩戴贴紧手腕。</li>' +
+          '</ol>' +
+        '</details>';
+
       const readyNowCard =
         '<div class="card" style="background:var(--secondary);padding:10px 12px;">' +
           '<div class="fw-600 fs-13 mb-2">✅ 手机已连着手表即可直接用（无需蓝牙扫描）</div>' +
           '<div class="space-y-1 fs-12">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<span>🔔 <strong>表盘震动提醒</strong> · ' + (notifyPerm === 'granted' ? '<span class="text-primary">通知已授权</span>' : '未授权通知') + '</span>' +
-              (notifyPerm !== 'granted'
-                ? '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-ready-req-notify">开启通知</button>'
-                : '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-ready-test-notify">测试震动</button>') +
+              '<div class="flex flex-wrap gap-1">' +
+                (notifyPerm !== 'granted'
+                  ? '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-ready-req-notify">开启通知</button>'
+                  : '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-ready-test-notify">立即测试</button>') +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-ready-lock-notify">' + lockBtnShort + '</button>' +
+              '</div>' +
             '</div>' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<span>🩺 <strong>60秒体检联动</strong> · 静息心率/HRV/血氧自动调配重</span>' +
@@ -1634,8 +1915,11 @@
                 (notifyPerm !== 'granted'
                   ? '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-req-notify">🔓 开启浏览器通知权限</button>'
                   : '<span class="badge badge-success">✅ 浏览器通知已授权</span>') +
-                '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-notify">⌚ 发送测试震动到手表</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-notify">⌚ 立即测试通知</button>' +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-test-lock-notify">' + lockBtnTxt + '</button>' +
               '</div>' +
+              notifyDiagHtml +
+              notifyTroubleshootHtml +
             '</div>' +
           '</div>' +
 
@@ -1707,9 +1991,10 @@
         '<div class="card" style="background:var(--secondary);padding:12px;">' +
           '<div class="fw-700 mb-1">② 组间倒计时 & 心率就绪震动推到手表表盘（零门槛必开！）</div>' +
           '<ol style="margin:0;padding-left:18px;" class="text-muted">' +
-            '<li>在「实时心率 & 手表提醒」页点击 <strong>开启浏览器通知权限</strong>。</li>' +
-            '<li>打开手机 <strong>欢太健康 / OPPO 健康 App</strong> → 设备 → OPPO Watch X2 → <strong>消息通知</strong> → 勾选开启 <strong>Chrome / Edge</strong>（以及系统浏览器）。</li>' +
-            '<li>点「发送测试震动到手表」确认表盘立刻弹出提醒——以后每组打完歇息结束或心率回落就绪，手表会自动震动并显示下一组目标重量×次数！</li>' +
+            '<li><strong>允许通知 + 勿静音渠道：</strong>在「实时心率 & 手表提醒」页开启浏览器通知权限；在手机 <strong>设置 → 应用管理 → Chrome（或 Edge / FitCraft）→ 通知管理 → 网站/Sites</strong> 确认开启响铃震动与横幅、关闭「静默通知」。</li>' +
+            '<li><strong>OPPO 健康双勾选 + 亮屏推送：</strong>打开 <strong>欢太健康 / OPPO 健康 App → 设备 → OPPO Watch X2 → 消息通知</strong>，把 <strong>Chrome / Edge</strong> 和桌面安装的 <strong>FitCraft</strong> 都打开；并开启 <strong>「手机亮屏使用时推送通知」</strong>（关闭「仅在手机息屏时推送」）。</li>' +
+            '<li><strong>先测「🔒 5秒后测试（点完立刻锁屏）」：</strong>点完马上按电源键锁屏，确认手机息屏时手表立刻震动。训练期间组间倒计时已支持后台 Service Worker 定时推送，锁屏放兜里也能收到下一组目标重量×次数！</li>' +
+            '<li><strong>确认手表未开勿扰：</strong>手表下滑快捷栏确认未开启勿扰 / 睡眠 / 影院模式，且 OPPO 健康拥有手机「通知使用权」与后台运行权限。</li>' +
           '</ol>' +
         '</div>' +
         '<div class="card" style="background:var(--secondary);padding:12px;">' +
@@ -1734,6 +2019,7 @@
 
   function openWatchModal(ctx, initialTab) {
     rt.boundCtx = ctx;
+    bindSwMessageListener();
     if (initialTab) rt.modalTab = initialTab;
     const drw = typeof document !== 'undefined' ? document.getElementById('mobile-more-drawer') : null;
     if (drw) drw.classList.add('hidden');
@@ -1825,11 +2111,16 @@
       requestNotificationPermission(ctx);
       return true;
     }
+    if (id === 'btn-watch-test-lock-notify' || id === 'btn-watch-ready-lock-notify') {
+      scheduleDelayedWatchTest(ctx, 5);
+      return true;
+    }
     if (id === 'btn-watch-test-notify' || id === 'btn-watch-ready-test-notify') {
       const sendTest = function () {
         const brief = getNextSetBrief(ctx.appState && ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
-        sendWatchNotification('⌚ FitCraft ↔ OPPO Watch X2 测试', '连接成功！' + brief, { tag: 'fitcraft-test-' + Date.now() }).then(function (ok) {
-          if (ctx.showToast) ctx.showToast(ok ? '已发送测试通知！请看 OPPO Watch X2 表盘是否震动' : '通知发送失败：请先刷新页面激活后台服务并允许浏览器通知');
+        sendWatchNotification('⌚ FitCraft ↔ OPPO Watch X2 测试', '连接成功！' + brief, { tag: makeUniqueTag('fitcraft-test') }).then(function (ok) {
+          if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+          if (ctx.showToast) ctx.showToast(ok ? '已投递到手机通知栏！若手机震但手表不震，请点「5秒锁屏测」并看 4 步排查' : '通知发送失败：请先刷新页面激活后台服务并允许浏览器通知');
         });
       };
       if (getNotifyStatus() !== 'granted') {
@@ -2083,8 +2374,11 @@
     isBleSupported: isBleSupported,
     diagnoseBleEnvironment: diagnoseBleEnvironment,
     getNotifyStatus: getNotifyStatus,
+    getNotificationDiag: function () { return rt.lastNotifyDiag; },
     sendWatchNotification: sendWatchNotification,
+    scheduleDelayedWatchTest: scheduleDelayedWatchTest,
     onRestTimerStarted: onRestTimerStarted,
+    onRestTimerPaused: onRestTimerPaused,
     onRestTimerFinished: onRestTimerFinished,
     resetSessionBuffers: resetSessionBuffers,
     snapshotSessionBuffers: snapshotSessionBuffers,
@@ -2107,4 +2401,5 @@
     handleChange: handleChange,
     getRuntime: function () { return rt; }
   };
+  bindSwMessageListener();
 })(typeof window !== 'undefined' ? window : globalThis);
