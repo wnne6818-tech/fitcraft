@@ -6,6 +6,7 @@
   const HR_MEASUREMENT_UUID = 0x2a37;
   const BATTERY_SERVICE_UUID = 0x180f;
   const BATTERY_LEVEL_UUID = 0x2a19;
+  const DEVICE_INFO_SERVICE_UUID = 0x180a;
   const FIT_EPOCH_UNIX = 631065600; // 1989-12-31T00:00:00Z
 
   function clamp(v, lo, hi) {
@@ -526,11 +527,135 @@
     pendingFileRecord: null,
     fileError: '',
     lastError: '',
+    bleAvailability: null,
+    knownDevices: [],
+    lastScanResult: null,
+    showManualHrBox: false,
     boundCtx: null
   };
 
   function isBleSupported() {
     return typeof navigator !== 'undefined' && Boolean(navigator.bluetooth && typeof navigator.bluetooth.requestDevice === 'function');
+  }
+
+  function diagnoseBleEnvironment(envOverride) {
+    const ov = envOverride || {};
+    const ua = String(ov.userAgent !== undefined ? ov.userAgent : (typeof navigator !== 'undefined' ? (navigator.userAgent || '') : ''));
+    const isSecure = ov.isSecureContext !== undefined
+      ? Boolean(ov.isSecureContext)
+      : (typeof window === 'undefined' ? true : window.isSecureContext !== false);
+    const bt = ov.bluetooth !== undefined
+      ? ov.bluetooth
+      : (typeof navigator !== 'undefined' ? navigator.bluetooth : null);
+    const hasBle = Boolean(bt && typeof bt.requestDevice === 'function');
+    const hasGetDevices = Boolean(bt && typeof bt.getDevices === 'function');
+    const hasGetAvailability = Boolean(bt && typeof bt.getAvailability === 'function');
+    const availability = ov.availability !== undefined ? ov.availability : rt.bleAvailability;
+
+    let browserKey = 'other';
+    let browserLabel = '当前浏览器';
+    let canBle = hasBle;
+    if (/MicroMessenger/i.test(ua)) {
+      browserKey = 'wechat';
+      browserLabel = '微信内置浏览器';
+      canBle = false;
+    } else if (/HeyTapBrowser|OppoBrowser/i.test(ua)) {
+      browserKey = 'oppo';
+      browserLabel = 'OPPO 自带浏览器';
+      canBle = false;
+    } else if (/Quark|UCBrowser|MQQBrowser|Baidu|MiuiBrowser|HuaweiBrowser|VivoBrowser/i.test(ua)) {
+      browserKey = 'cn_webview';
+      browserLabel = '国产/系统浏览器';
+      canBle = hasBle;
+    } else if (/iPhone|iPad|iPod/i.test(ua)) {
+      browserKey = 'ios';
+      browserLabel = 'iOS Safari / WebKit';
+      canBle = false;
+    } else if (/EdgA|Edg\//i.test(ua)) {
+      browserKey = 'edge';
+      browserLabel = 'Microsoft Edge';
+      canBle = hasBle;
+    } else if (/Chrome|CriOS/i.test(ua)) {
+      browserKey = 'chrome';
+      browserLabel = 'Chrome';
+      canBle = hasBle;
+    }
+
+    let ok = true;
+    let blocker = '';
+    if (!isSecure) {
+      ok = false;
+      blocker = '当前不是 HTTPS 安全页面，浏览器已禁用蓝牙。请访问 https://wnne6818-tech.github.io/fitcraft/。';
+    } else if (!hasBle || !canBle) {
+      ok = false;
+      blocker = browserLabel + '不支持网页蓝牙（Web Bluetooth）。请改用安卓 Chrome 或 Edge 打开 FitCraft 体验蓝牙心率；当前页面下的「表盘震动提醒 + 60秒体检 + FIT/TCX导入」仍可直接使用。';
+    } else if (availability === false) {
+      ok = false;
+      blocker = '检测到手机蓝牙未开启，或浏览器缺少「附近设备 / 位置信息」权限。请先打开系统蓝牙与定位开关。';
+    }
+
+    return {
+      ok: ok,
+      isSecure: isSecure,
+      hasBle: hasBle,
+      hasGetDevices: hasGetDevices,
+      hasGetAvailability: hasGetAvailability,
+      availability: availability,
+      browserKey: browserKey,
+      browserLabel: browserLabel,
+      blocker: blocker
+    };
+  }
+
+  function shortUuidLabel(uuid) {
+    const s = String(uuid || '').toLowerCase();
+    const m = s.match(/^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/);
+    if (m) return '0x' + m[1];
+    return s.length > 12 ? s.slice(0, 8) + '…' : s;
+  }
+
+  function recordKnownDevice(device) {
+    if (!device) return false;
+    const key = device.id || device.name || '';
+    if (!key) return false;
+    const existingIdx = rt.knownDevices.findIndex(function (d) {
+      return (d.id && device.id && d.id === device.id) || (!d.id && !device.id && d.name === device.name);
+    });
+    if (existingIdx >= 0) {
+      rt.knownDevices[existingIdx] = device;
+      return false;
+    }
+    rt.knownDevices.unshift(device);
+    if (rt.knownDevices.length > 5) rt.knownDevices = rt.knownDevices.slice(0, 5);
+    return true;
+  }
+
+  function refreshBleDiagnostics(ctx) {
+    if (typeof navigator === 'undefined' || !navigator.bluetooth) return;
+    const bt = navigator.bluetooth;
+    if (typeof bt.getAvailability === 'function') {
+      try {
+        Promise.resolve(bt.getAvailability()).then(function (avail) {
+          const val = typeof avail === 'boolean' ? avail : null;
+          if (val !== rt.bleAvailability) {
+            rt.bleAvailability = val;
+            if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+          }
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    if (typeof bt.getDevices === 'function') {
+      try {
+        Promise.resolve(bt.getDevices()).then(function (devs) {
+          if (!Array.isArray(devs) || !devs.length) return;
+          let changed = false;
+          devs.forEach(function (d) {
+            if (recordKnownDevice(d)) changed = true;
+          });
+          if (changed && rt.modalTab === 'live') refreshModalIfOpen(ctx);
+        }).catch(function () {});
+      } catch (e) {}
+    }
   }
 
   function getNotifyStatus() {
@@ -630,6 +755,7 @@
     rt.restPeakBpm = 0;
     rt.restStartedAt = 0;
     rt.restReadyNotified = false;
+    rt.showManualHrBox = false;
   }
 
   function snapshotSessionBuffers() {
@@ -780,7 +906,7 @@
     if (!silent && ctx && ctx.showToast) ctx.showToast('已断开手表心率连接');
   }
 
-  function attachGattServer(device, seq, ctx, isAcceptAll) {
+  function attachGattServer(device, seq, ctx, mode) {
     return device.gatt.connect().then(function (server) {
       if (seq !== rt.connectSeq) {
         try { if (device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
@@ -799,13 +925,26 @@
           refreshModalIfOpen(rt.boundCtx || ctx);
         }
       }).catch(function () {});
-      return server.getPrimaryService(HR_SERVICE_UUID).catch(function (svcErr) {
-        if (isAcceptAll) {
-          const e = new Error('已连上「' + rt.deviceName + '」，但该设备未广播标准心率服务(0x180D)。请先在 OPPO Watch X2 开启「心率广播」后再重试。');
+      return server.getPrimaryService(HR_SERVICE_UUID).catch(function () {
+        const probe = (typeof server.getPrimaryServices === 'function')
+          ? server.getPrimaryServices().catch(function () { return []; })
+          : Promise.resolve([]);
+        return probe.then(function (svcs) {
+          const uuids = Array.isArray(svcs)
+            ? svcs.slice(0, 6).map(function (s) { return shortUuidLabel(s && s.uuid); }).filter(Boolean)
+            : [];
+          rt.lastScanResult = {
+            mode: mode || 'filtered',
+            deviceName: rt.deviceName,
+            status: 'missing_hr_service',
+            servicesFound: uuids,
+            advice: '已成功连上该蓝牙设备（证明手机浏览器蓝牙权限正常），但它当前未广播标准心率服务 (0x180D)。原因：手表处于普通连接模式，尚未在手表端开启「心率广播」。',
+            ts: Date.now()
+          };
+          const e = new Error('已连上「' + rt.deviceName + '」，但未检测到标准心率广播(0x180D)（检测到 ' + uuids.length + ' 个其它服务）。请先在 OPPO Watch X2 开启「心率广播」后再试。');
           e.isMissingHrService = true;
           throw e;
-        }
-        throw svcErr;
+        });
       });
     }).then(function (hrSvc) {
       if (seq !== rt.connectSeq || !hrSvc) return false;
@@ -830,6 +969,15 @@
       rt.simulated = false;
       rt.reconnectAttempts = 0;
       rt.lastError = '';
+      rt.lastScanResult = {
+        mode: mode || 'filtered',
+        deviceName: rt.deviceName,
+        status: 'connected',
+        servicesFound: ['0x180d'],
+        advice: '',
+        ts: Date.now()
+      };
+      recordKnownDevice(device);
       if (ctx && ctx.appState) {
         ensureWatchState(ctx.appState);
         ctx.appState.watchPrefs.lastDeviceName = rt.deviceName;
@@ -846,11 +994,30 @@
       }
       rt.connecting = false;
       rt.connected = false;
-      const msg = (err && err.isMissingHrService)
-        ? err.message
-        : ((err && err.name === 'NotFoundError')
-          ? '未选择设备（若扫不到手表，可点「扫全部蓝牙」或先在 OPPO Watch X2 开启「心率广播」）'
-          : ('连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限')));
+      let msg;
+      if (err && err.isMissingHrService) {
+        msg = err.message;
+      } else if (err && err.name === 'NotFoundError') {
+        msg = '未选择设备（若列表为空请检查安卓定位与 Chrome「附近设备」权限；若能看到其它设备但无手表，请先在 OPPO Watch X2 开启「心率广播」）';
+        rt.lastScanResult = {
+          mode: mode || 'filtered',
+          deviceName: '',
+          status: 'not_found',
+          servicesFound: [],
+          advice: '若扫描列表 0 个设备：请打开安卓定位(GPS)并在 Chrome 权限中开启「附近设备 + 位置信息」。若能看到周围设备但看不到手表：说明手表连着欢太健康且未开启「心率广播」，或需使用「蓝牙诊断扫描」查看「未知设备」。',
+          ts: Date.now()
+        };
+      } else {
+        msg = '连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限');
+        rt.lastScanResult = {
+          mode: mode || 'filtered',
+          deviceName: rt.deviceName || '',
+          status: 'gatt_error',
+          servicesFound: [],
+          advice: '连接被中断或拒绝。若手机同时连着欢太健康/OPPO健康，部分固件可能限制同手机双路 BLE 连接；可重试一次或先在欢太健康确认手表状态，也可直接使用「表盘震动提醒 + 抬腕记心率」。',
+          ts: Date.now()
+        };
+      }
       rt.lastError = msg;
       syncLiveDOM(rt.boundCtx || ctx);
       refreshModalIfOpen(rt.boundCtx || ctx);
@@ -859,15 +1026,54 @@
     });
   }
 
+  function bindDeviceAndAttach(device, seq, ctx, mode) {
+    detachDeviceListeners();
+    rt.device = device;
+    rt.deviceName = device.name || 'OPPO Watch / 未知蓝牙设备';
+    rt.onGattDisconnected = function () {
+      if (seq !== rt.connectSeq || rt.manualDisconnect) return;
+      rt.connected = false;
+      rt.currentBpm = 0;
+      syncLiveDOM(rt.boundCtx || ctx);
+      refreshModalIfOpen(rt.boundCtx || ctx);
+      if (rt.reconnectAttempts < 3 && rt.device) {
+        const delays = [2000, 5000, 10000];
+        const delay = delays[rt.reconnectAttempts++];
+        clearReconnectTimer();
+        if (ctx && ctx.showToast) ctx.showToast('手表蓝牙暂时断开，' + Math.round(delay / 1000) + ' 秒后自动重连 (' + rt.reconnectAttempts + '/3)…');
+        rt.reconnectTimer = setTimeout(function () {
+          if (seq !== rt.connectSeq || rt.manualDisconnect || !rt.device) return;
+          rt.connecting = true;
+          syncLiveDOM(rt.boundCtx || ctx);
+          attachGattServer(rt.device, seq, rt.boundCtx || ctx, mode);
+        }, delay);
+      } else if (ctx && ctx.showToast) {
+        ctx.showToast('手表蓝牙心率连接已断开');
+      }
+    };
+    device.addEventListener('gattserverdisconnected', rt.onGattDisconnected);
+    return attachGattServer(device, seq, ctx, mode);
+  }
+
   function connectBleWatch(ctx, opts) {
     const o = opts || {};
     const acceptAll = Boolean(o.acceptAll);
+    const mode = acceptAll ? 'all' : 'filtered';
     rt.boundCtx = ctx;
     rt.lastError = '';
-    if (!isBleSupported()) {
-      rt.lastError = '当前浏览器未开启 Web Bluetooth API。请使用安卓 Chrome / Edge，或点击下方「模拟实时心率」体验联动效果。';
+    const diag = diagnoseBleEnvironment();
+    if (!diag.ok) {
+      rt.lastError = diag.blocker;
+      rt.lastScanResult = {
+        mode: mode,
+        deviceName: '',
+        status: 'env_blocked',
+        servicesFound: [],
+        advice: diag.blocker,
+        ts: Date.now()
+      };
       refreshModalIfOpen(ctx);
-      if (ctx && ctx.showToast) ctx.showToast('当前浏览器不支持 Web Bluetooth，建议使用安卓 Chrome/Edge');
+      if (ctx && ctx.showToast) ctx.showToast(diag.blocker);
       return Promise.resolve(false);
     }
     if (rt.connected || rt.simTimer) disconnectWatch(ctx, true);
@@ -879,49 +1085,74 @@
     refreshModalIfOpen(ctx);
 
     const reqOpts = acceptAll
-      ? { acceptAllDevices: true, optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID] }
-      : { filters: [{ services: [HR_SERVICE_UUID] }], optionalServices: [BATTERY_SERVICE_UUID] };
+      ? {
+          acceptAllDevices: true,
+          optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
+        }
+      : {
+          filters: [
+            { services: [HR_SERVICE_UUID] },
+            { namePrefix: 'OPPO' },
+            { namePrefix: 'Watch' },
+            { namePrefix: 'OnePlus' },
+            { namePrefix: 'OWW' }
+          ],
+          optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
+        };
 
     return navigator.bluetooth.requestDevice(reqOpts).then(function (device) {
       if (seq !== rt.connectSeq) return false;
-      rt.device = device;
-      rt.deviceName = device.name || 'OPPO Watch / 蓝牙心率设备';
-      rt.onGattDisconnected = function () {
-        if (seq !== rt.connectSeq || rt.manualDisconnect) return;
-        rt.connected = false;
-        rt.currentBpm = 0;
-        syncLiveDOM(rt.boundCtx || ctx);
-        refreshModalIfOpen(rt.boundCtx || ctx);
-        if (rt.reconnectAttempts < 3 && rt.device) {
-          const delays = [2000, 5000, 10000];
-          const delay = delays[rt.reconnectAttempts++];
-          clearReconnectTimer();
-          if (ctx && ctx.showToast) ctx.showToast('手表蓝牙暂时断开，' + Math.round(delay / 1000) + ' 秒后自动重连 (' + rt.reconnectAttempts + '/3)…');
-          rt.reconnectTimer = setTimeout(function () {
-            if (seq !== rt.connectSeq || rt.manualDisconnect || !rt.device) return;
-            rt.connecting = true;
-            syncLiveDOM(rt.boundCtx || ctx);
-            attachGattServer(rt.device, seq, rt.boundCtx || ctx, acceptAll);
-          }, delay);
-        } else if (ctx && ctx.showToast) {
-          ctx.showToast('手表蓝牙心率连接已断开');
-        }
-      };
-      device.addEventListener('gattserverdisconnected', rt.onGattDisconnected);
-      return attachGattServer(device, seq, ctx, acceptAll);
+      return bindDeviceAndAttach(device, seq, ctx, mode);
     }).catch(function (err) {
       if (seq !== rt.connectSeq) return false;
       rt.connecting = false;
       rt.connected = false;
-      const msg = (err && err.name === 'NotFoundError')
-        ? '未选择设备（若扫不到手表，可点「扫全部蓝牙」或先在 OPPO Watch X2 开启「心率广播」）'
-        : ('连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限'));
+      let msg;
+      if (err && err.name === 'NotFoundError') {
+        msg = '未选择设备（若列表为空请检查安卓定位与 Chrome「附近设备」权限；若能看到其它设备但无手表，请先在 OPPO Watch X2 开启「心率广播」）';
+        rt.lastScanResult = {
+          mode: mode,
+          deviceName: '',
+          status: 'not_found',
+          servicesFound: [],
+          advice: '若扫描列表 0 个设备：请打开安卓定位(GPS)并在 Chrome 权限中开启「附近设备 + 位置信息」。若能看到周围设备但看不到手表：说明手表连着欢太健康且未开启「心率广播」，或需使用「蓝牙诊断扫描」查看「未知设备」。',
+          ts: Date.now()
+        };
+      } else {
+        msg = '连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限');
+        rt.lastScanResult = {
+          mode: mode,
+          deviceName: '',
+          status: 'gatt_error',
+          servicesFound: [],
+          advice: '浏览器调用蓝牙扫描失败，请确认系统蓝牙已开启、页面位于 HTTPS 环境且未被省电策略限制。',
+          ts: Date.now()
+        };
+      }
       rt.lastError = msg;
       syncLiveDOM(rt.boundCtx || ctx);
       refreshModalIfOpen(rt.boundCtx || ctx);
       if (ctx && ctx.showToast) ctx.showToast(msg);
       return false;
     });
+  }
+
+  function reconnectKnownDevice(deviceId, ctx) {
+    rt.boundCtx = ctx;
+    rt.lastError = '';
+    const dev = rt.knownDevices.find(function (d) { return d && d.id === deviceId; }) || rt.knownDevices[0];
+    if (!dev || !dev.gatt) {
+      if (ctx && ctx.showToast) ctx.showToast('未找到已授权设备记录，请重新点击搜索连接');
+      return Promise.resolve(false);
+    }
+    if (rt.connected || rt.simTimer) disconnectWatch(ctx, true);
+    const seq = ++rt.connectSeq;
+    rt.manualDisconnect = false;
+    rt.reconnectAttempts = 0;
+    rt.connecting = true;
+    syncLiveDOM(ctx);
+    refreshModalIfOpen(ctx);
+    return bindDeviceAndAttach(dev, seq, ctx, 'known');
   }
 
   function startSimulatedStream(ctx) {
@@ -957,12 +1188,14 @@
   // ==================================================================
   function summarizeSessionForWorkout(profile, durationMin, appState) {
     if (!rt.samples.length) return null;
-    let sum = 0, max = 0, min = 999;
+    let sum = 0, max = 0, min = 999, realBleCount = 0;
     for (let i = 0; i < rt.samples.length; i++) {
-      const b = rt.samples[i].bpm;
+      const s = rt.samples[i];
+      const b = s.bpm;
       sum += b;
       if (b > max) max = b;
       if (b < min) min = b;
+      if (!s.manual) realBleCount++;
     }
     const avgHr = Math.round(sum / rt.samples.length);
     const recSpanMin = rt.samples.length >= 2 ? (rt.samples[rt.samples.length - 1].ts - rt.samples[0].ts) / 60000 : 0;
@@ -989,7 +1222,8 @@
       zonesSec: rt.zonesSec.map(function (sec) { return Math.round(sec); }),
       keytelKcal: keytelKcal,
       isSimulated: Boolean(rt.simulated),
-      useHrKcal: Boolean(!rt.simulated && wp.useHrKcal && rt.samples.length >= 10 && keytelKcal > 0),
+      isManualOnly: Boolean(!rt.simulated && rt.samples.length > 0 && realBleCount === 0),
+      useHrKcal: Boolean(!rt.simulated && wp.useHrKcal && realBleCount >= 10 && keytelKcal > 0),
       sparkline: spark
     };
   }
@@ -1017,8 +1251,42 @@
   }
 
   // ==================================================================
-  // 7. Live Header Pill & Active Workout Strip Renderer
+  // 7. Live Header Pill, Manual Wrist-HR Fallback & Active Workout Strip
   // ==================================================================
+  function logManualHeartRate(bpm, ctx) {
+    const bVal = Math.round(Number(bpm));
+    if (!isFinite(bVal) || bVal < 40 || bVal > 220) {
+      if (ctx && ctx.showToast) ctx.showToast('请输入合理心率值（40–220 bpm）');
+      return false;
+    }
+    const now = Date.now();
+    rt.currentBpm = bVal;
+    rt.lastBeatAt = now;
+    const appState = ctx && ctx.appState;
+    if (appState) ensureWatchState(appState);
+    if (appState && appState.activeWorkout) {
+      rt.samples.push({ ts: now, bpm: bVal, manual: true });
+      rt.sampleSum += bVal;
+      if (bVal > rt.sampleMax) rt.sampleMax = bVal;
+      if (bVal < rt.sampleMin) rt.sampleMin = bVal;
+      if (rt.samples.length > 7200) {
+        const dropped = rt.samples.shift();
+        rt.sampleSum = Math.max(0, rt.sampleSum - (dropped ? dropped.bpm : 0));
+      }
+    }
+    rt.showManualHrBox = false;
+    refreshLiveStrip(ctx);
+    syncLiveDOM(ctx);
+    if (ctx && ctx.showToast) {
+      const maxHr = getMaxHr(appState && appState.profile && appState.profile.age);
+      const restHr = getRestingHr(appState);
+      const readyTarget = getReadyHrTarget(maxHr, restHr, (appState && appState.watchPrefs && appState.watchPrefs.hrReadyPct) || 65);
+      const z = getHrZone(bVal, maxHr, restHr);
+      ctx.showToast('已速记心率 ' + bVal + ' bpm · ' + z.name + (bVal <= readyTarget ? '（💚 已在就绪区）' : ('（恢复目标 ≤' + readyTarget + '）')));
+    }
+    return true;
+  }
+
   function getStripLiveMeta(avgHr, maxSample) {
     const parts = [rt.deviceName || 'OPPO Watch X2'];
     if (avgHr > 0) parts.push('均 ' + avgHr + ' / 峰 ' + maxSample + ' bpm');
@@ -1028,7 +1296,7 @@
     return parts.join(' · ');
   }
 
-  function renderLiveWorkoutStrip(ctx) {
+  function renderLiveWorkoutStripInner(ctx) {
     const appState = ctx && ctx.appState;
     if (!appState) return '';
     ensureWatchState(appState);
@@ -1041,48 +1309,95 @@
     const isReady = rt.currentBpm > 0 && rt.currentBpm <= readyTarget;
 
     if (!rt.connected) {
+      const notifyReady = getNotifyStatus() === 'granted';
+      const hasManual = rt.samples.length > 0;
+      const summaryHtml = hasManual
+        ? ('<div class="flex flex-wrap items-center gap-1">' +
+             '<strong>⌚ ' + (rt.currentBpm || avgHr) + ' bpm</strong>' +
+             (z ? '<span class="badge" style="background:' + z.color + ';color:#fff;border:none;">' + esc(z.name) + '</span>' : '') +
+             '<span class="badge badge-primary">抬腕速记</span>' +
+             '<span class="text-muted tabular">均 ' + avgHr + ' / 峰 ' + maxSample + ' bpm（' + rt.samples.length + '次）</span>' +
+           '</div>')
+        : ('<strong>⌚ OPPO Watch X2</strong>' +
+           '<span class="text-muted"> · ' + (notifyReady ? '🔔 表盘提醒已就绪' : '表盘震动提醒可用 · 蓝牙未连') + '</span>');
+      const manualBoxHtml = rt.showManualHrBox
+        ? ('<div class="watch-manual-row">' +
+             '<span class="fs-12 text-muted">看一眼手表速记：</span>' +
+             [110, 125, 140, 155, 170].map(function (v) {
+               return '<button type="button" class="btn btn-xs btn-secondary" data-watch-manual-bpm="' + v + '">' + v + '</button>';
+             }).join('') +
+             '<input type="number" id="input-watch-manual-bpm" min="40" max="220" class="input input-sm" placeholder="bpm" style="width:74px;"/>' +
+             '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-manual-hr-save">记录</button>' +
+           '</div>')
+        : '';
       return (
-        '<div id="watch-live-strip" data-connected="false" class="watch-live-strip mb-3">' +
-          '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<div class="fs-12">' +
-              '<strong>⌚ OPPO Watch X2 实时联动</strong>' +
-              '<span class="text-muted"> · 连接蓝牙心率广播获取秒级心率、组间心率就绪提示与精准消耗</span>' +
-            '</div>' +
-            '<div class="flex flex-wrap gap-1">' +
-              '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-quick-connect">📡 连接手表心率</button>' +
-              '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">设置 / 教程</button>' +
-            '</div>' +
+        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+          '<div class="fs-12" style="min-width:0;">' + summaryHtml + '</div>' +
+          '<div class="flex flex-wrap gap-1">' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-quick-connect">📡 连蓝牙心率</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-toggle-manual-hr">❤️ 抬腕记心率</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">排查 / 联动</button>' +
           '</div>' +
-        '</div>'
+        '</div>' +
+        manualBoxHtml
       );
     }
 
     const recentBpms = rt.samples.slice(-36).map(function (s) { return s.bpm; });
     return (
-      '<div id="watch-live-strip" data-connected="true" class="watch-live-strip connected mb-3" style="border-color:' + (z ? z.color : 'var(--primary)') + ';">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2">' +
-          '<div class="flex items-center gap-3" style="min-width:0;">' +
-            '<div id="watch-strip-bpm-wrap" class="watch-bpm-badge" style="color:' + (z ? z.color : 'var(--primary)') + ';">' +
-              '<span class="watch-heart-pulse">❤️</span>' +
-              '<span id="watch-strip-bpm" class="fs-24 fw-700 tabular">' + (rt.currentBpm || '--') + '</span>' +
-              '<span class="fs-11 text-muted">bpm</span>' +
-            '</div>' +
-            '<div class="fs-12" style="min-width:0;">' +
-              '<div class="flex flex-wrap items-center gap-1">' +
-                '<span id="watch-strip-zone" class="badge" style="background:' + (z ? z.color : 'var(--primary)') + ';color:#fff;border:none;">' + (z ? esc(z.name) : '采样中') + '</span>' +
-                '<span id="watch-strip-ready" class="badge ' + (isReady ? 'badge-success' : 'badge-warning') + '">' + (isReady ? ('💚 就绪 ≤' + readyTarget) : ('恢复目标 ≤' + readyTarget)) + '</span>' +
-                (rt.batteryPct !== null ? '<span class="badge">🔋 ' + rt.batteryPct + '%</span>' : '') +
-              '</div>' +
-              '<div id="watch-strip-meta" class="text-muted tabular mt-1">' + esc(getStripLiveMeta(avgHr, maxSample)) + '</div>' +
-            '</div>' +
+      '<div class="flex flex-wrap items-center justify-between gap-2">' +
+        '<div class="flex items-center gap-3" style="min-width:0;">' +
+          '<div id="watch-strip-bpm-wrap" class="watch-bpm-badge" style="color:' + (z ? z.color : 'var(--primary)') + ';">' +
+            '<span class="watch-heart-pulse">❤️</span>' +
+            '<span id="watch-strip-bpm" class="fs-24 fw-700 tabular">' + (rt.currentBpm || '--') + '</span>' +
+            '<span class="fs-11 text-muted">bpm</span>' +
           '</div>' +
-          '<div class="flex items-center gap-2">' +
-            '<div id="watch-strip-spark" class="watch-spark-wrap">' + renderHrSparklineSvg(recentBpms, z && z.color) + '</div>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">⌚ 面板</button>' +
+          '<div class="fs-12" style="min-width:0;">' +
+            '<div class="flex flex-wrap items-center gap-1">' +
+              '<span id="watch-strip-zone" class="badge" style="background:' + (z ? z.color : 'var(--primary)') + ';color:#fff;border:none;">' + (z ? esc(z.name) : '采样中') + '</span>' +
+              '<span id="watch-strip-ready" class="badge ' + (isReady ? 'badge-success' : 'badge-warning') + '">' + (isReady ? ('💚 就绪 ≤' + readyTarget) : ('恢复目标 ≤' + readyTarget)) + '</span>' +
+              (rt.batteryPct !== null ? '<span class="badge">🔋 ' + rt.batteryPct + '%</span>' : '') +
+            '</div>' +
+            '<div id="watch-strip-meta" class="text-muted tabular mt-1">' + esc(getStripLiveMeta(avgHr, maxSample)) + '</div>' +
           '</div>' +
+        '</div>' +
+        '<div class="flex items-center gap-2">' +
+          '<div id="watch-strip-spark" class="watch-spark-wrap">' + renderHrSparklineSvg(recentBpms, z && z.color) + '</div>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">⌚ 面板</button>' +
         '</div>' +
       '</div>'
     );
+  }
+
+  function renderLiveWorkoutStrip(ctx) {
+    const appState = ctx && ctx.appState;
+    if (!appState) return '';
+    ensureWatchState(appState);
+    const maxHr = getMaxHr(appState.profile && appState.profile.age);
+    const restHr = getRestingHr(appState);
+    const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
+    const styleAttr = rt.connected ? (' style="border-color:' + (z ? z.color : 'var(--primary)') + ';"') : '';
+    return (
+      '<div id="watch-live-strip" data-connected="' + String(rt.connected) + '" class="watch-live-strip' + (rt.connected ? ' connected' : '') + ' mb-3"' + styleAttr + '>' +
+        renderLiveWorkoutStripInner(ctx) +
+      '</div>'
+    );
+  }
+
+  function refreshLiveStrip(ctx) {
+    const strip = typeof document !== 'undefined' ? document.getElementById('watch-live-strip') : null;
+    if (!strip || !ctx || !ctx.appState) return;
+    strip.setAttribute('data-connected', String(rt.connected));
+    strip.classList.toggle('connected', rt.connected);
+    if (rt.connected) {
+      const maxHr = getMaxHr(ctx.appState.profile && ctx.appState.profile.age);
+      const restHr = getRestingHr(ctx.appState);
+      const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
+      strip.style.borderColor = z ? z.color : 'var(--primary)';
+    } else {
+      strip.style.borderColor = '';
+    }
+    strip.innerHTML = renderLiveWorkoutStripInner(ctx);
   }
 
   function syncLiveDOM(ctx) {
@@ -1100,7 +1415,7 @@
     const strip = typeof document !== 'undefined' ? document.getElementById('watch-live-strip') : null;
     if (strip && ctx && ctx.appState) {
       if (strip.getAttribute('data-connected') !== String(rt.connected)) {
-        strip.outerHTML = renderLiveWorkoutStrip(ctx);
+        refreshLiveStrip(ctx);
       } else if (rt.connected) {
         ensureWatchState(ctx.appState);
         const maxHr = getMaxHr(ctx.appState.profile && ctx.appState.profile.age);
@@ -1166,7 +1481,7 @@
     const restHr = getRestingHr(appState);
     const readyTarget = getReadyHrTarget(maxHr, restHr, wp.hrReadyPct);
     const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
-    const bleOk = isBleSupported();
+    const diag = diagnoseBleEnvironment();
     const notifyPerm = getNotifyStatus();
     const tab = rt.modalTab || 'live';
 
@@ -1189,7 +1504,7 @@
       if (!rt.connected) {
         actionBtnsHtml =
           '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect"' + (rt.connecting ? ' disabled' : '') + '>' + (rt.connecting ? '⏳ 正在扫描蓝牙设备…' : '📡 搜索连接 OPPO Watch X2 (BLE)') + '</button>' +
-          '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-ble-connect-all"' + (rt.connecting ? ' disabled' : '') + '>🔍 搜不到？扫全部蓝牙</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-ble-connect-all"' + (rt.connecting ? ' disabled' : '') + '>🔍 蓝牙诊断扫描（含未知设备）</button>' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-start">🧪 模拟心率流体验</button>';
       } else if (rt.simulated) {
         actionBtnsHtml =
@@ -1199,9 +1514,82 @@
         actionBtnsHtml =
           '<button type="button" class="btn btn-sm btn-danger" id="btn-watch-ble-disconnect">断开实时心率</button>';
       }
+
+      const knownBtnsHtml = (!rt.connected && rt.knownDevices.length > 0)
+        ? ('<div class="flex flex-wrap items-center gap-1">' +
+             '<span class="fs-12 text-muted">已授权设备：</span>' +
+             rt.knownDevices.map(function (dev) {
+               const dLabel = esc(dev.name || '已授权蓝牙设备');
+               return '<button type="button" class="btn btn-xs btn-secondary" data-watch-known-id="' + esc(dev.id || '') + '"' + (rt.connecting ? ' disabled' : '') + '>🔁 重连 ' + dLabel + '</button>';
+             }).join('') +
+           '</div>')
+        : '';
+
+      const adapterTxt = diag.availability === true ? '可用' : (diag.availability === false ? '未开或受限' : '待测');
+      const envPillsHtml =
+        '<div class="watch-env-pills fs-11">' +
+          '<span class="badge ' + (diag.isSecure ? 'badge-success' : 'badge-warning') + '">' + (diag.isSecure ? '✅ HTTPS' : '❌ 非HTTPS') + '</span>' +
+          '<span class="badge">' + esc(diag.browserLabel) + '</span>' +
+          '<span class="badge ' + (diag.hasBle ? 'badge-success' : 'badge-warning') + '">' + (diag.hasBle ? '✅ BLE API' : '❌ 无BLE API') + '</span>' +
+          '<span class="badge ' + (diag.availability === false ? 'badge-warning' : '') + '">适配器：' + adapterTxt + '</span>' +
+        '</div>';
+
+      const scan = rt.lastScanResult;
+      const showDiagBox = Boolean(rt.lastError || (scan && scan.status !== 'connected'));
+      let diagBoxHtml = '';
+      if (showDiagBox) {
+        const svcTxt = scan && Array.isArray(scan.servicesFound) && scan.servicesFound.length > 0
+          ? ('已识别服务 (' + scan.servicesFound.length + ')：' + scan.servicesFound.join(', '))
+          : (scan && scan.status === 'missing_hr_service' ? '已识别服务：0 个（未暴露 0x180D）' : '');
+        diagBoxHtml =
+          '<div class="watch-diag-box fs-12">' +
+            (rt.lastError ? '<div class="fw-600" style="color:var(--error);">⚠️ ' + esc(rt.lastError) + '</div>' : '') +
+            (scan && scan.status !== 'connected'
+              ? '<div class="text-muted mt-1">诊断状态：<code>' + esc(scan.status) + '</code>' +
+                (scan.deviceName ? (' · 设备：' + esc(scan.deviceName)) : '') +
+                (svcTxt ? (' · ' + esc(svcTxt)) : '') +
+                (scan.advice ? ('<div class="mt-1">' + esc(scan.advice) + '</div>') : '') +
+                '</div>'
+              : '') +
+          '</div>';
+      }
+
+      const openTroubleshoot = Boolean(showDiagBox);
+      const troubleshootHtml =
+        '<details class="watch-troubleshoot fs-12"' + (openTroubleshoot ? ' open' : '') + '>' +
+          '<summary class="fw-600" style="cursor:pointer;">❓ 搜不到 OPPO Watch X2？排除『手机已连手表』的 3 步排查</summary>' +
+          '<ol style="margin:8px 0 0 0;padding-left:18px;line-height:1.6;" class="text-muted">' +
+            '<li><strong>为什么「手机连着手表」会搜不到（且单独断开也没用）：</strong>手机连着欢太健康/OPPO健康时走私有通道且停止 BLE 对外广播；Chrome Web Bluetooth 只扫主动广播的 BLE 外设，不会列出系统已配对设备。而且就算断开手机连接，手表默认也不会发标准心率服务(<code>0x180D</code>)。</li>' +
+            '<li><strong>必须在手表端开启「心率广播」：</strong>在 OPPO Watch X2 打开系统「心率广播」（或全智能手表安装 BLE 心率广播工具如 <em>Heart for Bluetooth</em>）。注意：部分广播使用随机 MAC 会显示为 <strong>「未知设备」</strong>，点上方「蓝牙诊断扫描」尝试连接它。</li>' +
+            '<li><strong>10 秒区分是「手表未广播」还是「安卓权限拦截」：</strong>点「蓝牙诊断扫描（含未知设备）」——若列表 <strong>0 个设备（连周围耳机/电视都没有）</strong>，请打开手机下拉栏 <strong>位置信息(GPS)</strong> 并在「设置→应用管理→Chrome→权限」开启 <strong>附近设备 + 位置信息</strong>；若能看到周边设备但看不到手表或连上报错，则说明手表未发 <code>0x180D</code> 或同手机欢太健康通道互斥（可改用上方 <strong>表盘震动提醒 + 训练页「抬腕记心率」+ FIT 导入</strong>）。</li>' +
+          '</ol>' +
+        '</details>';
+
+      const readyNowCard =
+        '<div class="card" style="background:var(--secondary);padding:10px 12px;">' +
+          '<div class="fw-600 fs-13 mb-2">✅ 手机已连着手表即可直接用（无需蓝牙扫描）</div>' +
+          '<div class="space-y-1 fs-12">' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span>🔔 <strong>表盘震动提醒</strong> · ' + (notifyPerm === 'granted' ? '<span class="text-primary">通知已授权</span>' : '未授权通知') + '</span>' +
+              (notifyPerm !== 'granted'
+                ? '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-ready-req-notify">开启通知</button>'
+                : '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-ready-test-notify">测试震动</button>') +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span>🩺 <strong>60秒体检联动</strong> · 静息心率/HRV/血氧自动调配重</span>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-watch-tab="import">去录入</button>' +
+            '</div>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2">' +
+              '<span>📂 <strong>FIT / TCX 导入</strong> · 运动结束后一键同步记录</span>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-watch-tab="import">去导入</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+
       return (
         '<div class="space-y-3" id="watch-bridge-modal-root">' +
           tabsHtml +
+          readyNowCard +
           '<div class="card" style="background:var(--secondary);padding:12px;" id="watch-modal-live-readout">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
@@ -1216,13 +1604,12 @@
             '</div>' +
           '</div>' +
 
-          (rt.lastError ? '<div class="fs-12" style="color:var(--error);padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.1);">⚠️ ' + esc(rt.lastError) + '</div>' : '') +
-
+          envPillsHtml +
+          (!diag.ok && !rt.lastError ? '<div class="watch-diag-box fs-12" style="color:var(--error);">⚠️ ' + esc(diag.blocker) + '</div>' : '') +
+          knownBtnsHtml +
           '<div class="flex flex-wrap gap-2">' + actionBtnsHtml + '</div>' +
-
-          '<div class="fs-12 text-muted">' +
-            (bleOk ? '✅ 当前浏览器支持 Web Bluetooth（BLE 0x180D），可直接连接手表蓝牙心率广播。' : 'ℹ️ 当前浏览器未开放 Web Bluetooth（安卓推荐 Chrome / Edge，也可先点「模拟心率流」体验或使用下方通知/文件联动）。') +
-          '</div>' +
+          diagBoxHtml +
+          troubleshootHtml +
 
           '<div class="card" style="padding:12px;">' +
             '<div class="fw-600 fs-13 mb-2">🔔 组间休息 & 心率就绪推送到 OPPO Watch X2 震动</div>' +
@@ -1309,11 +1696,12 @@
       '<div class="space-y-3 fs-13" style="line-height:1.65;" id="watch-bridge-modal-root">' +
         tabsHtml +
         '<div class="card" style="background:var(--secondary);padding:12px;">' +
-          '<div class="fw-700 mb-1">① 训练中 BLE 实时心率直连（OPPO Watch X2）</div>' +
+          '<div class="fw-700 mb-1">① 训练中 BLE 实时心率直连（排除「手机已连手表」误区）</div>' +
           '<ol style="margin:0;padding-left:18px;" class="text-muted">' +
-            '<li><strong>开启手表心率广播：</strong>在 OPPO Watch X2 上打开系统「心率广播 / 心率推送」；若当前国行 ColorOS Watch 版本暂未自带，可在手表端（全智能安卓底座）安装任意标准 BLE 心率广播小工具（如 <em>Heart for Bluetooth</em> / BLE HR Broadcaster）并开启广播。</li>' +
-            '<li><strong>手机端直连：</strong>在安卓手机使用 <strong>Chrome 或 Edge</strong> 打开 FitCraft（HTTPS 网址）→ 点「搜索连接 OPPO Watch X2 (BLE)」→ 选中手表名称即可 1 秒实时显示心率曲线与 5 区间；若未出现在列表可点「搜不到？扫全部蓝牙」。</li>' +
-            '<li><strong>兼容设备：</strong>同时兼容任意标准 BLE 0x180D 心率带/臂带（迈金、高驰、佳明、Polar、迪卡侬等）。</li>' +
+            '<li><strong>先理解为什么搜不到：</strong>手机已连着欢太健康/OPPO健康时，手表走私有通道且不对外发送 BLE 心率广播；Chrome Web Bluetooth <strong>不会列出系统已配对设备</strong>。仅断开手机蓝牙也没有用——必须在手表端开启「心率广播」。</li>' +
+            '<li><strong>开启手表心率广播：</strong>在 OPPO Watch X2 上打开系统「心率广播」；若当前版本暂未自带，可在手表端（全智能安卓底座）安装标准 BLE 心率广播工具（如 <em>Heart for Bluetooth</em>）并保持开启。部分广播使用随机 MAC，在「蓝牙诊断扫描」里会显示为 <strong>「未知设备」</strong>。</li>' +
+            '<li><strong>安卓权限自检：</strong>使用 <strong>Chrome 或 Edge</strong> 打开 FitCraft（HTTPS）→ 点「蓝牙诊断扫描（含未知设备）」。若列表为 <strong>0 个设备</strong>，请打开手机 <strong>位置信息(GPS)</strong> 并赋予 Chrome「附近设备 + 位置信息」权限；若连上提示缺少 <code>0x180D</code>，即代表手机权限正常、只需开启手表心率广播（若同手机通道互斥，可用 <strong>表盘震动提醒 + 训练页「抬腕记心率」</strong>）。</li>' +
+            '<li><strong>兼容设备：</strong>同时兼容任意标准 BLE <code>0x180D</code> 心率带/臂带（迈金、高驰、佳明、Polar、迪卡侬等）。</li>' +
           '</ol>' +
         '</div>' +
         '<div class="card" style="background:var(--secondary);padding:12px;">' +
@@ -1357,6 +1745,7 @@
         renderWatchModalBody(ctx)
       );
     }
+    refreshBleDiagnostics(ctx);
   }
 
   function updateReadyPctLabel(ctx) {
@@ -1382,8 +1771,33 @@
       return true;
     }
     if (id === 'btn-watch-quick-connect') {
-      if (isBleSupported()) connectBleWatch(ctx);
-      else openWatchModal(ctx, 'live');
+      const diag = diagnoseBleEnvironment();
+      if (!diag.ok) {
+        openWatchModal(ctx, 'live');
+        if (ctx.showToast) ctx.showToast(diag.blocker);
+      } else {
+        connectBleWatch(ctx, { acceptAll: false }).then(function (ok) {
+          if (!ok) openWatchModal(ctx, 'live');
+        });
+      }
+      return true;
+    }
+    if (id === 'btn-watch-toggle-manual-hr') {
+      rt.showManualHrBox = !rt.showManualHrBox;
+      refreshLiveStrip(ctx);
+      return true;
+    }
+    if (target.hasAttribute('data-watch-manual-bpm')) {
+      logManualHeartRate(Number(target.getAttribute('data-watch-manual-bpm')), ctx);
+      return true;
+    }
+    if (id === 'btn-watch-manual-hr-save') {
+      const el = typeof document !== 'undefined' ? document.getElementById('input-watch-manual-bpm') : null;
+      logManualHeartRate(el ? el.value : '', ctx);
+      return true;
+    }
+    if (target.hasAttribute('data-watch-known-id')) {
+      reconnectKnownDevice(target.getAttribute('data-watch-known-id'), ctx);
       return true;
     }
     if (target.hasAttribute('data-watch-tab')) {
@@ -1407,11 +1821,11 @@
       startSimulatedStream(ctx);
       return true;
     }
-    if (id === 'btn-watch-req-notify') {
+    if (id === 'btn-watch-req-notify' || id === 'btn-watch-ready-req-notify') {
       requestNotificationPermission(ctx);
       return true;
     }
-    if (id === 'btn-watch-test-notify') {
+    if (id === 'btn-watch-test-notify' || id === 'btn-watch-ready-test-notify') {
       const sendTest = function () {
         const brief = getNextSetBrief(ctx.appState && ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
         sendWatchNotification('⌚ FitCraft ↔ OPPO Watch X2 测试', '连接成功！' + brief, { tag: 'fitcraft-test-' + Date.now() }).then(function (ok) {
@@ -1631,15 +2045,20 @@
 
   function renderFinishModalHrCard(hrSummary) {
     if (!hrSummary || !(hrSummary.avgHr > 0)) return '';
+    const titleTxt = hrSummary.isManualOnly
+      ? ('⌚ 抬腕速记心率复盘（共 ' + hrSummary.sampleCount + ' 次记录，不覆盖公式热量）')
+      : ('⌚ ' + esc(hrSummary.deviceName || 'OPPO Watch X2') + ' 心率复盘');
     return (
       '<div class="card" style="background:var(--secondary);padding:12px;">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
-            '<div class="fs-12 text-muted">⌚ ' + esc(hrSummary.deviceName || 'OPPO Watch X2') + ' 心率复盘</div>' +
+            '<div class="fs-12 text-muted">' + titleTxt + '</div>' +
             '<div class="fw-700 fs-14 tabular mt-1">平均 ' + hrSummary.avgHr + ' bpm · 峰值 ' + hrSummary.maxHr + ' bpm' + (hrSummary.avgHrvMs > 0 ? (' · HRV ' + hrSummary.avgHrvMs + ' ms') : '') + '</div>' +
             (hrSummary.isSimulated
               ? '<div class="fs-12 text-muted mt-1">🧪 模拟心率流演示记录（未覆盖真实训练热量）</div>'
-              : (hrSummary.useHrKcal ? '<div class="fs-12 text-primary mt-1">✓ 已采用实测心率 Keytel 公式计算本次热量消耗</div>' : '')) +
+              : (hrSummary.isManualOnly
+                ? '<div class="fs-12 text-muted mt-1">📝 基于训练中抬腕速记心率统计，已保留公式热量</div>'
+                : (hrSummary.useHrKcal ? '<div class="fs-12 text-primary mt-1">✓ 已采用实测心率 Keytel 公式计算本次热量消耗</div>' : ''))) +
           '</div>' +
           '<div>' + renderHrSparklineSvg(hrSummary.sparkline || [], '#ef4444') + '</div>' +
         '</div>' +
@@ -1662,6 +2081,7 @@
     parseTcxText: parseTcxText,
     parseFitArrayBuffer: parseFitArrayBuffer,
     isBleSupported: isBleSupported,
+    diagnoseBleEnvironment: diagnoseBleEnvironment,
     getNotifyStatus: getNotifyStatus,
     sendWatchNotification: sendWatchNotification,
     onRestTimerStarted: onRestTimerStarted,
@@ -1671,6 +2091,8 @@
     restoreSessionBuffers: restoreSessionBuffers,
     summarizeSessionForWorkout: summarizeSessionForWorkout,
     connectBleWatch: connectBleWatch,
+    reconnectKnownDevice: reconnectKnownDevice,
+    logManualHeartRate: logManualHeartRate,
     disconnectWatch: disconnectWatch,
     startSimulatedStream: startSimulatedStream,
     handleIncomingBeat: handleIncomingBeat,
