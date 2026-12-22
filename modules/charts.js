@@ -28,12 +28,14 @@
     };
 
     function renderCalorieRingSvg(consumed, target) {
+      const cons = Math.max(0, Number(consumed) || 0);
+      const tgt = Math.max(0, Number(target) || 0);
       const r = 40;
       const c = 2 * Math.PI * r;
-      const pct = target > 0 ? clamp(consumed / target, 0, 1.2) : 0;
+      const pct = tgt > 0 ? clamp(cons / tgt, 0, 1.2) : 0;
       const dash = Math.min(pct, 1) * c;
-      const color = consumed > target + 150 ? 'var(--error)' : (consumed >= target * 0.85 ? 'var(--success)' : 'var(--primary)');
-      const remain = target - consumed;
+      const color = cons > tgt + 150 ? 'var(--error)' : (tgt > 0 && cons >= tgt * 0.85 ? 'var(--success)' : 'var(--primary)');
+      const remain = Math.round(tgt - cons);
       return '<svg width="104" height="104" viewBox="0 0 104 104" aria-label="热量圆环">' +
         '<circle cx="52" cy="52" r="' + r + '" fill="none" stroke="var(--secondary)" stroke-width="10"/>' +
         '<circle cx="52" cy="52" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="10" stroke-linecap="round" stroke-dasharray="' + dash.toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 52 52)"/>' +

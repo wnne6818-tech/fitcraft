@@ -2023,23 +2023,40 @@
     };
   }
 
-  function getRealPersonalBest1RM(appState, exerciseId, CalcEngine) {
+  function getRealPersonalBestMeta(appState, exerciseId, CalcEngine) {
     let best1RM = 0;
+    let lastTs = 0;
     (appState.workouts || []).forEach(function (w) {
       if (String(w.id || '').indexOf('demo_w_') === 0) return;
+      let wTs = Number(w.finishedAt || w.startedAt || 0) || 0;
+      if (!wTs) {
+        const m = String(w.id || '').match(/(\d{13})/);
+        if (m) wTs = Number(m[1]);
+      }
+      if (!wTs && w.date) {
+        const p = String(w.date).split('-').map(Number);
+        if (p.length === 3 && p[0] > 2000) wTs = new Date(p[0], p[1] - 1, p[2]).getTime();
+      }
       (w.exercises || []).forEach(function (item) {
         if (item.exerciseId !== exerciseId) return;
+        let hasValid = false;
         (item.sets || []).forEach(function (s) {
           if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
           const wt = Number(s.weight) || 0;
           const rp = Number(s.reps) || 0;
           if (wt <= 0 || rp <= 0) return;
+          hasValid = true;
           const est = CalcEngine.estimate1RM(wt, rp).avg;
           if (est > best1RM) best1RM = est;
         });
+        if (hasValid && wTs > lastTs) lastTs = wTs;
       });
     });
-    return best1RM;
+    return { best1RM: best1RM, lastTs: lastTs };
+  }
+
+  function getRealPersonalBest1RM(appState, exerciseId, CalcEngine) {
+    return getRealPersonalBestMeta(appState, exerciseId, CalcEngine).best1RM;
   }
 
   function recommendExerciseWeight(ctx, exerciseId, targetReps, targetRpe, opts) {
@@ -2096,15 +2113,18 @@
       }
     }
 
-    const realBest1RM = (options.preferHistory !== false && ctx.CalcEngine)
-      ? getRealPersonalBest1RM(ctx.appState, exerciseId, ctx.CalcEngine)
-      : 0;
+    const realBestMeta = (options.preferHistory !== false && ctx.CalcEngine)
+      ? getRealPersonalBestMeta(ctx.appState, exerciseId, ctx.CalcEngine)
+      : { best1RM: 0, lastTs: 0 };
+    const realBest1RM = realBestMeta.best1RM;
+    const groupCalibTs = Number(groupCalib && groupCalib.updatedAt) || 0;
+    const groupCalibIsNewer = Boolean(groupCalib && groupCalibTs > 0 && groupCalibTs >= realBestMeta.lastTs);
     let base1RM = assess1RM;
     let source = 'assessment';
     if (exactCalib) {
       base1RM = calib1RM;
       source = 'calibrated_exact';
-    } else if (groupCalib && calib1RM > 0 && (options.preferHistory === false || realBest1RM <= 0)) {
+    } else if (groupCalib && calib1RM > 0 && (options.preferHistory === false || realBest1RM <= 0 || groupCalibIsNewer)) {
       base1RM = calib1RM;
       source = 'calibrated_group';
     } else if (realBest1RM > 0) {

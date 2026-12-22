@@ -601,7 +601,7 @@
           .replace(/^(?:早餐|早饭|中午|午餐|午饭|晚上|晚餐|晚饭|宵夜|夜宵|加餐|今天|刚才|我|刚刚|又|再)+/g, '')
           .replace(/^(?:吃了|喝了|吃|喝|来了一?|来了|点了|点了一?|大概|大约|约)+/g, '')
           .trim();
-        if (!s || s.length < 1) return;
+        if (!s || s.length < 1 || !/[\u4e00-\u9fa5a-zA-Z]/.test(s)) return;
 
         let grams = 0;
         let portionHint = '';
@@ -650,7 +650,7 @@
         }
 
         foodName = foodName.replace(/^[的了些]+|[的了]+$/g, '').trim();
-        if (!foodName) return;
+        if (!foodName || !/[\u4e00-\u9fa5a-zA-Z]/.test(foodName)) return;
 
         let matched = matchFoodByName(foodName);
         if (!matched && typeof deps.searchFoodsByName === 'function') {

@@ -549,39 +549,44 @@
           '</div>' +
         '</div>' +
 
-        '<div style="background:var(--secondary);border-radius:12px;padding:16px;text-align:center;">' +
-          '<div class="fs-12 text-muted mb-2">' + (allDone ? '🎉 本动作全部组已完成！' : ('当前专注：第 <strong>' + (sIdx + 1) + '</strong> / ' + sets.length + ' 组' + (st.setType === 'warmup' ? '（热身W）' : (st.setType === 'drop' ? '（递减D）' : '')))) + '</div>' +
-          '<div class="grid grid-2" style="gap:12px;margin-bottom:14px;">' +
-            '<div>' +
-              '<div class="fs-12 text-muted">重量 (kg)</div>' +
-              '<div class="fs-24 fw-700 tabular mt-1" id="aw-focus-weight-val">' + st.weight + '</div>' +
-              '<div class="flex justify-center gap-2 mt-2">' +
-                '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-weight-delta="' + focusExIdx + ':' + sIdx + ':-2.5">-2.5</button>' +
-                '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-weight-delta="' + focusExIdx + ':' + sIdx + ':2.5">+2.5</button>' +
+        (sets.length === 0
+          ? '<div style="background:var(--secondary);border-radius:12px;padding:18px;text-align:center;">' +
+              '<div class="fs-13 text-muted mb-3">当前动作还没有训练组，点击下方按钮立即添加第一组。</div>' +
+              '<button type="button" class="btn btn-primary aw-focus-big-btn" data-add-set="' + focusExIdx + '">+ 添加一组</button>' +
+            '</div>'
+          : '<div style="background:var(--secondary);border-radius:12px;padding:16px;text-align:center;">' +
+              '<div class="fs-12 text-muted mb-2">' + (allDone ? '🎉 本动作全部组已完成！' : ('当前专注：第 <strong>' + (sIdx + 1) + '</strong> / ' + sets.length + ' 组' + (st.setType === 'warmup' ? '（热身W）' : (st.setType === 'drop' ? '（递减D）' : '')))) + '</div>' +
+              '<div class="grid grid-2" style="gap:12px;margin-bottom:14px;">' +
+                '<div>' +
+                  '<div class="fs-12 text-muted">重量 (kg)</div>' +
+                  '<div class="fs-24 fw-700 tabular mt-1" id="aw-focus-weight-val">' + st.weight + '</div>' +
+                  '<div class="flex justify-center gap-2 mt-2">' +
+                    '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-weight-delta="' + focusExIdx + ':' + sIdx + ':-2.5">-2.5</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-weight-delta="' + focusExIdx + ':' + sIdx + ':2.5">+2.5</button>' +
+                  '</div>' +
+                '</div>' +
+                '<div>' +
+                  '<div class="fs-12 text-muted">次数 (次)</div>' +
+                  '<div class="fs-24 fw-700 tabular mt-1" id="aw-focus-reps-val">' + st.reps + '</div>' +
+                  '<div class="flex justify-center gap-2 mt-2">' +
+                    '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-reps-delta="' + focusExIdx + ':' + sIdx + ':-1">-1</button>' +
+                    '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-reps-delta="' + focusExIdx + ':' + sIdx + ':1">+1</button>' +
+                  '</div>' +
+                '</div>' +
               '</div>' +
-            '</div>' +
-            '<div>' +
-              '<div class="fs-12 text-muted">次数 (次)</div>' +
-              '<div class="fs-24 fw-700 tabular mt-1" id="aw-focus-reps-val">' + st.reps + '</div>' +
-              '<div class="flex justify-center gap-2 mt-2">' +
-                '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-reps-delta="' + focusExIdx + ':' + sIdx + ':-1">-1</button>' +
-                '<button type="button" class="btn btn-sm btn-secondary aw-focus-step-btn" data-focus-reps-delta="' + focusExIdx + ':' + sIdx + ':1">+1</button>' +
+
+              '<div class="fs-12 text-muted mb-1">主观余力 RIR 快选（自动映射 RPE，决定有效刺激组）</div>' +
+              '<div class="rir-pill-row mb-3">' +
+                rirOptions.map(function (ro) {
+                  const active = Math.abs(rpeVal - ro.rpe) < 0.4;
+                  return '<button type="button" class="pill' + (active ? ' active' : '') + '" data-set-rir="' + focusExIdx + ':' + sIdx + ':' + ro.rpe + '">' + ro.lbl + '</button>';
+                }).join('') +
               '</div>' +
-            '</div>' +
-          '</div>' +
 
-          '<div class="fs-12 text-muted mb-1">主观余力 RIR 快选（自动映射 RPE，决定有效刺激组）</div>' +
-          '<div class="rir-pill-row mb-3">' +
-            rirOptions.map(function (ro) {
-              const active = Math.abs(rpeVal - ro.rpe) < 0.4;
-              return '<button type="button" class="pill' + (active ? ' active' : '') + '" data-set-rir="' + focusExIdx + ':' + sIdx + ':' + ro.rpe + '">' + ro.lbl + '</button>';
-            }).join('') +
-          '</div>' +
-
-          '<button type="button" class="btn btn-primary aw-focus-big-btn" data-focus-complete-set="' + focusExIdx + ':' + sIdx + '">' +
-            (st.done ? '✓ 已完成（点此切换下个未完成动作）' : ('✓ 完成第 ' + (sIdx + 1) + ' 组（' + st.weight + 'kg × ' + st.reps + '）')) +
-          '</button>' +
-        '</div>' +
+              '<button type="button" class="btn btn-primary aw-focus-big-btn" data-focus-complete-set="' + focusExIdx + ':' + sIdx + '">' +
+                (st.done ? '✓ 已完成（点此切换下个未完成动作）' : ('✓ 完成第 ' + (sIdx + 1) + ' 组（' + st.weight + 'kg × ' + st.reps + '）')) +
+              '</button>' +
+            '</div>') +
       '</div>'
     );
   }
@@ -1074,6 +1079,7 @@
       const grp = INSIGHTS.getStrengthGroup ? INSIGHTS.getStrengthGroup(EXERCISE_MAP[exId]) : '';
       if (appState.strengthCalibs && appState.strengthCalibs[exId]) {
         delete appState.strengthCalibs[exId];
+        if (ctx.recordDeletion) ctx.recordDeletion('cal:' + exId);
         if (appState.activeWorkout) ctx.recalc(false, -1, grp);
         ctx.persistState(); ctx.renderApp();
         ctx.showToast('已清除该动作 1RM 校准，所属链将回退至同链其他基准或体重推算');
@@ -1081,6 +1087,9 @@
       return true;
     }
     if (id === 'btn-reset-rm-calib') {
+      if (ctx.recordDeletion && appState.strengthCalibs) {
+        Object.keys(appState.strengthCalibs).forEach(function (k) { ctx.recordDeletion('cal:' + k); });
+      }
       appState.strengthCalibs = {};
       if (appState.activeWorkout) ctx.recalc(false, -1);
       ctx.persistState(); ctx.renderApp();

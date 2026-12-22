@@ -497,8 +497,13 @@
     const lCals = pullCalMap(loc);
     const rCals = pullCalMap(rem);
     Array.from(new Set(Object.keys(rCals).concat(Object.keys(lCals)))).forEach(function (k) {
-      if (deletedIds[k]) return;
-      const a = lCals[k], b = rCals[k];
+      const delTs = Math.max(Number(deletedIds['cal:' + k]) || 0, Number(deletedIds[k]) || 0);
+      const keepEntry = function (entry) {
+        if (!entry || !(Number(entry.est1RM) > 0)) return null;
+        if (delTs > 0 && (Number(entry.updatedAt) || 0) <= delTs) return null;
+        return entry;
+      };
+      const a = keepEntry(lCals[k]), b = keepEntry(rCals[k]);
       if (a && b) mergedCals[k] = (Number(a.updatedAt) || 0) >= (Number(b.updatedAt) || 0) ? a : b;
       else if (a || b) mergedCals[k] = a || b;
     });

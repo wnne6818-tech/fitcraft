@@ -978,11 +978,12 @@
         const src = obj.days[i] || { isRest: true, title: '主动恢复日', exercises: [] };
         const exs = (Array.isArray(src.exercises) ? src.exercises : [])
           .filter(function (e) { return e && map[e.id]; })
+          .slice(0, 24)
           .map(function (e) {
             return {
               exerciseId: e.id,
               sets: clamp(Number(e.s) || 3, 1, 10),
-              reps: String(e.r || '8-12'),
+              reps: String(e.r || '8-12').slice(0, 16),
               rpe: clamp(Number(e.rpe) || 8, 5, 10),
               restSec: clamp(Number(e.rest) || 90, 30, 300),
               note: ''
@@ -990,7 +991,7 @@
           });
         return {
           dayName: dn,
-          title: String(src.title || (src.isRest ? '休息日' : '训练日')),
+          title: String(src.title || (src.isRest ? '休息日' : '训练日')).trim().slice(0, 40) || (src.isRest ? '休息日' : '训练日'),
           isRest: Boolean(src.isRest && exs.length === 0),
           warmup: '5分钟轻有氧 + 对应关节动态热身',
           cardioTip: '视精力搭配 20–30 分钟中低强度有氧',
@@ -1003,8 +1004,8 @@
         ok: true,
         plan: {
           id: 'cp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          name: String(obj.name).trim(),
-          subtitle: String(obj.subtitle || '通过口令导入的个人定制课表'),
+          name: String(obj.name).trim().slice(0, 60) || '自定义导入课表',
+          subtitle: String(obj.subtitle || '通过口令导入的个人定制课表').trim().slice(0, 120),
           isCustom: true,
           equipLabel: '自定义导入',
           rationale: '通过 FITCRAFT_PLAN 口令一键导入，可在方案页自由增删动作或微调休息日。',

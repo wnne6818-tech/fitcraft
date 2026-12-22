@@ -970,7 +970,7 @@
         persistState: persistState,
         showToast: showToast,
         afterApplyRemote: function () {
-          syncCustomExerciseMap();
+          uiState.calculatorPreview = null; syncCustomExerciseMap();
           applyTheme();
           renderApp();
         },
@@ -3360,9 +3360,9 @@
         const startLabel = startSec > 0 ? formatBiliTime(startSec) : '';
         const biliSearchUrl = 'https://search.bilibili.com/all?keyword=' + encodeURIComponent(vid.biliKeyword || (ex.name + ' 标准教学')) + '&order=stow';
         const biliUrl = vid.biliBv
-          ? ('https://www.bilibili.com/video/' + vid.biliBv + (startSec > 0 ? ('?t=' + startSec) : ''))
+          ? ('https://www.bilibili.com/video/' + encodeURIComponent(vid.biliBv) + (startSec > 0 ? ('?t=' + startSec) : ''))
           : biliSearchUrl;
-        const ytUrl = vid.ytId ? ('https://www.youtube.com/watch?v=' + vid.ytId) : '';
+        const ytUrl = vid.ytId ? ('https://www.youtube.com/watch?v=' + encodeURIComponent(vid.ytId)) : '';
         const hasAnyVideo = !!(vid.biliBv || vid.ytId || vid.biliKeyword);
 
         const videoSectionHtml = hasAnyVideo ? (
@@ -3385,18 +3385,18 @@
               : '') +
             (vid.focus ? '<div class="fs-12 text-muted">精讲重点：' + escapeHtml(vid.focus) + '</div>' : '') +
             '<div class="flex flex-wrap gap-2 pt-1">' +
-              '<a href="' + biliUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">' + (vid.biliBv ? (startSec > 0 ? ('B站直达 ' + escapeHtml(startLabel) + ' 教学片段') : 'B站高赞原片直达') : 'B站高赞教学直达') + '</a>' +
+              '<a href="' + escapeHtml(biliUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary">' + (vid.biliBv ? (startSec > 0 ? ('B站直达 ' + escapeHtml(startLabel) + ' 教学片段') : 'B站高赞原片直达') : 'B站高赞教学直达') + '</a>' +
               (vid.biliBv && ALLOW_INLINE_BILI_EMBED
                 ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-bili-embed" data-bili-bv="' + escapeHtml(vid.biliBv) + '" data-bili-start="' + startSec + '" data-bili-title="' + escapeHtml(vid.biliTitle || ex.name) + '">页内展开播放 (B站)</button>'
                 : '') +
               (vid.biliBv
-                ? '<a href="' + biliSearchUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">B站更多高赞</a>'
+                ? '<a href="' + escapeHtml(biliSearchUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">B站更多高赞</a>'
                 : '') +
               (ytUrl
-                ? '<a href="' + ytUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">YouTube 原片参考</a>'
+                ? '<a href="' + escapeHtml(ytUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">YouTube 原片参考</a>'
                 : '') +
               (!vid.biliBv && vid.ytId && ALLOW_INLINE_YT_EMBED
-                ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-yt-embed" data-yt-id="' + vid.ytId + '" data-yt-title="' + escapeHtml(ex.name) + '">页内展开播放 (YouTube)</button>'
+                ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-toggle-yt-embed" data-yt-id="' + escapeHtml(vid.ytId) + '" data-yt-title="' + escapeHtml(ex.name) + '">页内展开播放 (YouTube)</button>'
                 : '') +
             '</div>' +
             '<div id="video-embed-slot" class="mt-2 hidden"></div>' +
@@ -4156,7 +4156,7 @@
           const dp = appState.dietPrefs = appState.dietPrefs || {};
           if (v('ob-region')) dp.region = v('ob-region');
           if (v('ob-flavor')) dp.flavor = v('ob-flavor');
-          appState.onboardingDone = true;
+          appState.onboardingDone = true; uiState.calculatorPreview = null;
           persistState();
           closeModal();
           renderApp();
@@ -4200,8 +4200,8 @@
           try {
             const st = JSON.parse(sn.payload);
             if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(st);
-            appState = st; persistState(); renderApp();
-            showToast('已回滚到快照', { onUndo: function () { appState = JSON.parse(prev); persistState(); renderApp(); } });
+            appState = st; uiState.calculatorPreview = null; persistState(); renderApp();
+            showToast('已回滚到快照', { onUndo: function () { appState = JSON.parse(prev); uiState.calculatorPreview = null; persistState(); renderApp(); } });
           } catch (e) { showToast('快照损坏，无法回滚'); }
           return true;
         }
@@ -4294,6 +4294,7 @@
               return idx !== exI && (it.sets || []).some(function (s) { return !s.done; });
             });
             if (nextIdx !== -1) uiState.awFocusExIdx = nextIdx;
+            else showToast('🎉 全部动作已完成！点击底部「完成训练」即可保存本次打卡');
             renderApp();
             return true;
           }
@@ -4815,7 +4816,7 @@
           return !targetGroup || !INSIGHTS.getStrengthGroup || INSIGHTS.getStrengthGroup(EXERCISE_MAP[item.exerciseId]) === targetGroup;
         });
         list.forEach(function (item) {
-          const firstSet = (item.sets && item.sets[0]) || { reps: 10, rpe: 8 };
+          const firstSet = (item.sets || []).find(function (s) { return s.setType !== 'warmup' && s.setType !== 'drop'; }) || (item.sets && item.sets[0]) || { reps: 10, rpe: 8 };
           const rec0 = INSIGHTS.recommendExerciseWeight
             ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, firstSet.reps, firstSet.rpe, { assessmentCtx: assessCtx, preferHistory: preferHistory })
             : { weight: 0, unit: '配重', source: 'assessment', modifiers: [], summary: '' };
@@ -4823,6 +4824,11 @@
           item.weightUnit = rec0.unit; item.weightSource = rec0.source; item.weightModifiers = rec0.modifiers;
           (item.sets || []).forEach(function (st) {
             if (st.done) return;
+            if (st.setType === 'warmup' || st.setType === 'drop') {
+              const ratio = st.setType === 'warmup' ? 0.5 : 0.75;
+              st.weight = rec0.weight > 0 ? Math.max(0, Math.round((rec0.weight * ratio) / 2.5) * 2.5) : 0;
+              return;
+            }
             const recSt = INSIGHTS.recommendExerciseWeight
               ? INSIGHTS.recommendExerciseWeight(wCtx, item.exerciseId, st.reps || 10, st.rpe || 8, { assessmentCtx: assessCtx, preferHistory: preferHistory })
               : rec0;
@@ -4975,7 +4981,7 @@
                   '<p class="card-sub">' + escapeHtml(previewPlan.rationale) + '</p>' +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2">' +
-                  (previewPlan.sourceUrl ? '<a href="' + previewPlan.sourceUrl + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">' + escapeHtml(previewPlan.sourceLabel || '去B站看原系列教学 ↗') + '</a>' : '') +
+                  (previewPlan.sourceUrl && /^https?:\/\//i.test(String(previewPlan.sourceUrl)) ? '<a href="' + escapeHtml(previewPlan.sourceUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-secondary">' + escapeHtml(previewPlan.sourceLabel || '去B站看原系列教学 ↗') + '</a>' : '') +
                   (previewPlan.id !== activePlanId ? '<button type="button" class="btn btn-sm btn-primary" data-activate-plan="' + previewPlan.id + '">设为当前启用方案</button>' : '') +
                 '</div>' +
               '</div>' +
@@ -5854,8 +5860,8 @@
                                   '<span class="fw-600 fs-13">' + escapeHtml(w.title) + '</span>' +
                                 '</div>' +
                                 (isCardioOnly
-                                  ? '<div class="fs-12 text-muted tabular mt-1">' + w.date + ' · ' + (cardioText || (w.durationMin + '分钟')) + ' · -' + w.caloriesBurned + ' kcal</div>'
-                                  : '<div class="fs-12 text-muted tabular mt-1">' + w.date + ' · ' + w.durationMin + '分钟 · ' + setsCount + '组 · 容量 ' + vol + 'kg · -' + w.caloriesBurned + ' kcal</div>' +
+                                  ? '<div class="fs-12 text-muted tabular mt-1">' + escapeHtml(w.date) + ' · ' + (cardioText || (w.durationMin + '分钟')) + ' · -' + w.caloriesBurned + ' kcal</div>'
+                                  : '<div class="fs-12 text-muted tabular mt-1">' + escapeHtml(w.date) + ' · ' + w.durationMin + '分钟 · ' + setsCount + '组 · 容量 ' + vol + 'kg · -' + w.caloriesBurned + ' kcal</div>' +
                                     (cardioList.length ? '<div class="flex flex-wrap gap-1 mt-1">' + cardioList.map(function (c) {
                                       return '<span class="badge badge-success">' + escapeHtml(c.name) + ' ' + c.minutes + '分 (-' + c.kcal + ' kcal)</span>';
                                     }).join('') + '</div>' : '')) +
@@ -6738,7 +6744,7 @@
                   '<span class="badge ' + (diag.overallScore >= 85 ? 'badge-success' : (diag.overallScore >= 68 ? 'badge-warning' : 'badge-danger')) + '">' + escapeHtml(diag.grade.split('（')[0]) + '</span>' +
                 '</div>' +
                 '<div class="kpi-value mt-1 tabular" style="color:' + scoreColor + ';">' + diag.overallScore + ' <span class="fs-13 text-muted fw-500">/ 100</span></div>' +
-                '<div class="fs-12 text-muted mt-1">' + (prevLog ? ('上次存档 ' + prevLog.date + '：' + prevLog.overallScore + ' 分') : '点击下方保存建立你的首份体态档案') + '</div>' +
+                '<div class="fs-12 text-muted mt-1">' + (prevLog ? ('上次存档 ' + escapeHtml(prevLog.date) + '：' + prevLog.overallScore + ' 分') : '点击下方保存建立你的首份体态档案') + '</div>' +
               '</div>' +
 
               '<div class="card">' +
@@ -7099,7 +7105,7 @@
                     sorted.map(function (b) {
                       const whr = (b.waist && b.hip) ? (Number(b.waist) / Number(b.hip)).toFixed(2) : '--';
                       return '<tr>' +
-                        '<td class="tabular">' + b.date + '</td>' +
+                        '<td class="tabular">' + escapeHtml(b.date) + '</td>' +
                         '<td class="tabular fw-600">' + b.weight + '</td>' +
                         '<td class="tabular">' + (b.bodyFat || '--') + '</td>' +
                         '<td class="tabular">' + (b.waist || '--') + '</td>' +
@@ -7500,54 +7506,46 @@
         openModal('⌚ 导入手表健康 CSV（Apple / 华为 / 佳明）', '本地一键同步步数、睡眠时长、静息心率与体重记录，无隐私外传', PRO.renderHealthImportModalBody(uiState.healthImport));
       }
 
+      let _renderingApp = false, _renderQueued = false;
       function renderApp() {
-        updateHeaderSummary();
-        updateTopNotices();
-
-        document.querySelectorAll('.nav-tab').forEach(function (btn) {
-          if (btn.getAttribute('data-tab') === uiState.activeTab) btn.classList.add('active');
-          else btn.classList.remove('active');
-        });
-        document.querySelectorAll('.mobile-nav-btn[data-tab]').forEach(function (btn) {
-          if (btn.getAttribute('data-tab') === uiState.activeTab) btn.classList.add('active');
-          else btn.classList.remove('active');
-        });
-        document.querySelectorAll('#mobile-more-drawer [data-tab]').forEach(function (btn) {
-          if (btn.getAttribute('data-tab') === uiState.activeTab) btn.classList.add('active');
-          else btn.classList.remove('active');
-        });
-        const mobPill = document.getElementById('mobile-active-page-pill');
-        if (mobPill) {
-          mobPill.textContent = TAB_SHORT_LABELS[uiState.activeTab] || '工作台';
+        if (_renderingApp) { _renderQueued = true; return; }
+        _renderingApp = true;
+        try {
+          updateHeaderSummary();
+          updateTopNotices();
+          document.querySelectorAll('.nav-tab, .mobile-nav-btn[data-tab], #mobile-more-drawer [data-tab]').forEach(function (btn) {
+            btn.classList.toggle('active', btn.getAttribute('data-tab') === uiState.activeTab);
+          });
+          const mobPill = document.getElementById('mobile-active-page-pill');
+          if (mobPill) mobPill.textContent = TAB_SHORT_LABELS[uiState.activeTab] || '工作台';
+          const moreBtn = document.getElementById('btn-mobile-more-nav');
+          if (moreBtn) moreBtn.classList.toggle('active', ['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1);
+          const container = document.getElementById('tab-content');
+          if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
+          else if (uiState.activeTab === 'calculator') {
+            container.innerHTML = renderCalculator();
+            bindCalculatorLiveHandlers();
+          }
+          else if (uiState.activeTab === 'plans') container.innerHTML = renderPlans();
+          else if (uiState.activeTab === 'exercises') container.innerHTML = renderExercises();
+          else if (uiState.activeTab === 'workout') container.innerHTML = renderWorkout();
+          else if (uiState.activeTab === 'nutrition') container.innerHTML = renderNutrition();
+          else if (uiState.activeTab === 'sleep') container.innerHTML = renderSleep();
+          else if (uiState.activeTab === 'posture') {
+            container.innerHTML = renderPosture();
+            PostureCanvas.bind();
+          }
+          else if (uiState.activeTab === 'body') container.innerHTML = renderBody();
+          else if (uiState.activeTab === 'insights') container.innerHTML = INSIGHTS.renderInsightsTab(buildInsightsContext());
+          if (document.body && document.body.classList) {
+            if (appState.activeWorkout && uiState.activeTab === 'workout') document.body.classList.add('has-aw-sticky');
+            else document.body.classList.remove('has-aw-sticky');
+          }
+          WakeLockManager.syncBtn();
+        } finally {
+          _renderingApp = false;
+          if (_renderQueued) { _renderQueued = false; Promise.resolve().then(renderApp); }
         }
-        const moreBtn = document.getElementById('btn-mobile-more-nav');
-        if (moreBtn) {
-          if (['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1) moreBtn.classList.add('active');
-          else moreBtn.classList.remove('active');
-        }
-
-        const container = document.getElementById('tab-content');
-        if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
-        else if (uiState.activeTab === 'calculator') {
-          container.innerHTML = renderCalculator();
-          bindCalculatorLiveHandlers();
-        }
-        else if (uiState.activeTab === 'plans') container.innerHTML = renderPlans();
-        else if (uiState.activeTab === 'exercises') container.innerHTML = renderExercises();
-        else if (uiState.activeTab === 'workout') container.innerHTML = renderWorkout();
-        else if (uiState.activeTab === 'nutrition') container.innerHTML = renderNutrition();
-        else if (uiState.activeTab === 'sleep') container.innerHTML = renderSleep();
-        else if (uiState.activeTab === 'posture') {
-          container.innerHTML = renderPosture();
-          PostureCanvas.bind();
-        }
-        else if (uiState.activeTab === 'body') container.innerHTML = renderBody();
-        else if (uiState.activeTab === 'insights') container.innerHTML = INSIGHTS.renderInsightsTab(buildInsightsContext());
-        if (document.body && document.body.classList) {
-          if (appState.activeWorkout && uiState.activeTab === 'workout') document.body.classList.add('has-aw-sticky');
-          else document.body.classList.remove('has-aw-sticky');
-        }
-        WakeLockManager.syncBtn();
       }
 
       // =========================================================
@@ -7555,20 +7553,23 @@
       // =========================================================
       function bindCalculatorLiveHandlers() {
         const updatePreview = function () {
+          if (uiState.activeTab !== 'calculator') return;
+          const gv = function (id) { const el = document.getElementById(id); return el ? el.value : null; };
+          if (gv('calc-gender') === null) return;
           const p = uiState.calculatorPreview || Object.assign({}, appState.profile);
-          p.gender = document.getElementById('calc-gender').value;
-          p.age = Number(document.getElementById('calc-age').value) || 28;
-          p.height = Number(document.getElementById('calc-height').value) || 175;
-          p.weight = Number(document.getElementById('calc-weight').value) || 70;
-          p.targetWeight = Number(document.getElementById('calc-target-weight').value) || p.weight;
-          const bfRaw = document.getElementById('calc-bf').value;
+          p.gender = gv('calc-gender');
+          p.age = Number(gv('calc-age')) || 28;
+          p.height = Number(gv('calc-height')) || 175;
+          p.weight = Number(gv('calc-weight')) || 70;
+          p.targetWeight = Number(gv('calc-target-weight')) || p.weight;
+          const bfRaw = gv('calc-bf');
           p.bodyFat = bfRaw ? Number(bfRaw) : '';
-          p.activity = Number(document.getElementById('calc-activity').value) || 1.55;
-          p.goal = document.getElementById('calc-goal').value;
-          p.bmrFormula = document.getElementById('calc-formula').value;
+          p.activity = Number(gv('calc-activity')) || 1.55;
+          p.goal = gv('calc-goal');
+          p.bmrFormula = gv('calc-formula');
           p.carbCycling = false;
-          p.proteinPerKg = Number(document.getElementById('calc-pro-kg').value) || 2.0;
-          p.fatPct = Number(document.getElementById('calc-fat-pct').value) || 25;
+          p.proteinPerKg = Number(gv('calc-pro-kg')) || 2.0;
+          p.fatPct = Number(gv('calc-fat-pct')) || 25;
           uiState.calculatorPreview = p;
           renderApp();
         };
@@ -7911,7 +7912,7 @@
           blank.theme = appState.theme;
           blank.profile = Object.assign({}, appState.profile);
           blank.activePlanId = appState.activePlanId;
-          appState = blank;
+          appState = blank; uiState.calculatorPreview = null;
           persistState();
           renderApp();
           showToast('已清空示例数据，欢迎开始你的真实健身记录！');
@@ -8102,7 +8103,7 @@
           }, { weight: rounded });
           appState.bodyLogs = (appState.bodyLogs || []).filter(function (b) { return b.date !== dStr; });
           appState.bodyLogs.push(rec);
-          appState.profile.weight = rounded;
+          appState.profile.weight = rounded; uiState.calculatorPreview = null;
           if (appState.activeWorkout) recalcActiveWorkoutWeights(false, -1);
           persistState();
           renderApp();
@@ -8110,7 +8111,7 @@
           return;
         }
 
-        if (FP.handleRmClick && FP.handleRmClick(target, { appState: appState, uiState: uiState, INSIGHTS: INSIGHTS, EXERCISE_MAP: EXERCISE_MAP, CalcEngine: CalcEngine, buildInsightsContext: buildInsightsContext, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast })) return;
+        if (FP.handleRmClick && FP.handleRmClick(target, { appState: appState, uiState: uiState, INSIGHTS: INSIGHTS, EXERCISE_MAP: EXERCISE_MAP, CalcEngine: CalcEngine, buildInsightsContext: buildInsightsContext, recalc: recalcActiveWorkoutWeights, recordDeletion: CloudSync.recordDeletion, persistState: persistState, renderApp: renderApp, showToast: showToast })) return;
         // Calculator Apply (read live DOM values even if input wasn't blurred yet)
         if (target.id === 'btn-apply-calc') {
           const p = Object.assign({}, appState.profile, uiState.calculatorPreview || {});
@@ -8521,7 +8522,15 @@
         }
         if (target.hasAttribute('data-del-aw-ex')) {
           const rmIdx = Number(target.getAttribute('data-del-aw-ex'));
-          const removedEx = appState.activeWorkout && appState.activeWorkout.exercises ? appState.activeWorkout.exercises.splice(rmIdx, 1)[0] : null;
+          const exList = appState.activeWorkout && appState.activeWorkout.exercises;
+          const prevGroups = exList ? exList.map(function (x) { return x.supersetGroup || ''; }) : [];
+          const removedEx = exList ? exList.splice(rmIdx, 1)[0] : null;
+          if (exList) {
+            const gCnt = {};
+            exList.forEach(function (x) { if (x.supersetGroup) gCnt[x.supersetGroup] = (gCnt[x.supersetGroup] || 0) + 1; });
+            exList.forEach(function (x) { if (x.supersetGroup && gCnt[x.supersetGroup] < 2) delete x.supersetGroup; });
+            if (uiState.awFocusExIdx >= exList.length) uiState.awFocusExIdx = Math.max(0, exList.length - 1);
+          }
           persistState();
           renderApp();
           if (removedEx) {
@@ -8531,6 +8540,9 @@
               onUndo: function () {
                 if (!appState.activeWorkout || !Array.isArray(appState.activeWorkout.exercises)) return;
                 appState.activeWorkout.exercises.splice(Math.min(rmIdx, appState.activeWorkout.exercises.length), 0, removedEx);
+                if (prevGroups.length === appState.activeWorkout.exercises.length) {
+                  appState.activeWorkout.exercises.forEach(function (x, idx) { if (prevGroups[idx]) x.supersetGroup = prevGroups[idx]; });
+                }
                 persistState();
                 renderApp();
                 showToast('已恢复该动作');
@@ -8610,8 +8622,9 @@
           if (!item || !newEx) { closeModal(); return; }
           const wCtx = buildInsightsContext();
           const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
-          const repBase = (item.sets && item.sets[0] && item.sets[0].reps) || parseInt(String(newEx.defaultReps), 10) || 10;
-          const rpeBase = (item.sets && item.sets[0] && item.sets[0].rpe) || 8;
+          const workRef = (item.sets || []).find(function (s) { return s.setType !== 'warmup' && s.setType !== 'drop'; }) || (item.sets && item.sets[0]);
+          const repBase = (workRef && workRef.reps) || parseInt(String(newEx.defaultReps), 10) || 10;
+          const rpeBase = (workRef && workRef.rpe) || 8;
           const rec = INSIGHTS.recommendExerciseWeight
             ? INSIGHTS.recommendExerciseWeight(wCtx, newId, repBase, rpeBase, { assessmentCtx: assessCtx, preferHistory: true })
             : { weight: (newEx.equipment === 'bodyweight' ? 0 : 20), unit: '配重', source: 'assessment', modifiers: [], summary: '' };
@@ -8624,6 +8637,10 @@
           item.weightModifiers = rec.modifiers;
           (item.sets || []).forEach(function (st) {
             if (st.done) return;
+            if (st.setType === 'warmup' || st.setType === 'drop') {
+              st.weight = rec.weight > 0 ? Math.max(0, Math.round((rec.weight * (st.setType === 'warmup' ? 0.5 : 0.75)) / 2.5) * 2.5) : 0;
+              return;
+            }
             const recSt = INSIGHTS.recommendExerciseWeight
               ? INSIGHTS.recommendExerciseWeight(wCtx, newId, st.reps || repBase, st.rpe || rpeBase, { assessmentCtx: assessCtx, preferHistory: true })
               : rec;
@@ -9837,6 +9854,7 @@
           if (sorted[0] && sorted[0].date === dStr) {
             appState.profile.weight = rec.weight;
             if (rec.bodyFat) appState.profile.bodyFat = rec.bodyFat;
+            uiState.calculatorPreview = null;
           }
           persistState();
           renderApp();
@@ -11634,26 +11652,33 @@
           reader.onload = function (e) {
             try {
               const parsed = JSON.parse(e.target.result);
-              if (!parsed || typeof parsed !== 'object' || !parsed.profile || !Array.isArray(parsed.bodyLogs)) {
+              if (!parsed || typeof parsed !== 'object' || !parsed.profile || typeof parsed.profile !== 'object' || !Array.isArray(parsed.bodyLogs)) {
                 showToast('备份文件格式无效，请选择 FitCraft 导出的 JSON 文件');
                 return;
               }
-              ensureSleepState(parsed);
-              ensurePostureState(parsed);
-              if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(parsed);
-              if (PRO.ensureProState) PRO.ensureProState(parsed);
-              if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(parsed);
-              appState = parsed;
-              syncCustomExerciseMap();
-              applyTheme();
-              persistState();
-              renderApp();
+              const base = createBlankState();
+              const normalized = Object.assign(base, parsed, {
+                profile: Object.assign(base.profile, parsed.profile),
+                matcherPrefs: Object.assign(base.matcherPrefs, parsed.matcherPrefs || {}),
+                dietPrefs: Object.assign(base.dietPrefs, parsed.dietPrefs || {})
+              });
+              if (!Array.isArray(normalized.workouts)) normalized.workouts = [];
+              if (!Array.isArray(normalized.customFoods)) normalized.customFoods = [];
+              ['nutritionLogs', 'habits', 'planOverrides'].forEach(function (k) { if (!normalized[k] || typeof normalized[k] !== 'object') normalized[k] = {}; });
+              ensureSleepState(normalized); ensurePostureState(normalized);
+              if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(normalized);
+              if (PRO.ensureProState) PRO.ensureProState(normalized);
+              if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(normalized);
+              if (FP.ensureFpState) FP.ensureFpState(normalized);
+              appState = normalized; uiState.calculatorPreview = null;
+              syncCustomExerciseMap(); applyTheme(); persistState(); renderApp();
               showToast('备份恢复成功！');
             } catch (err) {
               showToast('无法解析 JSON 文件：' + err.message);
             }
           };
           reader.readAsText(t.files[0]);
+          t.value = '';
         }
       });
 
