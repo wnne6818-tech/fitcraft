@@ -275,7 +275,8 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {};
+      function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
 
       let _chartsInst = null;
       function CH() {
@@ -286,10 +287,7 @@
       }
       (function () {
         const _ens = SUITE.ensureSuiteState;
-        SUITE.ensureSuiteState = function (st) {
-          if (_ens) _ens(st);
-          if (FP.ensureFpState) FP.ensureFpState(st);
-        };
+        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); };
       })();
 
       // =========================================================
@@ -3155,7 +3153,7 @@
             const doneMsg = (uiState.timer.modeLabel && uiState.timer.modeLabel.indexOf('拉伸') !== -1)
               ? '拉伸/热身计时结束！可换边或进入下一动作'
               : '休息结束！准备下一组动作';
-            showToast(doneMsg);
+            showToast(doneMsg); if (WATCH.onRestTimerFinished) WATCH.onRestTimerFinished(buildWatchCtx());
           }
           this.syncDOM();
         },
@@ -3173,8 +3171,8 @@
           uiState.timer.visible = true;
           uiState.timer.finished = false;
           if (uiState.timer.intervalId) clearInterval(uiState.timer.intervalId);
-          uiState.timer.running = true;
-          uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
+          uiState.timer.running = true; uiState.timer.endAt = Date.now() + uiState.timer.remainSec * 1000;
+          if (WATCH.onRestTimerStarted) WATCH.onRestTimerStarted();
           uiState.timer.intervalId = setInterval(function () {
             RestTimer.tick();
           }, 500);
@@ -5580,6 +5578,7 @@
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-finish-workout">完成并保存训练</button>' +
                 '</div>' +
               '</div>' +
+              (WATCH.renderLiveWorkoutStrip ? WATCH.renderLiveWorkoutStrip(buildWatchCtx()) : '') +
               (assessCtx
                 ? '<div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="padding:8px 12px;border-radius:8px;background:var(--secondary);border:1px solid var(--card-border);">' +
                     '<div class="fs-12">⚖️ <strong>智能配重基准：</strong>' + escapeHtml(assessCtx.summaryText) + '（已结合体成分、体态与伤痛风险自动调参）</div>' +
@@ -5856,7 +5855,7 @@
                             '<div class="flex items-center justify-between gap-2">' +
                               '<div style="min-width:0;flex:1">' +
                                 '<div class="flex flex-wrap items-center gap-1">' +
-                                  typeBadge +
+                                  typeBadge + (WATCH.renderWorkoutHistoryHrBadge ? WATCH.renderWorkoutHistoryHrBadge(w) : '') +
                                   '<span class="fw-600 fs-13">' + escapeHtml(w.title) + '</span>' +
                                 '</div>' +
                                 (isCardioOnly
@@ -7773,6 +7772,7 @@
           syncBodyScrollLock();
           return;
         }
+        if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -8673,9 +8673,10 @@
           const cardioList = aw.cardio || [];
           const cardioKcal = cardioList.reduce(function (s, c) { return s + (Number(c.kcal) || 0); }, 0);
           const cardioMinTotal = cardioList.reduce(function (s, c) { return s + (Number(c.minutes) || 0); }, 0);
-          const totalKcal = Math.round(doneSets * 11 + totalVol * 0.015) + cardioKcal;
           const elapsedMin = Math.max(15, Math.round((Date.now() - (aw.startedAt || Date.now())) / 60000));
           const durationMin = doneSets > 0 ? elapsedMin : Math.max(cardioMinTotal || 15, elapsedMin);
+          const hrSum = WATCH.summarizeSessionForWorkout ? WATCH.summarizeSessionForWorkout(appState.profile, durationMin, appState) : null;
+          const totalKcal = (hrSum && hrSum.useHrKcal) ? hrSum.keytelKcal : (Math.round(doneSets * 11 + totalVol * 0.015) + cardioKcal);
 
           // Check PRs (exclude warmup and drop sets)
           const prs = [];
@@ -8703,8 +8704,10 @@
             caloriesBurned: totalKcal,
             exercises: aw.exercises,
             cardio: cardioList,
+            hrSummary: hrSum,
             note: (aw.note || '').trim()
           });
+          if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
           appState.activeWorkout = null;
           uiState.timer.visible = false;
           WakeLockManager.release(true);
@@ -8720,6 +8723,7 @@
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">总训练容量</div><div class="fs-20 fw-700 tabular">' + totalVol + ' kg</div></div>' +
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">' + totalKcal + ' kcal</div></div>' +
               '</div>' +
+              (WATCH.renderFinishModalHrCard ? WATCH.renderFinishModalHrCard(hrSum) : '') +
               (cardioList.length
                 ? '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted mb-1">包含有氧 / 球类运动：</div><div class="flex flex-wrap gap-1">' +
                     cardioList.map(function (c) {
@@ -11311,6 +11315,7 @@
           renderApp();
           return;
         }
+        if (WATCH.handleChange && WATCH.handleChange(t, buildWatchCtx())) return;
         // Workout active title & set edits
         if (t.id === 'active-workout-title' && appState.activeWorkout) {
           appState.activeWorkout.title = t.value;

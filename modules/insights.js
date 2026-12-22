@@ -670,7 +670,45 @@
     const maxPain = activeInjuries.reduce(function (mx, inj) { return Math.max(mx, Number(inj.severity) || 3); }, 0);
     const injuryHealthScore = activeInjuries.length === 0 ? 100 : safeClamp(100 - maxPain * 8 - activeInjuries.length * 6, 20, 95);
 
-    const readiness = Math.round(safeClamp(avgMuscleRecovery * 0.50 + sleepScore * 0.35 + injuryHealthScore * 0.15, 20, 100));
+    // Watch biometric adjustment (OPPO Watch X2 60s check-in: HRV, SpO2, RHR, wrist temp)
+    let watchBioDelta = 0;
+    const watchNotes = [];
+    const hMap = appState.habits || {};
+    const hDates = Object.keys(hMap).sort().reverse();
+    let latestBio = null;
+    for (let hi = 0; hi < hDates.length; hi++) {
+      const rec = hMap[hDates[hi]];
+      if (rec && (rec.hrvMs || rec.spo2 || rec.restingHr || rec.wristTempDelta)) {
+        const gapDays = Math.abs(Math.round((new Date(today) - new Date(hDates[hi])) / 86400000));
+        if (gapDays <= 2) { latestBio = rec; break; }
+      }
+    }
+    if (latestBio) {
+      if (Number(latestBio.spo2) > 0 && Number(latestBio.spo2) < 95) {
+        watchBioDelta -= 10;
+        watchNotes.push('⌚ 手表血氧偏低（' + latestBio.spo2 + '% < 95%），建议今日降载并优先低强度恢复。');
+      }
+      if (Number(latestBio.hrvMs) > 0 && Number(latestBio.hrvMs) < 35) {
+        watchBioDelta -= 8;
+        watchNotes.push('⌚ 手表 HRV 偏低（' + latestBio.hrvMs + ' ms），交感神经压力偏高，建议主项控 RPE≤7.5。');
+      } else if (Number(latestBio.hrvMs) >= 65) {
+        watchBioDelta += 4;
+      }
+      if (Number(latestBio.restingHr) > 0) {
+        const rhrVals = hDates.slice(1, 8).map(function (d) { return Number(hMap[d] && hMap[d].restingHr) || 0; }).filter(function (v) { return v >= 35 && v <= 120; });
+        const rhrBase = rhrVals.length >= 2 ? (rhrVals.reduce(function (a, b) { return a + b; }, 0) / rhrVals.length) : 0;
+        if (rhrBase > 0 && Number(latestBio.restingHr) >= rhrBase + 7) {
+          watchBioDelta -= 8;
+          watchNotes.push('⌚ 静息心率较近7日基线偏高（' + latestBio.restingHr + ' vs ' + Math.round(rhrBase) + ' bpm），注意恢复与补水。');
+        }
+      }
+      if (Math.abs(Number(latestBio.wristTempDelta) || 0) >= 0.8) {
+        watchBioDelta -= 6;
+        watchNotes.push('⌚ 手表腕温波动明显（' + (Number(latestBio.wristTempDelta) > 0 ? '+' : '') + latestBio.wristTempDelta + '°C），请留意身体状态。');
+      }
+    }
+
+    const readiness = Math.round(safeClamp(avgMuscleRecovery * 0.50 + sleepScore * 0.35 + injuryHealthScore * 0.15 + watchBioDelta, 20, 100));
     let readinessTier = '状态饱满 · 可正常冲击渐进重量';
     let tierBadge = 'badge-success';
     if (readiness < 60) {
@@ -695,6 +733,7 @@
       const partNames = activeInjuries.map(function (x) { return (INJURY_PARTS[x.part] && INJURY_PARTS[x.part].label) || x.part; }).join('、');
       advice.push('存在关注中的部位不适（' + partNames + '），训练打卡页已为您开启护关节提醒。');
     }
+    watchNotes.forEach(function (wn) { advice.push(wn); });
 
     return {
       readiness: readiness,
@@ -705,6 +744,7 @@
       sleepDetail: sleepDetail,
       injuryHealthScore: injuryHealthScore,
       activeInjuryCount: activeInjuries.length,
+      watchBioDelta: watchBioDelta,
       muscles: muscles,
       advice: advice
     };

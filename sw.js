@@ -1,22 +1,23 @@
-const CACHE_NAME = 'fitcraft-v20261229';
+const CACHE_NAME = 'fitcraft-v20261230';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261229',
+  './styles.css?v=20261230',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/exercises.js?v=20261229',
-  './data/plans.js?v=20261229',
-  './data/foods.js?v=20261229',
-  './modules/insights.js?v=20261229',
-  './modules/pro_features.js?v=20261229',
-  './modules/cloud_sync.js?v=20261229',
-  './modules/photo_ai.js?v=20261229',
-  './modules/suite_upgrades.js?v=20261229',
-  './modules/charts.js?v=20261229',
-  './modules/first_principles.js?v=20261229',
-  './app.js?v=20261229'
+  './data/exercises.js?v=20261230',
+  './data/plans.js?v=20261230',
+  './data/foods.js?v=20261230',
+  './modules/insights.js?v=20261230',
+  './modules/pro_features.js?v=20261230',
+  './modules/cloud_sync.js?v=20261230',
+  './modules/photo_ai.js?v=20261230',
+  './modules/suite_upgrades.js?v=20261230',
+  './modules/charts.js?v=20261230',
+  './modules/first_principles.js?v=20261230',
+  './modules/watch_bridge.js?v=20261230',
+  './app.js?v=20261230'
 ];
 
 self.addEventListener('install', function (event) {
@@ -39,6 +40,18 @@ self.addEventListener('activate', function (event) {
       );
     }).then(function () {
       return self.clients.claim();
+    })
+  );
+});
+
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && typeof list[i].focus === 'function') return list[i].focus();
+      }
+      if (self.clients.openWindow) return self.clients.openWindow('./');
     })
   );
 });

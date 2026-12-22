@@ -1776,3 +1776,53 @@ body.modal-open { overflow: hidden; }
   .rolling-day-pill { font-size: 10px; }
   .rolling-day-pill strong { font-size: 11px; }
 }
+
+/* Smartwatch Live HR Strip & OPPO Watch X2 Bridge */
+#header-watch-dot.connected { background: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25); }
+#header-watch-dot.connecting { background: #f59e0b; }
+.watch-live-strip {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+}
+.watch-live-strip.connected {
+  border-width: 1.5px;
+  background: var(--card);
+}
+.watch-bpm-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.watch-heart-pulse {
+  display: inline-block;
+  animation: watchPulse 1.1s ease-in-out infinite;
+}
+@keyframes watchPulse {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-heart-pulse { animation: none; }
+}
+.watch-spark-wrap {
+  max-width: 140px;
+  overflow: hidden;
+}
+.watch-zone-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+}
+.watch-zone-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  font-size: 11px;
+}
+
