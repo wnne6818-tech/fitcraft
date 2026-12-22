@@ -675,12 +675,20 @@
     const watchNotes = [];
     const hMap = appState.habits || {};
     const hDates = Object.keys(hMap).sort().reverse();
+    const parseYmdMs = function (ds) {
+      const p = String(ds || '').split('-').map(Number);
+      return (p.length === 3 && p[0] > 2000) ? Date.UTC(p[0], p[1] - 1, p[2]) : NaN;
+    };
+    const todayUtc = parseYmdMs(today);
     let latestBio = null;
+    let latestBioIdx = -1;
     for (let hi = 0; hi < hDates.length; hi++) {
+      if (hDates[hi] > today) continue;
       const rec = hMap[hDates[hi]];
-      if (rec && (rec.hrvMs || rec.spo2 || rec.restingHr || rec.wristTempDelta)) {
-        const gapDays = Math.abs(Math.round((new Date(today) - new Date(hDates[hi])) / 86400000));
-        if (gapDays <= 2) { latestBio = rec; break; }
+      if (rec && (rec.hrvMs || rec.spo2 || rec.restingHr || (rec.wristTempDelta !== undefined && rec.wristTempDelta !== ''))) {
+        const recUtc = parseYmdMs(hDates[hi]);
+        const gapDays = (!isNaN(todayUtc) && !isNaN(recUtc)) ? Math.round((todayUtc - recUtc) / 86400000) : 99;
+        if (gapDays >= 0 && gapDays <= 2) { latestBio = rec; latestBioIdx = hi; break; }
       }
     }
     if (latestBio) {
@@ -695,7 +703,7 @@
         watchBioDelta += 4;
       }
       if (Number(latestBio.restingHr) > 0) {
-        const rhrVals = hDates.slice(1, 8).map(function (d) { return Number(hMap[d] && hMap[d].restingHr) || 0; }).filter(function (v) { return v >= 35 && v <= 120; });
+        const rhrVals = hDates.slice(latestBioIdx + 1, latestBioIdx + 8).map(function (d) { return Number(hMap[d] && hMap[d].restingHr) || 0; }).filter(function (v) { return v >= 35 && v <= 120; });
         const rhrBase = rhrVals.length >= 2 ? (rhrVals.reduce(function (a, b) { return a + b; }, 0) / rhrVals.length) : 0;
         if (rhrBase > 0 && Number(latestBio.restingHr) >= rhrBase + 7) {
           watchBioDelta -= 8;

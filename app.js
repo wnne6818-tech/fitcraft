@@ -7295,7 +7295,7 @@
           showToast('未找到可复练的训练记录');
           return;
         }
-        closeModal();
+        closeModal(); if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
         appState.activeWorkout = {
           id: generateId('wk'),
           date: getLocalDateStr(),
@@ -7656,7 +7656,7 @@
             sets: sets
           };
         });
-        appState.activeWorkout = {
+        if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers(); appState.activeWorkout = {
           id: 'w_' + Date.now(),
           date: getLocalDateStr(),
           title: day.title + (isDeload ? '（减载周）' : ''),
@@ -7681,7 +7681,7 @@
         const wCtx = buildInsightsContext();
         const assessCtx = INSIGHTS.computeAssessmentWeightContext ? INSIGHTS.computeAssessmentWeightContext(wCtx) : null;
         if (!appState.activeWorkout) {
-          appState.activeWorkout = {
+          if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers(); appState.activeWorkout = {
             id: 'w_' + Date.now(),
             date: getLocalDateStr(),
             title: '自由训练打卡',
@@ -7912,7 +7912,7 @@
           blank.theme = appState.theme;
           blank.profile = Object.assign({}, appState.profile);
           blank.activePlanId = appState.activePlanId;
-          appState = blank; uiState.calculatorPreview = null;
+          appState = blank; uiState.calculatorPreview = null; if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
           persistState();
           renderApp();
           showToast('已清空示例数据，欢迎开始你的真实健身记录！');
@@ -8359,6 +8359,7 @@
         }
         if (target.id === 'btn-cancel-workout') {
           const prevAw = appState.activeWorkout ? JSON.parse(JSON.stringify(appState.activeWorkout)) : null;
+          const prevWatchBuf = WATCH.snapshotSessionBuffers ? WATCH.snapshotSessionBuffers() : null; if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
           appState.activeWorkout = null;
           WakeLockManager.release(true);
           persistState();
@@ -8366,7 +8367,7 @@
           showToast('已放弃本次未完成训练', prevAw ? {
             undoLabel: '撤销',
             onUndo: function () {
-              appState.activeWorkout = prevAw;
+              appState.activeWorkout = prevAw; if (prevWatchBuf && WATCH.restoreSessionBuffers) WATCH.restoreSessionBuffers(prevWatchBuf);
               uiState.activeTab = 'workout';
               persistState();
               renderApp();
@@ -11728,7 +11729,7 @@
       });
 
       document.addEventListener('input', function (ev) {
-        const t = ev.target;
+        const t = ev.target; if (WATCH.handleInput && WATCH.handleInput(t, buildWatchCtx())) return;
         if (t.id === 'active-workout-note') {
           if (appState.activeWorkout) {
             appState.activeWorkout.note = t.value || '';

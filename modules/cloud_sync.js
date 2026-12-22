@@ -441,7 +441,7 @@
     });
     merged.nutritionLogs = nLogs;
 
-    // 3. Daily habits (steps, waterMl, sleepHours, restingHr)
+    // 3. Daily habits (steps, waterMl, sleepHours, mobilityDone, watch biometrics)
     const habits = {};
     const hDates = new Set(Object.keys(rem.habits || {}).concat(Object.keys(loc.habits || {})));
     hDates.forEach(function (dStr) {
@@ -449,16 +449,27 @@
       const rh = (rem.habits && rem.habits[dStr]) || {};
       const prefH = preferLocal ? lh : rh;
       const othH = preferLocal ? rh : lh;
+      const lWatchTs = Number(lh.watchUpdatedAt) || 0;
+      const rWatchTs = Number(rh.watchUpdatedAt) || 0;
+      const watchPref = lWatchTs > rWatchTs ? lh : (rWatchTs > lWatchTs ? rh : prefH);
+      const watchOth = watchPref === lh ? rh : lh;
       const item = {
         waterMl: Math.max(Number(lh.waterMl) || 0, Number(rh.waterMl) || 0),
         steps: Math.max(Number(lh.steps) || 0, Number(rh.steps) || 0),
         sleepHours: (prefH.sleepHours !== undefined && prefH.sleepHours !== null && Number(prefH.sleepHours) > 0)
           ? Number(prefH.sleepHours)
-          : (Number(othH.sleepHours) || 7.5)
+          : (Number(othH.sleepHours) || 7.5),
+        mobilityDone: Boolean(lh.mobilityDone || rh.mobilityDone)
       };
-      if (prefH.restingHr || othH.restingHr) {
-        item.restingHr = Number(prefH.restingHr || othH.restingHr);
+      if (watchPref.restingHr || watchOth.restingHr) item.restingHr = Number(watchPref.restingHr || watchOth.restingHr);
+      if (watchPref.hrvMs || watchOth.hrvMs) item.hrvMs = Number(watchPref.hrvMs || watchOth.hrvMs);
+      if (watchPref.spo2 || watchOth.spo2) item.spo2 = Number(watchPref.spo2 || watchOth.spo2);
+      if (watchPref.wristTempDelta !== undefined && watchPref.wristTempDelta !== '') {
+        item.wristTempDelta = Number(watchPref.wristTempDelta);
+      } else if (watchOth.wristTempDelta !== undefined && watchOth.wristTempDelta !== '') {
+        item.wristTempDelta = Number(watchOth.wristTempDelta);
       }
+      if (lWatchTs || rWatchTs) item.watchUpdatedAt = Math.max(lWatchTs, rWatchTs);
       habits[dStr] = item;
     });
     merged.habits = habits;
@@ -486,6 +497,7 @@
     merged.groceryChecks = Object.assign({}, older.groceryChecks || {}, newer.groceryChecks || {});
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
     merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
+    merged.watchPrefs = Object.assign({}, older.watchPrefs || {}, newer.watchPrefs || {});
     const mergedCals = {};
     const pullCalMap = function (st) {
       const m = Object.assign({}, (st && st.strengthCalibs) || {});

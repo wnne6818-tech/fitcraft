@@ -167,19 +167,32 @@
     21: '网球', 22: '羽毛球', 23: '乒乓球', 24: '篮球', 25: '排球'
   };
 
-  function mapSportToCardioKey(sportLabel) {
+  function mapSportToCardioMeta(sportLabel, avgHr) {
     const s = String(sportLabel || '').toLowerCase();
-    if (/run|跑/.test(s)) return 'running';
-    if (/cycl|bik|骑/.test(s)) return 'cycling';
-    if (/swim|泳/.test(s)) return 'swimming';
-    if (/walk|步|走/.test(s)) return 'brisk_walk';
-    if (/hik|山|徒步/.test(s)) return 'hiking';
-    if (/badminton|羽/.test(s)) return 'badminton';
-    if (/volleyball|排球/.test(s)) return 'volleyball';
-    if (/basketball|篮球/.test(s)) return 'basketball';
-    if (/rope|跳绳/.test(s)) return 'jump_rope';
-    if (/row|划船/.test(s)) return 'rowing';
-    return 'hiit_circuit';
+    if (/run|跑/.test(s)) return { sportId: (Number(avgHr) || 0) >= 155 ? 'fast_run' : 'jogging', category: 'run_walk' };
+    if (/cycl|bik|骑/.test(s)) return { sportId: 'outdoor_cycling', category: 'outdoor_water' };
+    if (/swim|泳/.test(s)) return { sportId: 'swimming', category: 'outdoor_water' };
+    if (/walk|步|走/.test(s)) return { sportId: 'brisk_walk', category: 'run_walk' };
+    if (/hik|山|徒步/.test(s)) return { sportId: 'hiking', category: 'run_walk' };
+    if (/badminton|羽/.test(s)) return { sportId: 'badminton', category: 'ball' };
+    if (/volleyball|排球/.test(s)) return { sportId: 'volleyball', category: 'ball' };
+    if (/basketball|篮球/.test(s)) return { sportId: 'basketball', category: 'ball' };
+    if (/tennis|网球/.test(s)) return { sportId: 'tennis', category: 'ball' };
+    if (/ping|乒乓/.test(s)) return { sportId: 'table_tennis', category: 'ball' };
+    if (/football|soccer|足/.test(s)) return { sportId: 'football', category: 'ball' };
+    if (/rope|跳绳/.test(s)) return { sportId: 'jump_rope', category: 'home_hiit' };
+    if (/row|划船/.test(s)) return { sportId: 'rowing_machine', category: 'gym_machine' };
+    if (/ellip|椭圆/.test(s)) return { sportId: 'elliptical', category: 'gym_machine' };
+    if (/stair|爬楼|楼梯/.test(s)) return { sportId: 'stair_master', category: 'gym_machine' };
+    if (/yoga|pilates|瑜伽|普拉提/.test(s)) return { sportId: 'yoga_pilates', category: 'home_hiit' };
+    return { sportId: 'home_hiit', category: 'home_hiit' };
+  }
+
+  function parseIsoDateMs(rawDate) {
+    if (!rawDate) return NaN;
+    const norm = String(rawDate).trim().replace(/^(\d{4}-\d{2}-\d{2})\s+(\d{2}:\d{2})/, '$1T$2');
+    const dt = new Date(norm);
+    return isNaN(dt.getTime()) ? NaN : dt.getTime();
   }
 
   function parseTcxText(xmlText) {
@@ -188,69 +201,110 @@
       return { ok: false, error: '未识别到有效的 TCX XML 运动记录结构' };
     }
     const sportMatch = raw.match(/<Activity[^>]*Sport=["']([^"']+)["']/i);
-    const sportRaw = sportMatch ? sportMatch[1] : 'Other';
+    const sportRaw = (sportMatch ? sportMatch[1] : 'Other').slice(0, 32);
     const sportMap = { Running: '跑步', Biking: '骑行', Cycling: '骑行', Swimming: '游泳', Walking: '健走', Hiking: '登山徒步', Other: '综合训练' };
     const sportLabel = sportMap[sportRaw] || sportRaw;
 
     const idMatch = raw.match(/<Id>\s*([^<]+?)\s*<\/Id>/i) || raw.match(/StartTime=["']([^"']+)["']/i);
     let dateStr = formatDateYMD(new Date());
     if (idMatch) {
-      const dt = new Date(idMatch[1]);
-      if (!isNaN(dt.getTime())) dateStr = formatDateYMD(dt);
+      const ms = parseIsoDateMs(idMatch[1]);
+      if (!isNaN(ms)) dateStr = formatDateYMD(new Date(ms));
     }
 
-    const sumTags = function (tagName) {
+    const summaryXml = raw.replace(/<Track\b[^>]*>[\s\S]*?<\/Track>/gi, '');
+    const sumTags = function (src, tagName) {
       const re = new RegExp('<' + tagName + '>\\s*([\\d.]+)\\s*<\\/' + tagName + '>', 'gi');
       let m, sum = 0;
-      while ((m = re.exec(raw)) !== null) sum += Number(m[1]) || 0;
+      while ((m = re.exec(src)) !== null) sum += Number(m[1]) || 0;
       return sum;
     };
 
-    const totalSec = sumTags('TotalTimeSeconds');
-    const distMeters = sumTags('DistanceMeters');
-    const calories = Math.round(sumTags('Calories'));
+    let totalSec = sumTags(summaryXml, 'TotalTimeSeconds');
+    let distMeters = sumTags(summaryXml, 'DistanceMeters');
+    const calories = Math.round(sumTags(summaryXml, 'Calories'));
 
-    // Extract HR values from lap summaries or trackpoints
-    const avgHrMatches = [];
+    // Fallback duration from Trackpoint <Time> span when Lap TotalTimeSeconds is absent
+    if (totalSec <= 0) {
+      let firstTpMs = 0, lastTpMs = 0;
+      const trackRe = /<Track\b[^>]*>([\s\S]*?)<\/Track>/gi;
+      let tr;
+      while ((tr = trackRe.exec(raw)) !== null) {
+        const timeRe = /<Time>\s*([^<]+?)\s*<\/Time>/gi;
+        let tm;
+        while ((tm = timeRe.exec(tr[1])) !== null) {
+          const ms = parseIsoDateMs(tm[1]);
+          if (!isNaN(ms)) {
+            if (!firstTpMs || ms < firstTpMs) firstTpMs = ms;
+            if (ms > lastTpMs) lastTpMs = ms;
+          }
+        }
+      }
+      if (firstTpMs > 0 && lastTpMs > firstTpMs) totalSec = (lastTpMs - firstTpMs) / 1000;
+    }
+
+    // Fallback distance from max cumulative Trackpoint <DistanceMeters> (never sum!)
+    if (distMeters <= 0) {
+      const distRe = /<DistanceMeters>\s*([\d.]+)\s*<\/DistanceMeters>/gi;
+      let dm, maxDist = 0;
+      while ((dm = distRe.exec(raw)) !== null) {
+        const v = Number(dm[1]) || 0;
+        if (v > maxDist) maxDist = v;
+      }
+      distMeters = maxDist;
+    }
+
+    // Summary HR values (iterative, no Math.max.apply)
     let m;
+    let lapAvgSum = 0, lapAvgCount = 0;
     const avgRe = /<AverageHeartRateBpm[^>]*>[\s\S]*?<Value>\s*(\d+(?:\.\d+)?)\s*<\/Value>/gi;
-    while ((m = avgRe.exec(raw)) !== null) avgHrMatches.push(Number(m[1]));
+    while ((m = avgRe.exec(summaryXml)) !== null) {
+      const v = Number(m[1]) || 0;
+      if (v >= 35 && v <= 235) { lapAvgSum += v; lapAvgCount++; }
+    }
 
-    const maxHrMatches = [];
+    let lapMaxHr = 0;
     const maxRe = /<MaximumHeartRateBpm[^>]*>[\s\S]*?<Value>\s*(\d+(?:\.\d+)?)\s*<\/Value>/gi;
-    while ((m = maxRe.exec(raw)) !== null) maxHrMatches.push(Number(m[1]));
+    while ((m = maxRe.exec(summaryXml)) !== null) {
+      const v = Number(m[1]) || 0;
+      if (v >= 35 && v <= 235 && v > lapMaxHr) lapMaxHr = v;
+    }
 
-    const tpHrs = [];
+    let tpHrSum = 0, tpHrCount = 0, tpHrMax = 0;
     const tpRe = /<HeartRateBpm[^>]*>[\s\S]*?<Value>\s*(\d+(?:\.\d+)?)\s*<\/Value>/gi;
     while ((m = tpRe.exec(raw)) !== null) {
       const v = Number(m[1]);
-      if (v >= 35 && v <= 235) tpHrs.push(v);
+      if (v >= 35 && v <= 235) {
+        tpHrSum += v;
+        tpHrCount++;
+        if (v > tpHrMax) tpHrMax = v;
+      }
     }
 
-    const avgHr = avgHrMatches.length
-      ? Math.round(avgHrMatches.reduce(function (a, b) { return a + b; }, 0) / avgHrMatches.length)
-      : (tpHrs.length ? Math.round(tpHrs.reduce(function (a, b) { return a + b; }, 0) / tpHrs.length) : 0);
-    const maxHr = maxHrMatches.length
-      ? Math.round(Math.max.apply(null, maxHrMatches))
-      : (tpHrs.length ? Math.round(Math.max.apply(null, tpHrs)) : 0);
+    const avgHr = lapAvgCount > 0
+      ? Math.round(lapAvgSum / lapAvgCount)
+      : (tpHrCount > 0 ? Math.round(tpHrSum / tpHrCount) : 0);
+    const maxHr = lapMaxHr > 0 ? Math.round(lapMaxHr) : Math.round(tpHrMax);
 
     const durationMin = Math.max(1, Math.round(totalSec / 60));
-    if (totalSec <= 0 && tpHrs.length === 0 && calories <= 0) {
+    if (totalSec <= 0 && tpHrCount === 0 && calories <= 0 && distMeters <= 0) {
       return { ok: false, error: 'TCX 文件中未找到有效运动时长或心率数据' };
     }
+    const meta = mapSportToCardioMeta(sportLabel, avgHr);
 
     return {
       ok: true,
       format: 'TCX',
       date: dateStr,
       sport: sportLabel,
-      cardioKey: mapSportToCardioKey(sportLabel),
+      cardioKey: meta.sportId,
+      cardioCategory: meta.category,
       durationMin: durationMin,
       distanceKm: distMeters > 0 ? round1(distMeters / 1000) : 0,
       calories: calories,
       avgHr: avgHr,
       maxHr: maxHr,
-      sampleCount: tpHrs.length
+      sampleCount: tpHrCount
     };
   }
 
@@ -272,9 +326,11 @@
 
     const localDefs = {};
     let offset = headerSize;
-    let session = null;
-    const recordHrs = [];
-    let firstTs = 0, lastTs = 0;
+
+    // Streaming O(1) accumulators (Session=18, Lap=19, Record=20)
+    let sessCount = 0, sessTimerSec = 0, sessDistM = 0, sessKcal = 0, sessHrWeightSum = 0, sessHrWeightDen = 0, sessMaxHr = 0, sessStartTs = 0, sessSportId = null;
+    let lapCount = 0, lapTimerSec = 0, lapDistM = 0, lapKcal = 0, lapHrWeightSum = 0, lapHrWeightDen = 0, lapMaxHr = 0, lapStartTs = 0, lapSportId = null;
+    let recHrSum = 0, recHrCount = 0, recHrMax = 0, recMaxDist = 0, firstTs = 0, lastTs = 0;
 
     const readBaseVal = function (pos, size, baseType, littleEndian) {
       if (pos + size > dataEnd) return null;
@@ -289,6 +345,13 @@
       return null;
     };
 
+    const recordTs = function (ts) {
+      if (ts && ts !== 0xffffffff && ts > 100000000) {
+        if (!firstTs || ts < firstTs) firstTs = ts;
+        if (ts > lastTs) lastTs = ts;
+      }
+    };
+
     let guard = 0;
     while (offset < dataEnd && guard < 200000) {
       guard++;
@@ -297,6 +360,12 @@
       const isDefinition = !isCompressedTs && (hdr & 0x40) !== 0;
       const hasDevFields = isDefinition && (hdr & 0x20) !== 0;
       const localNum = isCompressedTs ? ((hdr >> 5) & 0x03) : (hdr & 0x0f);
+
+      if (isCompressedTs && lastTs > 0) {
+        const tsOff = hdr & 0x1f;
+        const curLow = lastTs & 0x1f;
+        lastTs = (lastTs & ~0x1f) + tsOff + (tsOff < curLow ? 32 : 0);
+      }
 
       if (isDefinition) {
         if (offset + 5 > dataEnd) break;
@@ -325,62 +394,99 @@
       } else {
         const def = localDefs[localNum];
         if (!def) break;
-        const rec = {};
+        const gm = def.globalMsgNum;
+        const rec = (gm === 18 || gm === 19 || gm === 20) ? {} : null;
         for (let i = 0; i < def.fields.length; i++) {
           const f = def.fields[i];
-          if (def.globalMsgNum === 18 || def.globalMsgNum === 20) {
-            rec[f.num] = readBaseVal(offset, f.size, f.baseType, def.littleEndian);
-          }
+          if (rec) rec[f.num] = readBaseVal(offset, f.size, f.baseType, def.littleEndian);
           offset += f.size;
         }
         offset += def.devBytes;
         if (offset > dataEnd) break;
 
-        if (def.globalMsgNum === 18) { // Session
-          session = rec;
-        } else if (def.globalMsgNum === 20) { // Record
+        if (gm === 18) { // Session
+          sessCount++;
+          const st = (rec[2] && rec[2] !== 0xffffffff && rec[2] > 100000000) ? rec[2] : ((rec[253] && rec[253] !== 0xffffffff && rec[253] > 100000000) ? rec[253] : 0);
+          if (st && (!sessStartTs || st < sessStartTs)) sessStartTs = st;
+          const sp = rec[5];
+          if (sp !== null && sp !== undefined && sp !== 0xff && (sessSportId === null || (sessSportId === 0 && sp > 0))) sessSportId = sp;
+          const tSec = (rec[8] && rec[8] !== 0xffffffff) ? rec[8] / 1000 : ((rec[7] && rec[7] !== 0xffffffff) ? rec[7] / 1000 : 0);
+          sessTimerSec += tSec;
+          if (rec[9] && rec[9] !== 0xffffffff) sessDistM += rec[9] / 100;
+          if (rec[11] && rec[11] !== 0xffff) sessKcal += rec[11];
+          const hrW = Math.max(1, tSec);
+          if (rec[16] && rec[16] !== 0xff && rec[16] >= 35 && rec[16] <= 235) { sessHrWeightSum += rec[16] * hrW; sessHrWeightDen += hrW; }
+          if (rec[17] && rec[17] !== 0xff && rec[17] >= 35 && rec[17] <= 235 && rec[17] > sessMaxHr) sessMaxHr = rec[17];
+        } else if (gm === 19) { // Lap fallback
+          lapCount++;
+          const st = (rec[2] && rec[2] !== 0xffffffff && rec[2] > 100000000) ? rec[2] : ((rec[253] && rec[253] !== 0xffffffff && rec[253] > 100000000) ? rec[253] : 0);
+          if (st && (!lapStartTs || st < lapStartTs)) lapStartTs = st;
+          const sp = rec[25];
+          if (sp !== null && sp !== undefined && sp !== 0xff && (lapSportId === null || (lapSportId === 0 && sp > 0))) lapSportId = sp;
+          const tSec = (rec[8] && rec[8] !== 0xffffffff) ? rec[8] / 1000 : ((rec[7] && rec[7] !== 0xffffffff) ? rec[7] / 1000 : 0);
+          lapTimerSec += tSec;
+          if (rec[9] && rec[9] !== 0xffffffff) lapDistM += rec[9] / 100;
+          if (rec[11] && rec[11] !== 0xffff) lapKcal += rec[11];
+          const hrW = Math.max(1, tSec);
+          if (rec[15] && rec[15] !== 0xff && rec[15] >= 35 && rec[15] <= 235) { lapHrWeightSum += rec[15] * hrW; lapHrWeightDen += hrW; }
+          if (rec[16] && rec[16] !== 0xff && rec[16] >= 35 && rec[16] <= 235 && rec[16] > lapMaxHr) lapMaxHr = rec[16];
+        } else if (gm === 20) { // Record
           const hr = rec[3];
-          if (hr && hr !== 0xff && hr >= 35 && hr <= 235) recordHrs.push(hr);
-          const ts = rec[253];
-          if (ts && ts !== 0xffffffff && ts > 100000000) {
-            if (!firstTs || ts < firstTs) firstTs = ts;
-            if (ts > lastTs) lastTs = ts;
+          if (hr && hr !== 0xff && hr >= 35 && hr <= 235) {
+            recHrSum += hr;
+            recHrCount++;
+            if (hr > recHrMax) recHrMax = hr;
           }
+          if (rec[5] && rec[5] !== 0xffffffff) {
+            const dM = rec[5] / 100;
+            if (dM > recMaxDist) recMaxDist = dM;
+          }
+          recordTs(rec[253]);
         }
       }
     }
 
-    if (!session && recordHrs.length === 0) {
-      return { ok: false, error: 'FIT 文件中未解析到运动摘要 (Session) 或心率记录' };
+    if (sessCount === 0 && lapCount === 0 && recHrCount === 0) {
+      return { ok: false, error: 'FIT 文件中未解析到运动摘要 (Session/Lap) 或心率记录' };
     }
 
-    const s = session || {};
-    const sportId = (s[5] !== null && s[5] !== undefined && s[5] !== 0xff) ? s[5] : 0;
+    const useSess = sessCount > 0;
+    const useLap = !useSess && lapCount > 0;
+    const sportId = useSess ? (sessSportId !== null ? sessSportId : 0) : (useLap ? (lapSportId !== null ? lapSportId : 0) : 0);
     const sportLabel = FIT_SPORT_LABELS[sportId] || 'OPPO手表运动';
 
-    const rawStart = (s[2] && s[2] !== 0xffffffff) ? s[2] : (s[253] && s[253] !== 0xffffffff ? s[253] : firstTs);
+    const rawStart = useSess ? (sessStartTs || firstTs) : (useLap ? (lapStartTs || firstTs) : firstTs);
     const dateStr = rawStart > 100000000
       ? formatDateYMD(new Date((rawStart + FIT_EPOCH_UNIX) * 1000))
       : formatDateYMD(new Date());
 
-    const timerSec = (s[8] && s[8] !== 0xffffffff) ? s[8] / 1000 : ((s[7] && s[7] !== 0xffffffff) ? s[7] / 1000 : Math.max(0, lastTs - firstTs));
-    const distMeters = (s[9] && s[9] !== 0xffffffff) ? s[9] / 100 : 0;
-    const calories = (s[11] && s[11] !== 0xffff) ? Math.round(s[11]) : 0;
-    const avgHr = (s[16] && s[16] !== 0xff) ? s[16] : (recordHrs.length ? Math.round(recordHrs.reduce(function (a, b) { return a + b; }, 0) / recordHrs.length) : 0);
-    const maxHr = (s[17] && s[17] !== 0xff) ? s[17] : (recordHrs.length ? Math.max.apply(null, recordHrs) : 0);
+    const recSpanSec = Math.max(0, lastTs - firstTs);
+    const timerSec = useSess ? (sessTimerSec || recSpanSec) : (useLap ? (lapTimerSec || recSpanSec) : recSpanSec);
+    const distMeters = useSess ? (sessDistM || recMaxDist) : (useLap ? (lapDistM || recMaxDist) : recMaxDist);
+    const calories = Math.round(useSess ? sessKcal : (useLap ? lapKcal : 0));
+    const avgHr = (useSess && sessHrWeightDen > 0)
+      ? Math.round(sessHrWeightSum / sessHrWeightDen)
+      : ((useLap && lapHrWeightDen > 0)
+        ? Math.round(lapHrWeightSum / lapHrWeightDen)
+        : (recHrCount > 0 ? Math.round(recHrSum / recHrCount) : 0));
+    const maxHr = (useSess && sessMaxHr > 0)
+      ? Math.round(sessMaxHr)
+      : ((useLap && lapMaxHr > 0) ? Math.round(lapMaxHr) : Math.round(recHrMax));
+    const meta = mapSportToCardioMeta(sportLabel, avgHr);
 
     return {
       ok: true,
       format: 'FIT',
       date: dateStr,
       sport: sportLabel,
-      cardioKey: mapSportToCardioKey(sportLabel),
+      cardioKey: meta.sportId,
+      cardioCategory: meta.category,
       durationMin: Math.max(1, Math.round(timerSec / 60)),
       distanceKm: distMeters > 0 ? round1(distMeters / 1000) : 0,
       calories: calories,
       avgHr: avgHr,
       maxHr: maxHr,
-      sampleCount: recordHrs.length
+      sampleCount: recHrCount
     };
   }
 
@@ -398,11 +504,21 @@
     batteryPct: null,
     currentBpm: 0,
     lastBeatAt: 0,
+    contactLost: false,
     rrWindow: [],
     currentHrvMs: 0,
     samples: [],        // [{ ts, bpm }]
+    sampleSum: 0,
+    sampleMax: 0,
+    sampleMin: 999,
     zonesSec: [0, 0, 0, 0, 0],
     simTimer: null,
+    connectSeq: 0,
+    manualDisconnect: false,
+    reconnectTimer: null,
+    reconnectAttempts: 0,
+    onGattDisconnected: null,
+    onHrValueChanged: null,
     restPeakBpm: 0,
     restStartedAt: 0,
     restReadyNotified: false,
@@ -451,23 +567,36 @@
       vibrate: [220, 100, 220],
       silent: false
     };
-    if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.ready) {
-      return navigator.serviceWorker.ready.then(function (reg) {
+    const fallbackCtor = function () {
+      try { new Notification(title, payload); return true; } catch (e) { return false; }
+    };
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+      const showViaReg = function (reg) {
         if (reg && typeof reg.showNotification === 'function') {
-          return reg.showNotification(title, payload).then(function () { return true; });
+          return reg.showNotification(title, payload).then(function () { return true; }).catch(fallbackCtor);
         }
-        new Notification(title, payload);
-        return true;
-      }).catch(function () {
-        try { new Notification(title, payload); return true; } catch (e) { return false; }
-      });
+        return Promise.resolve(fallbackCtor());
+      };
+      if (typeof navigator.serviceWorker.getRegistration === 'function') {
+        return navigator.serviceWorker.getRegistration().then(function (reg) {
+          if (reg) return showViaReg(reg);
+          if (navigator.serviceWorker.ready) {
+            return Promise.race([
+              navigator.serviceWorker.ready,
+              new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1200); })
+            ]).then(showViaReg);
+          }
+          return fallbackCtor();
+        }).catch(fallbackCtor);
+      }
+      if (navigator.serviceWorker.ready) {
+        return Promise.race([
+          navigator.serviceWorker.ready,
+          new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 1200); })
+        ]).then(showViaReg).catch(fallbackCtor);
+      }
     }
-    try {
-      new Notification(title, payload);
-      return Promise.resolve(true);
-    } catch (e) {
-      return Promise.resolve(false);
-    }
+    return Promise.resolve(fallbackCtor());
   }
 
   function requestNotificationPermission(ctx) {
@@ -491,12 +620,39 @@
 
   function resetSessionBuffers() {
     rt.samples = [];
+    rt.sampleSum = 0;
+    rt.sampleMax = 0;
+    rt.sampleMin = 999;
     rt.zonesSec = [0, 0, 0, 0, 0];
     rt.rrWindow = [];
     rt.currentHrvMs = 0;
+    rt.contactLost = false;
     rt.restPeakBpm = 0;
     rt.restStartedAt = 0;
     rt.restReadyNotified = false;
+  }
+
+  function snapshotSessionBuffers() {
+    return {
+      samples: rt.samples.slice(),
+      sampleSum: rt.sampleSum,
+      sampleMax: rt.sampleMax,
+      sampleMin: rt.sampleMin,
+      zonesSec: rt.zonesSec.slice(),
+      rrWindow: rt.rrWindow.slice(),
+      currentHrvMs: rt.currentHrvMs
+    };
+  }
+
+  function restoreSessionBuffers(snap) {
+    if (!snap || typeof snap !== 'object') return;
+    rt.samples = Array.isArray(snap.samples) ? snap.samples.slice() : [];
+    rt.sampleSum = Number(snap.sampleSum) || 0;
+    rt.sampleMax = Number(snap.sampleMax) || 0;
+    rt.sampleMin = Number(snap.sampleMin) || 999;
+    rt.zonesSec = Array.isArray(snap.zonesSec) && snap.zonesSec.length === 5 ? snap.zonesSec.slice() : [0, 0, 0, 0, 0];
+    rt.rrWindow = Array.isArray(snap.rrWindow) ? snap.rrWindow.slice() : [];
+    rt.currentHrvMs = Number(snap.currentHrvMs) || 0;
   }
 
   function onRestTimerStarted() {
@@ -509,6 +665,11 @@
     if (!ctx || !ctx.appState) return;
     ensureWatchState(ctx.appState);
     if (!ctx.appState.watchPrefs.notifyOnRestDone) return;
+    const modeLbl = (ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.modeLabel) || '';
+    if (modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1) {
+      sendWatchNotification('🧘 拉伸/热身计时结束', '可换边或进入下一动作', { tag: 'fitcraft-rest-done' });
+      return;
+    }
     const brief = getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
     const hrNote = rt.connected && rt.currentBpm > 0 ? (' · 当前心率 ' + rt.currentBpm + ' bpm') : '';
     sendWatchNotification('⏱ 组间休息结束 · 开下一组', brief + hrNote, { tag: 'fitcraft-rest-done' });
@@ -518,7 +679,8 @@
     const now = Date.now();
     const prevTs = rt.lastBeatAt || now;
     const dtSec = clamp((now - prevTs) / 1000, 0, 5);
-    rt.currentBpm = Math.round(bpm);
+    const bVal = Math.round(bpm);
+    rt.currentBpm = bVal;
     rt.lastBeatAt = now;
 
     if (Array.isArray(rrMs) && rrMs.length) {
@@ -534,8 +696,14 @@
     const z = getHrZone(rt.currentBpm, maxHr, restHr);
 
     if (appState && appState.activeWorkout) {
-      rt.samples.push({ ts: now, bpm: rt.currentBpm });
-      if (rt.samples.length > 7200) rt.samples.shift();
+      rt.samples.push({ ts: now, bpm: bVal });
+      rt.sampleSum += bVal;
+      if (bVal > rt.sampleMax) rt.sampleMax = bVal;
+      if (bVal < rt.sampleMin) rt.sampleMin = bVal;
+      if (rt.samples.length > 7200) {
+        const dropped = rt.samples.shift();
+        rt.sampleSum = Math.max(0, rt.sampleSum - (dropped ? dropped.bpm : 0));
+      }
       if (dtSec > 0 && z.zone >= 1 && z.zone <= 5) {
         rt.zonesSec[z.zone - 1] += dtSec;
       }
@@ -561,32 +729,139 @@
     syncLiveDOM(ctx);
   }
 
+  function clearReconnectTimer() {
+    if (rt.reconnectTimer) {
+      clearTimeout(rt.reconnectTimer);
+      rt.reconnectTimer = null;
+    }
+  }
+
+  function detachDeviceListeners() {
+    if (rt.hrChar && rt.onHrValueChanged) {
+      try { rt.hrChar.removeEventListener('characteristicvaluechanged', rt.onHrValueChanged); } catch (e) {}
+    }
+    rt.onHrValueChanged = null;
+    if (rt.device && rt.onGattDisconnected) {
+      try { rt.device.removeEventListener('gattserverdisconnected', rt.onGattDisconnected); } catch (e) {}
+    }
+    rt.onGattDisconnected = null;
+  }
+
   function disconnectWatch(ctx, silent) {
+    rt.connectSeq++;
+    rt.manualDisconnect = true;
+    clearReconnectTimer();
     if (rt.simTimer) {
       clearInterval(rt.simTimer);
       rt.simTimer = null;
     }
-    if (rt.hrChar) {
-      try { rt.hrChar.stopNotifications().catch(function () {}); } catch (e) {}
-      rt.hrChar = null;
-    }
-    if (rt.device && rt.device.gatt && rt.device.gatt.connected) {
-      try { rt.device.gatt.disconnect(); } catch (e) {}
-    }
+    const oldChar = rt.hrChar;
+    const oldDevice = rt.device;
+    // Update flags BEFORE disconnecting to prevent synchronous gattserverdisconnected double-toast
     rt.connected = false;
     rt.connecting = false;
     rt.simulated = false;
-    rt.device = null;
-    rt.server = null;
+    rt.contactLost = false;
     rt.batteryPct = null;
     rt.currentBpm = 0;
     rt.lastBeatAt = 0;
+    detachDeviceListeners();
+    rt.hrChar = null;
+    rt.device = null;
+    rt.server = null;
+    if (oldChar) {
+      try { oldChar.stopNotifications().catch(function () {}); } catch (e) {}
+    }
+    if (oldDevice && oldDevice.gatt && oldDevice.gatt.connected) {
+      try { oldDevice.gatt.disconnect(); } catch (e) {}
+    }
     syncLiveDOM(ctx);
     refreshModalIfOpen(ctx);
     if (!silent && ctx && ctx.showToast) ctx.showToast('已断开手表心率连接');
   }
 
-  function connectBleWatch(ctx) {
+  function attachGattServer(device, seq, ctx, isAcceptAll) {
+    return device.gatt.connect().then(function (server) {
+      if (seq !== rt.connectSeq) {
+        try { if (device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
+        return false;
+      }
+      rt.server = server;
+      // Optional battery level
+      server.getPrimaryService(BATTERY_SERVICE_UUID).then(function (bSvc) {
+        return bSvc.getCharacteristic(BATTERY_LEVEL_UUID);
+      }).then(function (bChar) {
+        return bChar.readValue();
+      }).then(function (dv) {
+        if (seq === rt.connectSeq && dv && dv.byteLength >= 1) {
+          rt.batteryPct = dv.getUint8(0);
+          syncLiveDOM(rt.boundCtx || ctx);
+          refreshModalIfOpen(rt.boundCtx || ctx);
+        }
+      }).catch(function () {});
+      return server.getPrimaryService(HR_SERVICE_UUID).catch(function (svcErr) {
+        if (isAcceptAll) {
+          const e = new Error('已连上「' + rt.deviceName + '」，但该设备未广播标准心率服务(0x180D)。请先在 OPPO Watch X2 开启「心率广播」后再重试。');
+          e.isMissingHrService = true;
+          throw e;
+        }
+        throw svcErr;
+      });
+    }).then(function (hrSvc) {
+      if (seq !== rt.connectSeq || !hrSvc) return false;
+      return hrSvc.getCharacteristic(HR_MEASUREMENT_UUID);
+    }).then(function (hrChar) {
+      if (seq !== rt.connectSeq || !hrChar) return false;
+      rt.hrChar = hrChar;
+      rt.onHrValueChanged = function (ev) {
+        if (seq !== rt.connectSeq) return;
+        const parsed = parseHeartRateMeasurement(ev.target && ev.target.value);
+        if (parsed) {
+          rt.contactLost = Boolean(parsed.contactSupported && !parsed.contactDetected);
+          handleIncomingBeat(parsed.bpm, parsed.rrMs, rt.boundCtx || ctx);
+        }
+      };
+      hrChar.addEventListener('characteristicvaluechanged', rt.onHrValueChanged);
+      return hrChar.startNotifications();
+    }).then(function (started) {
+      if (seq !== rt.connectSeq || started === false) return false;
+      rt.connected = true;
+      rt.connecting = false;
+      rt.simulated = false;
+      rt.reconnectAttempts = 0;
+      rt.lastError = '';
+      if (ctx && ctx.appState) {
+        ensureWatchState(ctx.appState);
+        ctx.appState.watchPrefs.lastDeviceName = rt.deviceName;
+        if (ctx.persistState) ctx.persistState();
+      }
+      syncLiveDOM(rt.boundCtx || ctx);
+      refreshModalIfOpen(rt.boundCtx || ctx);
+      if (ctx && ctx.showToast) ctx.showToast('⌚ 已直连「' + rt.deviceName + '」实时心率！');
+      return true;
+    }).catch(function (err) {
+      if (seq !== rt.connectSeq) return false;
+      if (err && err.isMissingHrService) {
+        try { if (device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
+      }
+      rt.connecting = false;
+      rt.connected = false;
+      const msg = (err && err.isMissingHrService)
+        ? err.message
+        : ((err && err.name === 'NotFoundError')
+          ? '未选择设备（若扫不到手表，可点「扫全部蓝牙」或先在 OPPO Watch X2 开启「心率广播」）'
+          : ('连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限')));
+      rt.lastError = msg;
+      syncLiveDOM(rt.boundCtx || ctx);
+      refreshModalIfOpen(rt.boundCtx || ctx);
+      if (ctx && ctx.showToast) ctx.showToast(msg);
+      return false;
+    });
+  }
+
+  function connectBleWatch(ctx, opts) {
+    const o = opts || {};
+    const acceptAll = Boolean(o.acceptAll);
     rt.boundCtx = ctx;
     rt.lastError = '';
     if (!isBleSupported()) {
@@ -595,70 +870,55 @@
       if (ctx && ctx.showToast) ctx.showToast('当前浏览器不支持 Web Bluetooth，建议使用安卓 Chrome/Edge');
       return Promise.resolve(false);
     }
-    if (rt.connected) disconnectWatch(ctx, true);
+    if (rt.connected || rt.simTimer) disconnectWatch(ctx, true);
+    const seq = ++rt.connectSeq;
+    rt.manualDisconnect = false;
+    rt.reconnectAttempts = 0;
     rt.connecting = true;
+    syncLiveDOM(ctx);
     refreshModalIfOpen(ctx);
 
-    return navigator.bluetooth.requestDevice({
-      filters: [{ services: [HR_SERVICE_UUID] }],
-      optionalServices: [BATTERY_SERVICE_UUID]
-    }).then(function (device) {
+    const reqOpts = acceptAll
+      ? { acceptAllDevices: true, optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID] }
+      : { filters: [{ services: [HR_SERVICE_UUID] }], optionalServices: [BATTERY_SERVICE_UUID] };
+
+    return navigator.bluetooth.requestDevice(reqOpts).then(function (device) {
+      if (seq !== rt.connectSeq) return false;
       rt.device = device;
       rt.deviceName = device.name || 'OPPO Watch / 蓝牙心率设备';
-      device.addEventListener('gattserverdisconnected', function () {
-        if (!rt.connected) return;
+      rt.onGattDisconnected = function () {
+        if (seq !== rt.connectSeq || rt.manualDisconnect) return;
         rt.connected = false;
         rt.currentBpm = 0;
         syncLiveDOM(rt.boundCtx || ctx);
         refreshModalIfOpen(rt.boundCtx || ctx);
-        if (ctx && ctx.showToast) ctx.showToast('手表蓝牙心率连接已断开');
-      });
-      return device.gatt.connect();
-    }).then(function (server) {
-      rt.server = server;
-      // Optional battery level
-      server.getPrimaryService(BATTERY_SERVICE_UUID).then(function (bSvc) {
-        return bSvc.getCharacteristic(BATTERY_LEVEL_UUID);
-      }).then(function (bChar) {
-        return bChar.readValue();
-      }).then(function (dv) {
-        if (dv && dv.byteLength >= 1) {
-          rt.batteryPct = dv.getUint8(0);
-          syncLiveDOM(rt.boundCtx || ctx);
-          refreshModalIfOpen(rt.boundCtx || ctx);
+        if (rt.reconnectAttempts < 3 && rt.device) {
+          const delays = [2000, 5000, 10000];
+          const delay = delays[rt.reconnectAttempts++];
+          clearReconnectTimer();
+          if (ctx && ctx.showToast) ctx.showToast('手表蓝牙暂时断开，' + Math.round(delay / 1000) + ' 秒后自动重连 (' + rt.reconnectAttempts + '/3)…');
+          rt.reconnectTimer = setTimeout(function () {
+            if (seq !== rt.connectSeq || rt.manualDisconnect || !rt.device) return;
+            rt.connecting = true;
+            syncLiveDOM(rt.boundCtx || ctx);
+            attachGattServer(rt.device, seq, rt.boundCtx || ctx, acceptAll);
+          }, delay);
+        } else if (ctx && ctx.showToast) {
+          ctx.showToast('手表蓝牙心率连接已断开');
         }
-      }).catch(function () {});
-      return server.getPrimaryService(HR_SERVICE_UUID);
-    }).then(function (hrSvc) {
-      return hrSvc.getCharacteristic(HR_MEASUREMENT_UUID);
-    }).then(function (hrChar) {
-      rt.hrChar = hrChar;
-      hrChar.addEventListener('characteristicvaluechanged', function (ev) {
-        const parsed = parseHeartRateMeasurement(ev.target && ev.target.value);
-        if (parsed) handleIncomingBeat(parsed.bpm, parsed.rrMs, rt.boundCtx || ctx);
-      });
-      return hrChar.startNotifications();
-    }).then(function () {
-      rt.connected = true;
-      rt.connecting = false;
-      rt.simulated = false;
-      if (ctx && ctx.appState) {
-        ensureWatchState(ctx.appState);
-        ctx.appState.watchPrefs.lastDeviceName = rt.deviceName;
-        if (ctx.persistState) ctx.persistState();
-      }
-      syncLiveDOM(ctx);
-      refreshModalIfOpen(ctx);
-      if (ctx && ctx.showToast) ctx.showToast('⌚ 已直连「' + rt.deviceName + '」实时心率！');
-      return true;
+      };
+      device.addEventListener('gattserverdisconnected', rt.onGattDisconnected);
+      return attachGattServer(device, seq, ctx, acceptAll);
     }).catch(function (err) {
+      if (seq !== rt.connectSeq) return false;
       rt.connecting = false;
       rt.connected = false;
       const msg = (err && err.name === 'NotFoundError')
-        ? '未选择设备（请先在 OPPO Watch X2 开启「心率广播」，再重试扫描）'
+        ? '未选择设备（若扫不到手表，可点「扫全部蓝牙」或先在 OPPO Watch X2 开启「心率广播」）'
         : ('连接失败：' + ((err && err.message) || '请检查手机蓝牙与定位权限'));
       rt.lastError = msg;
-      refreshModalIfOpen(ctx);
+      syncLiveDOM(rt.boundCtx || ctx);
+      refreshModalIfOpen(rt.boundCtx || ctx);
       if (ctx && ctx.showToast) ctx.showToast(msg);
       return false;
     });
@@ -666,10 +926,12 @@
 
   function startSimulatedStream(ctx) {
     rt.boundCtx = ctx;
-    if (rt.connected) disconnectWatch(ctx, true);
+    if (rt.connected || rt.simTimer) disconnectWatch(ctx, true);
+    rt.manualDisconnect = false;
     rt.connected = true;
     rt.connecting = false;
     rt.simulated = true;
+    rt.contactLost = false;
     rt.deviceName = 'OPPO Watch X2 (模拟流)';
     rt.batteryPct = 86;
     rt.lastError = '';
@@ -687,7 +949,7 @@
     rt.simTimer = setInterval(emit, 1200);
     syncLiveDOM(ctx);
     refreshModalIfOpen(ctx);
-    if (ctx && ctx.showToast) ctx.showToast('已开启 OPPO Watch X2 模拟心率流（可前往「训练打卡」体验实时联动）');
+    if (ctx && ctx.showToast) ctx.showToast('已开启 OPPO Watch X2 模拟心率流（仅用于演示，不覆盖真实热量）');
   }
 
   // ==================================================================
@@ -696,18 +958,22 @@
   function summarizeSessionForWorkout(profile, durationMin, appState) {
     if (!rt.samples.length) return null;
     let sum = 0, max = 0, min = 999;
-    rt.samples.forEach(function (s) {
-      sum += s.bpm;
-      if (s.bpm > max) max = s.bpm;
-      if (s.bpm < min) min = s.bpm;
-    });
+    for (let i = 0; i < rt.samples.length; i++) {
+      const b = rt.samples[i].bpm;
+      sum += b;
+      if (b > max) max = b;
+      if (b < min) min = b;
+    }
     const avgHr = Math.round(sum / rt.samples.length);
+    const recSpanMin = rt.samples.length >= 2 ? (rt.samples[rt.samples.length - 1].ts - rt.samples[0].ts) / 60000 : 0;
+    const rawDur = Number(durationMin) || 15;
+    const effHrMin = Math.min(rawDur, recSpanMin >= 5 ? Math.max(15, Math.round(recSpanMin + 5)) : Math.min(rawDur, 180));
     const keytelKcal = computeKeytelKcal(
       profile && profile.gender,
       profile && profile.weight,
       profile && profile.age,
       avgHr,
-      durationMin
+      effHrMin
     );
     const step = Math.max(1, Math.floor(rt.samples.length / 32));
     const spark = [];
@@ -722,7 +988,8 @@
       avgHrvMs: rt.currentHrvMs || 0,
       zonesSec: rt.zonesSec.map(function (sec) { return Math.round(sec); }),
       keytelKcal: keytelKcal,
-      useHrKcal: Boolean(wp.useHrKcal && rt.samples.length >= 10 && keytelKcal > 0),
+      isSimulated: Boolean(rt.simulated),
+      useHrKcal: Boolean(!rt.simulated && wp.useHrKcal && rt.samples.length >= 10 && keytelKcal > 0),
       sparkline: spark
     };
   }
@@ -731,8 +998,13 @@
     const pts = (bpmList || []).slice(-36);
     if (pts.length < 2) return '<span class="fs-12 text-muted">等待更多心率采样…</span>';
     const W = 160, H = 34, pad = 3;
-    const lo = Math.min.apply(null, pts) - 4;
-    const hi = Math.max.apply(null, pts) + 4;
+    let rawLo = pts[0], rawHi = pts[0];
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i] < rawLo) rawLo = pts[i];
+      if (pts[i] > rawHi) rawHi = pts[i];
+    }
+    const lo = rawLo - 4;
+    const hi = rawHi + 4;
     const span = Math.max(12, hi - lo);
     const poly = pts.map(function (v, idx) {
       const x = pad + (idx / (pts.length - 1)) * (W - pad * 2);
@@ -747,6 +1019,15 @@
   // ==================================================================
   // 7. Live Header Pill & Active Workout Strip Renderer
   // ==================================================================
+  function getStripLiveMeta(avgHr, maxSample) {
+    const parts = [rt.deviceName || 'OPPO Watch X2'];
+    if (avgHr > 0) parts.push('均 ' + avgHr + ' / 峰 ' + maxSample + ' bpm');
+    if (rt.currentHrvMs > 0) parts.push('HRV ' + rt.currentHrvMs + ' ms');
+    if (rt.contactLost) parts.push('⚠️ 未紧贴手腕');
+    else if (rt.connected && !rt.simulated && rt.lastBeatAt > 0 && Date.now() - rt.lastBeatAt > 12000) parts.push('⚠️ 信号暂中断');
+    return parts.join(' · ');
+  }
+
   function renderLiveWorkoutStrip(ctx) {
     const appState = ctx && ctx.appState;
     if (!appState) return '';
@@ -755,13 +1036,13 @@
     const restHr = getRestingHr(appState);
     const readyTarget = getReadyHrTarget(maxHr, restHr, appState.watchPrefs.hrReadyPct);
     const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
-    const avgHr = rt.samples.length ? Math.round(rt.samples.reduce(function (a, b) { return a + b.bpm; }, 0) / rt.samples.length) : 0;
-    const maxSample = rt.samples.length ? Math.max.apply(null, rt.samples.map(function (s) { return s.bpm; })) : 0;
+    const avgHr = rt.samples.length ? Math.round(rt.sampleSum / rt.samples.length) : 0;
+    const maxSample = rt.sampleMax || 0;
     const isReady = rt.currentBpm > 0 && rt.currentBpm <= readyTarget;
 
     if (!rt.connected) {
       return (
-        '<div id="watch-live-strip" class="watch-live-strip mb-3">' +
+        '<div id="watch-live-strip" data-connected="false" class="watch-live-strip mb-3">' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
             '<div class="fs-12">' +
               '<strong>⌚ OPPO Watch X2 实时联动</strong>' +
@@ -769,38 +1050,35 @@
             '</div>' +
             '<div class="flex flex-wrap gap-1">' +
               '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-quick-connect">📡 连接手表心率</button>' +
-              '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-watch-bridge">设置 / 教程</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">设置 / 教程</button>' +
             '</div>' +
           '</div>' +
         '</div>'
       );
     }
 
+    const recentBpms = rt.samples.slice(-36).map(function (s) { return s.bpm; });
     return (
-      '<div id="watch-live-strip" class="watch-live-strip connected mb-3" style="border-color:' + (z ? z.color : 'var(--primary)') + ';">' +
+      '<div id="watch-live-strip" data-connected="true" class="watch-live-strip connected mb-3" style="border-color:' + (z ? z.color : 'var(--primary)') + ';">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex items-center gap-3" style="min-width:0;">' +
-            '<div class="watch-bpm-badge" style="color:' + (z ? z.color : 'var(--primary)') + ';">' +
+            '<div id="watch-strip-bpm-wrap" class="watch-bpm-badge" style="color:' + (z ? z.color : 'var(--primary)') + ';">' +
               '<span class="watch-heart-pulse">❤️</span>' +
-              '<span class="fs-24 fw-700 tabular">' + (rt.currentBpm || '--') + '</span>' +
+              '<span id="watch-strip-bpm" class="fs-24 fw-700 tabular">' + (rt.currentBpm || '--') + '</span>' +
               '<span class="fs-11 text-muted">bpm</span>' +
             '</div>' +
             '<div class="fs-12" style="min-width:0;">' +
               '<div class="flex flex-wrap items-center gap-1">' +
-                '<span class="badge" style="background:' + (z ? z.color : 'var(--primary)') + ';color:#fff;border:none;">' + (z ? esc(z.name) : '采样中') + '</span>' +
-                '<span class="badge ' + (isReady ? 'badge-success' : 'badge-warning') + '">' + (isReady ? ('💚 就绪 ≤' + readyTarget) : ('恢复目标 ≤' + readyTarget)) + '</span>' +
+                '<span id="watch-strip-zone" class="badge" style="background:' + (z ? z.color : 'var(--primary)') + ';color:#fff;border:none;">' + (z ? esc(z.name) : '采样中') + '</span>' +
+                '<span id="watch-strip-ready" class="badge ' + (isReady ? 'badge-success' : 'badge-warning') + '">' + (isReady ? ('💚 就绪 ≤' + readyTarget) : ('恢复目标 ≤' + readyTarget)) + '</span>' +
                 (rt.batteryPct !== null ? '<span class="badge">🔋 ' + rt.batteryPct + '%</span>' : '') +
               '</div>' +
-              '<div class="text-muted tabular mt-1">' +
-                esc(rt.deviceName) +
-                (avgHr > 0 ? (' · 均 ' + avgHr + ' / 峰 ' + maxSample + ' bpm') : '') +
-                (rt.currentHrvMs > 0 ? (' · HRV ' + rt.currentHrvMs + ' ms') : '') +
-              '</div>' +
+              '<div id="watch-strip-meta" class="text-muted tabular mt-1">' + esc(getStripLiveMeta(avgHr, maxSample)) + '</div>' +
             '</div>' +
           '</div>' +
           '<div class="flex items-center gap-2">' +
-            '<div class="watch-spark-wrap">' + renderHrSparklineSvg(rt.samples.map(function (s) { return s.bpm; }), z && z.color) + '</div>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-watch-bridge">⌚ 面板</button>' +
+            '<div id="watch-strip-spark" class="watch-spark-wrap">' + renderHrSparklineSvg(recentBpms, z && z.color) + '</div>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">⌚ 面板</button>' +
           '</div>' +
         '</div>' +
       '</div>'
@@ -817,28 +1095,59 @@
     if (txt) {
       txt.textContent = rt.connected
         ? (rt.currentBpm > 0 ? ('❤️ ' + rt.currentBpm) : '已连手表')
-        : (rt.connecting ? '连接中…' : '手表');
+        : (rt.connecting ? '连接中…' : '⌚ 手表');
     }
     const strip = typeof document !== 'undefined' ? document.getElementById('watch-live-strip') : null;
-    if (strip && ctx) {
-      strip.outerHTML = renderLiveWorkoutStrip(ctx);
+    if (strip && ctx && ctx.appState) {
+      if (strip.getAttribute('data-connected') !== String(rt.connected)) {
+        strip.outerHTML = renderLiveWorkoutStrip(ctx);
+      } else if (rt.connected) {
+        ensureWatchState(ctx.appState);
+        const maxHr = getMaxHr(ctx.appState.profile && ctx.appState.profile.age);
+        const restHr = getRestingHr(ctx.appState);
+        const readyTarget = getReadyHrTarget(maxHr, restHr, ctx.appState.watchPrefs.hrReadyPct);
+        const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
+        const avgHr = rt.samples.length ? Math.round(rt.sampleSum / rt.samples.length) : 0;
+        const isReady = rt.currentBpm > 0 && rt.currentBpm <= readyTarget;
+        const accent = z ? z.color : 'var(--primary)';
+        strip.style.borderColor = accent;
+        const bpmWrap = document.getElementById('watch-strip-bpm-wrap');
+        if (bpmWrap) bpmWrap.style.color = accent;
+        const bpmEl = document.getElementById('watch-strip-bpm');
+        if (bpmEl) bpmEl.textContent = String(rt.currentBpm || '--');
+        const zoneEl = document.getElementById('watch-strip-zone');
+        if (zoneEl) { zoneEl.textContent = z ? z.name : '采样中'; zoneEl.style.background = accent; }
+        const readyEl = document.getElementById('watch-strip-ready');
+        if (readyEl) {
+          readyEl.className = 'badge ' + (isReady ? 'badge-success' : 'badge-warning');
+          readyEl.textContent = isReady ? ('💚 就绪 ≤' + readyTarget) : ('恢复目标 ≤' + readyTarget);
+        }
+        const metaEl = document.getElementById('watch-strip-meta');
+        if (metaEl) metaEl.textContent = getStripLiveMeta(avgHr, rt.sampleMax || 0);
+        const sparkEl = document.getElementById('watch-strip-spark');
+        if (sparkEl) sparkEl.innerHTML = renderHrSparklineSvg(rt.samples.slice(-36).map(function (s) { return s.bpm; }), z && z.color);
+      }
     }
     const modalLive = typeof document !== 'undefined' ? document.getElementById('watch-modal-live-readout') : null;
     if (modalLive && ctx && ctx.appState) {
       const maxHr = getMaxHr(ctx.appState.profile && ctx.appState.profile.age);
       const restHr = getRestingHr(ctx.appState);
       const z = rt.currentBpm > 0 ? getHrZone(rt.currentBpm, maxHr, restHr) : null;
+      const warnTag = rt.contactLost
+        ? '<span class="badge badge-warning">⚠️ 未紧贴手腕</span>'
+        : ((rt.connected && !rt.simulated && rt.lastBeatAt > 0 && Date.now() - rt.lastBeatAt > 12000) ? '<span class="badge badge-warning">⚠️ 信号暂中断</span>' : '');
       modalLive.innerHTML =
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div>' +
             '<div class="fs-12 text-muted">' + (rt.connected ? ('已连接：' + esc(rt.deviceName) + (rt.batteryPct !== null ? (' · 电量 ' + rt.batteryPct + '%') : '')) : '当前未连接蓝牙心率设备') + '</div>' +
-            '<div class="flex items-baseline gap-2 mt-1">' +
+            '<div class="flex flex-wrap items-baseline gap-2 mt-1">' +
               '<span class="fs-24 fw-700 tabular" style="color:' + (z ? z.color : 'var(--foreground)') + ';">' + (rt.currentBpm > 0 ? (rt.currentBpm + ' bpm') : '-- bpm') + '</span>' +
               (z ? '<span class="badge" style="background:' + z.color + ';color:#fff;border:none;">' + esc(z.name) + ' (' + z.hrrPct + '% HRR)</span>' : '') +
               (rt.currentHrvMs > 0 ? '<span class="badge badge-primary">HRV ' + rt.currentHrvMs + ' ms</span>' : '') +
+              warnTag +
             '</div>' +
           '</div>' +
-          '<div>' + renderHrSparklineSvg(rt.samples.map(function (s) { return s.bpm; }), z && z.color) + '</div>' +
+          '<div>' + renderHrSparklineSvg(rt.samples.slice(-36).map(function (s) { return s.bpm; }), z && z.color) + '</div>' +
         '</div>';
     }
   }
@@ -852,6 +1161,7 @@
     const wp = appState.watchPrefs;
     const today = ctx.getLocalDateStr ? ctx.getLocalDateStr() : formatDateYMD(new Date());
     const todayHab = (appState.habits && appState.habits[today]) || {};
+    const todaySleep = (appState.sleepLogs || []).find(function (s) { return s.date === today; });
     const maxHr = getMaxHr(appState.profile && appState.profile.age);
     const restHr = getRestingHr(appState);
     const readyTarget = getReadyHrTarget(maxHr, restHr, wp.hrReadyPct);
@@ -875,6 +1185,20 @@
         { l: 'Z4 阈值', lo: getReadyHrTarget(maxHr, restHr, 80), hi: getReadyHrTarget(maxHr, restHr, 90), c: '#f59e0b' },
         { l: 'Z5 极限', lo: getReadyHrTarget(maxHr, restHr, 90), hi: maxHr, c: '#ef4444' }
       ];
+      let actionBtnsHtml = '';
+      if (!rt.connected) {
+        actionBtnsHtml =
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect"' + (rt.connecting ? ' disabled' : '') + '>' + (rt.connecting ? '⏳ 正在扫描蓝牙设备…' : '📡 搜索连接 OPPO Watch X2 (BLE)') + '</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-ble-connect-all"' + (rt.connecting ? ' disabled' : '') + '>🔍 搜不到？扫全部蓝牙</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-start">🧪 模拟心率流体验</button>';
+      } else if (rt.simulated) {
+        actionBtnsHtml =
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect">📡 切换连接真实手表 (BLE)</button>' +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-stop">⏹ 停止模拟心率流</button>';
+      } else {
+        actionBtnsHtml =
+          '<button type="button" class="btn btn-sm btn-danger" id="btn-watch-ble-disconnect">断开实时心率</button>';
+      }
       return (
         '<div class="space-y-3" id="watch-bridge-modal-root">' +
           tabsHtml +
@@ -882,26 +1206,19 @@
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div>' +
                 '<div class="fs-12 text-muted">' + (rt.connected ? ('已连接：' + esc(rt.deviceName) + (rt.batteryPct !== null ? (' · 电量 ' + rt.batteryPct + '%') : '')) : '当前未连接蓝牙心率设备（支持 OPPO Watch X2 心率广播及任意 BLE 心率带）') + '</div>' +
-                '<div class="flex items-baseline gap-2 mt-1">' +
+                '<div class="flex flex-wrap items-baseline gap-2 mt-1">' +
                   '<span class="fs-24 fw-700 tabular" style="color:' + (z ? z.color : 'var(--foreground)') + ';">' + (rt.currentBpm > 0 ? (rt.currentBpm + ' bpm') : '-- bpm') + '</span>' +
                   (z ? '<span class="badge" style="background:' + z.color + ';color:#fff;border:none;">' + esc(z.name) + ' (' + z.hrrPct + '% HRR)</span>' : '') +
                   (rt.currentHrvMs > 0 ? '<span class="badge badge-primary">HRV ' + rt.currentHrvMs + ' ms</span>' : '') +
                 '</div>' +
               '</div>' +
-              '<div>' + renderHrSparklineSvg(rt.samples.map(function (s) { return s.bpm; }), z && z.color) + '</div>' +
+              '<div>' + renderHrSparklineSvg(rt.samples.slice(-36).map(function (s) { return s.bpm; }), z && z.color) + '</div>' +
             '</div>' +
           '</div>' +
 
           (rt.lastError ? '<div class="fs-12" style="color:var(--error);padding:8px 10px;border-radius:8px;background:rgba(239,68,68,0.1);">⚠️ ' + esc(rt.lastError) + '</div>' : '') +
 
-          '<div class="flex flex-wrap gap-2">' +
-            (!rt.connected
-              ? '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect"' + (rt.connecting ? ' disabled' : '') + '>' + (rt.connecting ? '⏳ 正在扫描蓝牙设备…' : '📡 搜索连接 OPPO Watch X2 (BLE)') + '</button>'
-              : '<button type="button" class="btn btn-sm btn-danger" id="btn-watch-ble-disconnect">断开实时心率</button>') +
-            (!rt.simulated
-              ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-start">🧪 模拟心率流体验</button>'
-              : '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-ble-disconnect">停止模拟流</button>') +
-          '</div>' +
+          '<div class="flex flex-wrap gap-2">' + actionBtnsHtml + '</div>' +
 
           '<div class="fs-12 text-muted">' +
             (bleOk ? '✅ 当前浏览器支持 Web Bluetooth（BLE 0x180D），可直接连接手表蓝牙心率广播。' : 'ℹ️ 当前浏览器未开放 Web Bluetooth（安卓推荐 Chrome / Edge，也可先点「模拟心率流」体验或使用下方通知/文件联动）。') +
@@ -923,7 +1240,7 @@
                 '<input type="checkbox" id="watch-chk-hr-kcal"' + (wp.useHrKcal ? ' checked' : '') + '/>' +
               '</label>' +
               '<div class="pt-1">' +
-                '<div class="flex justify-between fs-12 mb-1"><span>心率就绪阈值（Karvonen 储备心率）</span><strong class="tabular text-primary">' + wp.hrReadyPct + '% HRR（≤ ' + readyTarget + ' bpm）</strong></div>' +
+                '<div class="flex justify-between fs-12 mb-1"><span>心率就绪阈值（Karvonen 储备心率）</span><strong id="watch-ready-pct-label" class="tabular text-primary">' + wp.hrReadyPct + '% HRR（≤ ' + readyTarget + ' bpm）</strong></div>' +
                 '<input type="range" id="watch-range-ready-pct" min="50" max="80" step="5" value="' + wp.hrReadyPct + '" style="width:100%;accent-color:var(--primary);"/>' +
               '</div>' +
               '<div class="flex flex-wrap items-center gap-2 pt-1">' +
@@ -961,7 +1278,7 @@
               '<div class="form-group"><label class="form-label" for="watch-ci-spo2">血氧 SpO2 (%)</label><input id="watch-ci-spo2" type="number" min="80" max="100" class="input input-sm" placeholder="如 98" value="' + esc(todayHab.spo2 || '') + '"/></div>' +
               '<div class="form-group"><label class="form-label" for="watch-ci-temp">腕温偏差 (°C)</label><input id="watch-ci-temp" type="number" step="0.1" min="-3" max="3" class="input input-sm" placeholder="如 0.1" value="' + esc(todayHab.wristTempDelta !== undefined ? todayHab.wristTempDelta : '') + '"/></div>' +
               '<div class="form-group"><label class="form-label" for="watch-ci-steps">今日步数</label><input id="watch-ci-steps" type="number" min="0" max="100000" class="input input-sm" placeholder="如 8500" value="' + esc(todayHab.steps || '') + '"/></div>' +
-              '<div class="form-group"><label class="form-label" for="watch-ci-sleep">昨晚睡眠 (小时)</label><input id="watch-ci-sleep" type="number" step="0.1" min="1" max="16" class="input input-sm" placeholder="如 7.5" value=""/></div>' +
+              '<div class="form-group"><label class="form-label" for="watch-ci-sleep">昨晚睡眠 (小时)</label><input id="watch-ci-sleep" type="number" step="0.1" min="1" max="16" class="input input-sm" placeholder="如 7.5" value="' + esc(todaySleep && todaySleep.durationHours ? todaySleep.durationHours : '') + '"/></div>' +
             '</div>' +
             '<div class="mt-2"><button type="button" class="btn btn-sm btn-primary" id="btn-watch-save-checkin">✅ 保存 60 秒体检并联动就绪度/配重</button></div>' +
           '</div>' +
@@ -995,7 +1312,7 @@
           '<div class="fw-700 mb-1">① 训练中 BLE 实时心率直连（OPPO Watch X2）</div>' +
           '<ol style="margin:0;padding-left:18px;" class="text-muted">' +
             '<li><strong>开启手表心率广播：</strong>在 OPPO Watch X2 上打开系统「心率广播 / 心率推送」；若当前国行 ColorOS Watch 版本暂未自带，可在手表端（全智能安卓底座）安装任意标准 BLE 心率广播小工具（如 <em>Heart for Bluetooth</em> / BLE HR Broadcaster）并开启广播。</li>' +
-            '<li><strong>手机端直连：</strong>在安卓手机使用 <strong>Chrome 或 Edge</strong> 打开 FitCraft（HTTPS 网址）→ 点「搜索连接 OPPO Watch X2 (BLE)」→ 选中手表名称即可 1 秒实时显示心率曲线与 5 区间。</li>' +
+            '<li><strong>手机端直连：</strong>在安卓手机使用 <strong>Chrome 或 Edge</strong> 打开 FitCraft（HTTPS 网址）→ 点「搜索连接 OPPO Watch X2 (BLE)」→ 选中手表名称即可 1 秒实时显示心率曲线与 5 区间；若未出现在列表可点「搜不到？扫全部蓝牙」。</li>' +
             '<li><strong>兼容设备：</strong>同时兼容任意标准 BLE 0x180D 心率带/臂带（迈金、高驰、佳明、Polar、迪卡侬等）。</li>' +
           '</ol>' +
         '</div>' +
@@ -1042,14 +1359,26 @@
     }
   }
 
+  function updateReadyPctLabel(ctx) {
+    if (typeof document === 'undefined' || !ctx || !ctx.appState) return;
+    const lbl = document.getElementById('watch-ready-pct-label');
+    if (!lbl) return;
+    ensureWatchState(ctx.appState);
+    const maxHr = getMaxHr(ctx.appState.profile && ctx.appState.profile.age);
+    const restHr = getRestingHr(ctx.appState);
+    const pct = ctx.appState.watchPrefs.hrReadyPct;
+    const tgt = getReadyHrTarget(maxHr, restHr, pct);
+    lbl.textContent = pct + '% HRR（≤ ' + tgt + ' bpm）';
+  }
+
   // ==================================================================
-  // 9. Event Delegation (Click & Change)
+  // 9. Event Delegation (Click, Input & Change)
   // ==================================================================
   function handleClick(target, ctx) {
     if (!target || !ctx) return false;
     const id = target.id || '';
-    if (id === 'btn-watch-bridge' || id === 'btn-open-watch-bridge') {
-      openWatchModal(ctx, 'live');
+    if (id === 'btn-watch-bridge' || id === 'btn-watch-drawer-open' || id === 'btn-watch-strip-open' || target.hasAttribute('data-open-watch-bridge')) {
+      openWatchModal(ctx, target.getAttribute('data-open-watch-bridge') || 'live');
       return true;
     }
     if (id === 'btn-watch-quick-connect') {
@@ -1063,10 +1392,14 @@
       return true;
     }
     if (id === 'btn-watch-ble-connect') {
-      connectBleWatch(ctx);
+      connectBleWatch(ctx, { acceptAll: false });
       return true;
     }
-    if (id === 'btn-watch-ble-disconnect') {
+    if (id === 'btn-watch-ble-connect-all') {
+      connectBleWatch(ctx, { acceptAll: true });
+      return true;
+    }
+    if (id === 'btn-watch-ble-disconnect' || id === 'btn-watch-sim-stop') {
       disconnectWatch(ctx, false);
       return true;
     }
@@ -1082,7 +1415,7 @@
       const sendTest = function () {
         const brief = getNextSetBrief(ctx.appState && ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
         sendWatchNotification('⌚ FitCraft ↔ OPPO Watch X2 测试', '连接成功！' + brief, { tag: 'fitcraft-test-' + Date.now() }).then(function (ok) {
-          if (ctx.showToast) ctx.showToast(ok ? '已发送测试通知！请看 OPPO Watch X2 表盘是否震动' : '通知发送被拦截，请检查浏览器通知权限');
+          if (ctx.showToast) ctx.showToast(ok ? '已发送测试通知！请看 OPPO Watch X2 表盘是否震动' : '通知发送失败：请先刷新页面激活后台服务并允许浏览器通知');
         });
       };
       if (getNotifyStatus() !== 'granted') {
@@ -1095,28 +1428,51 @@
     if (id === 'btn-watch-save-checkin') {
       const appState = ctx.appState;
       const today = ctx.getLocalDateStr ? ctx.getLocalDateStr() : formatDateYMD(new Date());
-      const gv = function (elId) { const el = document.getElementById(elId); return el ? el.value : ''; };
-      const rhr = Number(gv('watch-ci-rhr'));
-      const hrv = Number(gv('watch-ci-hrv'));
-      const spo2 = Number(gv('watch-ci-spo2'));
+      const gv = function (elId) { const el = document.getElementById(elId); return el ? String(el.value || '').trim() : ''; };
+      const rhrRaw = gv('watch-ci-rhr');
+      const hrvRaw = gv('watch-ci-hrv');
+      const spo2Raw = gv('watch-ci-spo2');
       const tempRaw = gv('watch-ci-temp');
-      const steps = Number(gv('watch-ci-steps'));
-      const sleepHrs = Number(gv('watch-ci-sleep'));
+      const stepsRaw = gv('watch-ci-steps');
+      const sleepRaw = gv('watch-ci-sleep');
 
-      if (!rhr && !hrv && !spo2 && !steps && !sleepHrs && tempRaw === '') {
+      if (!rhrRaw && !hrvRaw && !spo2Raw && !stepsRaw && !sleepRaw && tempRaw === '') {
         if (ctx.showToast) ctx.showToast('请至少填写一项 60 秒体检指标');
         return true;
       }
+
+      const checkRange = function (raw, lo, hi, label) {
+        if (raw === '') return null;
+        const v = Number(raw);
+        if (!isFinite(v) || v < lo || v > hi) {
+          if (ctx.showToast) ctx.showToast('数值超出合理范围：' + label + '需 ' + lo + '–' + hi);
+          return undefined;
+        }
+        return v;
+      };
+      const rhr = checkRange(rhrRaw, 35, 120, '静息心率 (bpm) ');
+      if (rhr === undefined) return true;
+      const hrv = checkRange(hrvRaw, 10, 200, 'HRV 变异性 (ms) ');
+      if (hrv === undefined) return true;
+      const spo2 = checkRange(spo2Raw, 80, 100, '血氧 SpO2 (%) ');
+      if (spo2 === undefined) return true;
+      const temp = checkRange(tempRaw, -3, 3, '腕温偏差 (°C) ');
+      if (temp === undefined) return true;
+      const steps = checkRange(stepsRaw, 0, 100000, '今日步数 ');
+      if (steps === undefined) return true;
+      const sleepHrs = checkRange(sleepRaw, 1, 16, '昨晚睡眠 (小时) ');
+      if (sleepHrs === undefined) return true;
+
       appState.habits = appState.habits || {};
       const h = appState.habits[today] = Object.assign({ steps: 0, waterMl: 0, mobilityDone: false }, appState.habits[today] || {});
-      if (rhr >= 35 && rhr <= 120) h.restingHr = Math.round(rhr);
-      if (hrv >= 10 && hrv <= 200) h.hrvMs = Math.round(hrv);
-      if (spo2 >= 80 && spo2 <= 100) h.spo2 = Math.round(spo2);
-      if (tempRaw !== '' && isFinite(Number(tempRaw))) h.wristTempDelta = round1(clamp(Number(tempRaw), -3, 3));
-      if (steps > 0) h.steps = Math.round(steps);
+      if (rhr !== null) h.restingHr = Math.round(rhr);
+      if (hrv !== null) h.hrvMs = Math.round(hrv);
+      if (spo2 !== null) h.spo2 = Math.round(spo2);
+      if (temp !== null) h.wristTempDelta = round1(temp);
+      if (steps !== null) h.steps = Math.round(steps);
       h.watchUpdatedAt = Date.now();
 
-      if (sleepHrs >= 1 && sleepHrs <= 16) {
+      if (sleepHrs !== null) {
         appState.sleepLogs = appState.sleepLogs || [];
         const existIdx = appState.sleepLogs.findIndex(function (s) { return s.date === today; });
         const slObj = {
@@ -1126,7 +1482,7 @@
           wakeTime: existIdx >= 0 ? appState.sleepLogs[existIdx].wakeTime : '07:00',
           durationHours: round1(sleepHrs),
           quality: sleepHrs >= 7.5 ? 4 : (sleepHrs >= 6.5 ? 3 : 2),
-          energy: hrv >= 55 ? 4 : 3,
+          energy: (hrv !== null && hrv >= 55) ? 4 : 3,
           awakenings: 0,
           napMin: 0,
           note: 'OPPO Watch X2 同步'
@@ -1145,12 +1501,23 @@
     if (id === 'btn-watch-commit-file' && rt.pendingFileRecord) {
       const pr = rt.pendingFileRecord;
       const appState = ctx.appState;
+      const sig = [pr.format, pr.date, pr.sport, pr.durationMin, pr.calories, pr.distanceKm, pr.avgHr].join('|');
+      if ((appState.workouts || []).some(function (w) { return w && w.watchFileSig === sig; })) {
+        if (ctx.showToast) ctx.showToast('该条手表运动记录已导入过，无需重复导入');
+        rt.pendingFileRecord = null;
+        refreshModalIfOpen(ctx);
+        return true;
+      }
       const profile = appState.profile || {};
       const kcal = pr.calories > 0
         ? pr.calories
         : (pr.avgHr > 0 ? computeKeytelKcal(profile.gender, profile.weight, profile.age, pr.avgHr, pr.durationMin) : Math.round(pr.durationMin * 7));
+      const intKey = pr.avgHr >= 150 ? 'vigorous' : (pr.avgHr >= 125 ? 'moderate' : 'light');
+      const intLabelMap = { light: '轻松休闲', moderate: '中等对抗 / 常规', vigorous: '高强度竞技 / 冲刺' };
+      const meta = mapSportToCardioMeta(pr.sport, pr.avgHr);
       const newW = {
         id: 'w_watch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        watchFileSig: sig,
         type: 'cardio',
         date: pr.date,
         title: '⌚ ' + pr.sport + '（OPPO Watch X2 ' + pr.format + '）',
@@ -1159,11 +1526,14 @@
         exercises: [],
         cardio: [{
           id: 'cw_' + Date.now(),
-          sportId: pr.cardioKey,
+          sportId: pr.cardioKey || meta.sportId,
+          category: pr.cardioCategory || meta.category,
           name: pr.sport,
           minutes: pr.durationMin,
-          intensity: pr.avgHr >= 150 ? 'high' : (pr.avgHr >= 125 ? 'moderate' : 'low'),
+          intensity: intKey,
+          intensityLabel: intLabelMap[intKey],
           kcal: kcal,
+          avgHr: pr.avgHr || 0,
           distanceKm: pr.distanceKm || 0
         }],
         hrSummary: pr.avgHr > 0 ? {
@@ -1187,6 +1557,18 @@
     return false;
   }
 
+  function handleInput(target, ctx) {
+    if (!target || !ctx || !ctx.appState) return false;
+    if (target.id === 'watch-range-ready-pct') {
+      ensureWatchState(ctx.appState);
+      ctx.appState.watchPrefs.hrReadyPct = clamp(Math.round(Number(target.value) || 65), 50, 80);
+      updateReadyPctLabel(ctx);
+      syncLiveDOM(ctx);
+      return true;
+    }
+    return false;
+  }
+
   function handleChange(target, ctx) {
     if (!target || !ctx || !ctx.appState) return false;
     const id = target.id || '';
@@ -1198,12 +1580,19 @@
       else if (id === 'watch-chk-hr-kcal') wp.useHrKcal = Boolean(target.checked);
       else if (id === 'watch-range-ready-pct') wp.hrReadyPct = clamp(Math.round(Number(target.value) || 65), 50, 80);
       if (ctx.persistState) ctx.persistState();
-      refreshModalIfOpen(ctx);
+      updateReadyPctLabel(ctx);
       syncLiveDOM(ctx);
       return true;
     }
     if (id === 'input-watch-workout-file' && target.files && target.files[0]) {
       const file = target.files[0];
+      if (file.size > 15 * 1024 * 1024) {
+        rt.pendingFileRecord = null;
+        rt.fileError = '文件超过 15MB 限制，请选择单条运动导出的 .FIT 或 .TCX 文件';
+        target.value = '';
+        refreshModalIfOpen(ctx);
+        return true;
+      }
       const name = String(file.name || '').toLowerCase();
       rt.fileError = '';
       rt.pendingFileRecord = null;
@@ -1219,6 +1608,11 @@
           rt.pendingFileRecord = null;
           rt.fileError = (res && res.error) || '文件解析失败，请确认导出为标准 .FIT 或 .TCX';
         }
+        refreshModalIfOpen(ctx);
+      };
+      reader.onerror = function () {
+        rt.pendingFileRecord = null;
+        rt.fileError = '文件读取失败，请重试';
         refreshModalIfOpen(ctx);
       };
       if (name.endsWith('.fit')) reader.readAsArrayBuffer(file);
@@ -1243,7 +1637,9 @@
           '<div>' +
             '<div class="fs-12 text-muted">⌚ ' + esc(hrSummary.deviceName || 'OPPO Watch X2') + ' 心率复盘</div>' +
             '<div class="fw-700 fs-14 tabular mt-1">平均 ' + hrSummary.avgHr + ' bpm · 峰值 ' + hrSummary.maxHr + ' bpm' + (hrSummary.avgHrvMs > 0 ? (' · HRV ' + hrSummary.avgHrvMs + ' ms') : '') + '</div>' +
-            (hrSummary.useHrKcal ? '<div class="fs-12 text-primary mt-1">✓ 已采用实测心率 Keytel 公式计算本次热量消耗</div>' : '') +
+            (hrSummary.isSimulated
+              ? '<div class="fs-12 text-muted mt-1">🧪 模拟心率流演示记录（未覆盖真实训练热量）</div>'
+              : (hrSummary.useHrKcal ? '<div class="fs-12 text-primary mt-1">✓ 已采用实测心率 Keytel 公式计算本次热量消耗</div>' : '')) +
           '</div>' +
           '<div>' + renderHrSparklineSvg(hrSummary.sparkline || [], '#ef4444') + '</div>' +
         '</div>' +
@@ -1262,6 +1658,7 @@
     computeKeytelKcal: computeKeytelKcal,
     computeRmssdMs: computeRmssdMs,
     parseHeartRateMeasurement: parseHeartRateMeasurement,
+    mapSportToCardioMeta: mapSportToCardioMeta,
     parseTcxText: parseTcxText,
     parseFitArrayBuffer: parseFitArrayBuffer,
     isBleSupported: isBleSupported,
@@ -1270,6 +1667,8 @@
     onRestTimerStarted: onRestTimerStarted,
     onRestTimerFinished: onRestTimerFinished,
     resetSessionBuffers: resetSessionBuffers,
+    snapshotSessionBuffers: snapshotSessionBuffers,
+    restoreSessionBuffers: restoreSessionBuffers,
     summarizeSessionForWorkout: summarizeSessionForWorkout,
     connectBleWatch: connectBleWatch,
     disconnectWatch: disconnectWatch,
@@ -1282,6 +1681,7 @@
     openWatchModal: openWatchModal,
     syncLiveDOM: syncLiveDOM,
     handleClick: handleClick,
+    handleInput: handleInput,
     handleChange: handleChange,
     getRuntime: function () { return rt; }
   };
