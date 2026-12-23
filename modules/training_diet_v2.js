@@ -1,4 +1,4 @@
-/* FitCraft Module: First-Principles Training & Diet v2 Engine (v20261236)
+/* FitCraft Module: First-Principles Training & Diet v2 Engine (v20261237)
    - P0-2: Compact Workout Meta Banner & Collapsible Exercise Action Menu
    - P1-3: Intra-Workout Real-Time Autoregulation (RPE/Reps live adjustment)
    - P1-4: Time-Budget Dynamic Workout Compressor (30 / 45 / full)
@@ -650,6 +650,117 @@
   }
 
   // ==================================================================
+  // 6.5 Overtime Flex Schedule (Rest-Day Makeup, Plan Day Swap & Copy)
+  // ==================================================================
+  function cloneDaySnapshot(day) {
+    const d = day || {};
+    return {
+      title: d.title || (d.isRest ? '休息恢复' : '训练日'),
+      isRest: Boolean(d.isRest),
+      warmup: d.warmup || '',
+      cardioTip: d.cardioTip || '',
+      stretch: d.stretch || '',
+      exercises: Array.isArray(d.exercises) ? d.exercises.map(function (e) { return Object.assign({}, e); }) : []
+    };
+  }
+
+  function shortDayTitle(title) {
+    const s = String(title || '').replace(/[（(][^）)]*[）)]/g, '').trim() || '训练';
+    return s.length > 10 ? s.slice(0, 10) : s;
+  }
+
+  function renderDashRestFlexBtnHtml(todayPlanDay, activeWorkout) {
+    if (!activeWorkout && todayPlanDay && todayPlanDay.isRest) {
+      return '<button type="button" class="btn btn-sm btn-secondary" data-goto-tab="workout">🔄 调休补练</button>';
+    }
+    return '';
+  }
+
+  function renderWorkoutIdleTodayActionHtml(plan, todayIdx, currentBudget) {
+    if (!plan || !Array.isArray(plan.days) || plan.days.length === 0) return '';
+    const idx = Math.max(0, Math.min(plan.days.length - 1, Number(todayIdx) || 0));
+    const todayPlan = plan.days[idx] || plan.days[0];
+    const trainDays = plan.days.map(function (d, i) { return { d: d, i: i }; }).filter(function (x) { return x.d && !x.d.isRest; });
+
+    if (todayPlan && todayPlan.isRest) {
+      return (
+        '<div class="mt-3 space-y-2">' +
+          (trainDays.length > 0 ? renderTimeBudgetBarHtml(currentBudget) : '') +
+          (trainDays.length > 0
+            ? '<div class="fs-11 text-muted fw-600">🔄 加班调休 · 直接补练本方案训练日（按今天打卡，不改下周课表）：</div>' +
+              '<div class="flex flex-wrap gap-1">' +
+                trainDays.map(function (x) {
+                  return '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + esc(plan.id) + ':' + x.i + '">练 ' + esc(x.d.dayName) + '·' + esc(shortDayTitle(x.d.title)) + '</button>';
+                }).join('') +
+              '</div>'
+            : '<div class="fs-12 text-muted">当前方案暂无训练日，可点「+ 创建空白训练」或去课表添加。</div>') +
+          '<div class="flex flex-wrap gap-1">' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-goto-plan-day="' + idx + '">⇄ 去课表对调本周排班</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    const otherTrainDays = trainDays.filter(function (x) { return x.i !== idx; });
+    return (
+      '<div class="mt-3 space-y-2">' +
+        renderTimeBudgetBarHtml(currentBudget) +
+        '<div><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout">一键加载今日方案开始训练</button></div>' +
+        (otherTrainDays.length > 0
+          ? '<details class="aw-flex-pick">' +
+              '<summary class="fs-11 text-muted">🔄 临时换练计划里其他天？点此切换 ▾</summary>' +
+              '<div class="flex flex-wrap gap-1 mt-2">' +
+                otherTrainDays.map(function (x) {
+                  return '<button type="button" class="pill" style="padding:3px 8px;font-size:11px;" data-start-plan-day="' + esc(plan.id) + ':' + x.i + '">' + esc(x.d.dayName) + '·' + esc(shortDayTitle(x.d.title)) + '</button>';
+                }).join('') +
+              '</div>' +
+            '</details>'
+          : '') +
+      '</div>'
+    );
+  }
+
+  function renderPlanDayFlexToolsHtml(plan, selectedDayIdx, planOverrides) {
+    if (!plan || !Array.isArray(plan.days) || !plan.days[selectedDayIdx]) return '';
+    const curDay = plan.days[selectedDayIdx];
+    const otherDays = plan.days.map(function (d, i) { return { d: d, i: i }; }).filter(function (x) { return x.i !== selectedDayIdx; });
+    const otherTrainDays = otherDays.filter(function (x) { return x.d && !x.d.isRest; });
+    const smartSwap = (curDay.isRest
+      ? otherDays.find(function (x) { return x.d && !x.d.isRest; })
+      : otherDays.find(function (x) { return x.d && x.d.isRest; })) || otherDays[0];
+    const smartSwapIdx = smartSwap ? smartSwap.i : -1;
+    const hasOv = Boolean(planOverrides && planOverrides[plan.id] && Object.keys(planOverrides[plan.id]).length > 0);
+
+    return (
+      '<div class="plan-flex-box" id="plan-flex-tools">' +
+        '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+          '<span class="fs-12 fw-600">🔄 加班调休 · 课表对调 / 套用方案</span>' +
+          (hasOv ? '<button type="button" class="btn btn-xs btn-ghost" data-plan-reset-overrides="' + esc(plan.id) + '">↺ 恢复本周默认排班</button>' : '') +
+        '</div>' +
+        '<div class="plan-flex-row mb-2">' +
+          '<select class="input input-sm" id="v2-plan-swap-target" aria-label="选择要对调的星期">' +
+            otherDays.map(function (x) {
+              return '<option value="' + x.i + '"' + (x.i === smartSwapIdx ? ' selected' : '') + '>' + esc(x.d.dayName) + ' · ' + esc(x.d.title) + (x.d.isRest ? ' (休)' : ' (练)') + '</option>';
+            }).join('') +
+          '</select>' +
+          '<button type="button" class="btn btn-xs btn-primary" data-plan-swap-days="' + esc(plan.id) + ':' + selectedDayIdx + '">⇄ 与该天对调课表</button>' +
+        '</div>' +
+        (otherTrainDays.length > 0
+          ? '<div class="plan-flex-row">' +
+              '<select class="input input-sm" id="v2-plan-copy-source" aria-label="选择要套用的训练日">' +
+                otherTrainDays.map(function (x) {
+                  return '<option value="' + x.i + '">' + esc(x.d.dayName) + ' · ' + esc(x.d.title) + ' · ' + ((x.d.exercises && x.d.exercises.length) || 0) + '动作</option>';
+                }).join('') +
+              '</select>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-plan-copy-day="' + esc(plan.id) + ':' + selectedDayIdx + '">📋 套用该日训练方案</button>' +
+            '</div>'
+          : '') +
+        '<div class="fs-11 text-muted mt-2" style="line-height:1.45;">提示：对调课表会互换两天的训练/休息安排及碳循环高/低碳日；若只想今天临时补练而不改下周排班，可直接点其他训练日再点「加载到训练打卡」。</div>' +
+      '</div>'
+    );
+  }
+
+  // ==================================================================
   // 7. Unified Click Handler
   // ==================================================================
   function handleClick(target, ctx) {
@@ -758,6 +869,103 @@
       return true;
     }
 
+    if (target.hasAttribute('data-goto-plan-day')) {
+      const dIdx = Math.max(0, Math.min(6, Number(target.getAttribute('data-goto-plan-day')) || 0));
+      if (ctx.uiState && ctx.appState) {
+        ctx.uiState.activeTab = 'plans';
+        ctx.uiState.previewPlanId = ctx.appState.activePlanId;
+        ctx.uiState.selectedPlanDayIdx = dIdx;
+      }
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.hasAttribute('data-plan-swap-days')) {
+      const parts = String(target.getAttribute('data-plan-swap-days') || '').split(':');
+      const pid = parts[0];
+      const dayA = Number(parts[1]);
+      const sel = typeof document !== 'undefined' ? document.getElementById('v2-plan-swap-target') : null;
+      const dayB = sel ? Number(sel.value) : NaN;
+      const plan = ctx.getPlanWithOverrides ? ctx.getPlanWithOverrides(pid) : null;
+      if (!ctx.appState || !plan || !plan.days || isNaN(dayA) || isNaN(dayB) || dayA === dayB || dayA < 0 || dayB < 0 || dayA >= plan.days.length || dayB >= plan.days.length) return true;
+      const dA = plan.days[dayA];
+      const dB = plan.days[dayB];
+      const prevRaw = JSON.stringify((ctx.appState.planOverrides && ctx.appState.planOverrides[pid]) || null);
+      ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+      ctx.appState.planOverrides[pid] = ctx.appState.planOverrides[pid] || {};
+      ctx.appState.planOverrides[pid][dayA] = cloneDaySnapshot(dB);
+      ctx.appState.planOverrides[pid][dayB] = cloneDaySnapshot(dA);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) {
+        ctx.showToast('已对调「' + dA.dayName + ' · ' + dA.title + '」与「' + dB.dayName + ' · ' + dB.title + '」', {
+          undoLabel: '撤销',
+          onUndo: function () {
+            const parsed = JSON.parse(prevRaw);
+            ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+            if (parsed === null) delete ctx.appState.planOverrides[pid];
+            else ctx.appState.planOverrides[pid] = parsed;
+            if (ctx.persistState) ctx.persistState();
+            if (ctx.renderApp) ctx.renderApp();
+          }
+        });
+      }
+      return true;
+    }
+    if (target.hasAttribute('data-plan-copy-day')) {
+      const parts = String(target.getAttribute('data-plan-copy-day') || '').split(':');
+      const pid = parts[0];
+      const destIdx = Number(parts[1]);
+      const sel = typeof document !== 'undefined' ? document.getElementById('v2-plan-copy-source') : null;
+      const srcIdx = sel ? Number(sel.value) : NaN;
+      const plan = ctx.getPlanWithOverrides ? ctx.getPlanWithOverrides(pid) : null;
+      if (!ctx.appState || !plan || !plan.days || isNaN(destIdx) || isNaN(srcIdx) || destIdx === srcIdx || !plan.days[srcIdx] || !plan.days[destIdx] || plan.days[srcIdx].isRest) return true;
+      const srcDay = plan.days[srcIdx];
+      const destDay = plan.days[destIdx];
+      const prevRaw = JSON.stringify((ctx.appState.planOverrides && ctx.appState.planOverrides[pid]) || null);
+      const snap = cloneDaySnapshot(srcDay);
+      snap.isRest = false;
+      ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+      ctx.appState.planOverrides[pid] = ctx.appState.planOverrides[pid] || {};
+      ctx.appState.planOverrides[pid][destIdx] = snap;
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) {
+        ctx.showToast('已将「' + srcDay.dayName + ' · ' + srcDay.title + '」整套方案套用到「' + destDay.dayName + '」', {
+          undoLabel: '撤销',
+          onUndo: function () {
+            const parsed = JSON.parse(prevRaw);
+            ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+            if (parsed === null) delete ctx.appState.planOverrides[pid];
+            else ctx.appState.planOverrides[pid] = parsed;
+            if (ctx.persistState) ctx.persistState();
+            if (ctx.renderApp) ctx.renderApp();
+          }
+        });
+      }
+      return true;
+    }
+    if (target.hasAttribute('data-plan-reset-overrides')) {
+      const pid = target.getAttribute('data-plan-reset-overrides');
+      if (!pid || !ctx.appState) return true;
+      const prevRaw = JSON.stringify((ctx.appState.planOverrides && ctx.appState.planOverrides[pid]) || {});
+      ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+      ctx.appState.planOverrides[pid] = {};
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) {
+        ctx.showToast('已恢复本方案默认周一～周日排班', {
+          undoLabel: '撤销',
+          onUndo: function () {
+            ctx.appState.planOverrides = ctx.appState.planOverrides || {};
+            ctx.appState.planOverrides[pid] = JSON.parse(prevRaw);
+            if (ctx.persistState) ctx.persistState();
+            if (ctx.renderApp) ctx.renderApp();
+          }
+        });
+      }
+      return true;
+    }
+
     return false;
   }
 
@@ -796,6 +1004,9 @@
     computeOvereatSpreadPatch: computeOvereatSpreadPatch,
     applySpreadToTargets: applySpreadToTargets,
     renderOvereatSpreadBarHtml: renderOvereatSpreadBarHtml,
+    renderDashRestFlexBtnHtml: renderDashRestFlexBtnHtml,
+    renderWorkoutIdleTodayActionHtml: renderWorkoutIdleTodayActionHtml,
+    renderPlanDayFlexToolsHtml: renderPlanDayFlexToolsHtml,
     handleClick: handleClick
   };
 })(typeof window !== 'undefined' ? window : globalThis);

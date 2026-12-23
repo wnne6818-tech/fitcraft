@@ -1526,9 +1526,9 @@
             dayName: d.dayName,
             title: dayOv.title !== undefined ? dayOv.title : d.title,
             isRest: dayOv.isRest !== undefined ? dayOv.isRest : d.isRest,
-            warmup: d.warmup,
-            cardioTip: d.cardioTip,
-            stretch: d.stretch,
+            warmup: dayOv.warmup !== undefined ? dayOv.warmup : d.warmup,
+            cardioTip: dayOv.cardioTip !== undefined ? dayOv.cardioTip : d.cardioTip,
+            stretch: dayOv.stretch !== undefined ? dayOv.stretch : d.stretch,
             exercises: Array.isArray(dayOv.exercises) ? dayOv.exercises : d.exercises
           };
         });
@@ -4567,7 +4567,7 @@
                 '<div class="fs-12 text-muted mt-1">' + (todayPlanDay.isRest ? escapeHtml(todayPlanDay.cardioTip) : ('共 ' + todayPlanDay.exercises.length + ' 个动作 · ' + escapeHtml(todayPlanDay.cardioTip))) + '</div>' +
                 '<div class="mt-3 flex flex-wrap gap-2">' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-dash-start-workout">' + (appState.activeWorkout ? '继续当前训练' : (todayPlanDay.isRest ? '新建自由训练' : '加载并开始训练')) + '</button>' +
-                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-dash-quick-cardio">有氧/球类打卡</button>' +
+                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-dash-quick-cardio">有氧/球类打卡</button>' + (V2.renderDashRestFlexBtnHtml ? V2.renderDashRestFlexBtnHtml(todayPlanDay, appState.activeWorkout) : '') +
                 '</div>' +
               '</div>' +
 
@@ -5037,7 +5037,7 @@
                     (!dayObj.isRest ? ((V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>') : '') +
                   '</div>' +
                 '</div>' +
-                renderMobilityGuidePanel(dayObj) +
+                renderMobilityGuidePanel(dayObj) + (V2.renderPlanDayFlexToolsHtml ? V2.renderPlanDayFlexToolsHtml(previewPlan, selectedDayIdx, appState.planOverrides) : '') +
 
                 (dayObj.isRest
                   ? '<div class="fs-13 text-muted" style="padding:14px 0;">本日安排为主动恢复休息日。建议保持日常步行、点击上方拉伸/泡沫轴详解进行放松并保证优质睡眠；如精力充沛也可点击「改设为训练日」自行添加动作。</div>'
@@ -5512,8 +5512,8 @@
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge badge-primary">推荐 · 今日方案</div>' +
                   '<div class="fw-600 mt-2" style="font-size:15px">' + todayPlan.dayName + '：' + escapeHtml(todayPlan.title) + '</div>' +
-                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请选自由训练或下方有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟 · 加载时自动按体重（' + (Number(appState.profile.weight) || 70) + 'kg）与个人评估计算推荐起始重量')) + '</div>' +
-                  '<div class="mt-3 space-y-2">' + (!todayPlan.isRest && V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<div><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div></div>' +
+                  '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日；加班调休可直接点下方任一训练日补练，或选自由/有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟 · 加载时自动按体重（' + (Number(appState.profile.weight) || 70) + 'kg）与个人评估计算推荐起始重量')) + '</div>' +
+                  (V2.renderWorkoutIdleTodayActionHtml ? V2.renderWorkoutIdleTodayActionHtml(plan, todayIdx, uiState.workoutTimeBudget) : ('<div class="mt-3 space-y-2">' + (!todayPlan.isRest && V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<div><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div></div>')) +
                 '</div>' +
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge">自由模式</div>' +

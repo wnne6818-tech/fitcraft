@@ -1979,5 +1979,31 @@ body.modal-open { overflow: hidden; }
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.plan-flex-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+}
+.plan-flex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.plan-flex-row select {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
+}
+.aw-flex-pick > summary {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+}
+.aw-flex-pick > summary::-webkit-details-marker {
+  display: none;
+}
 
 
