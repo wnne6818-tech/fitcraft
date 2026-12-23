@@ -275,8 +275,9 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
+      function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
 
       let _chartsInst = null;
       function CH() {
@@ -901,7 +902,7 @@
         editingFoodEntryId: '',
         editingCustomExId: '',
         awFocusMode: 'table',
-        awFocusExIdx: 0,
+        awFocusExIdx: 0, workoutTimeBudget: 0, awAutoreg: {}, lastFinishedWriteback: null,
         selectedFoodOil: 'clean',
         pendingEncPairing: '',
         encPairingUrl: '',
@@ -1567,6 +1568,7 @@
             res.carbTier = sched.carbTier || '';
           }
         }
+        if (V2.applySpreadToTargets) V2.applySpreadToTargets(res, appState, dStr);
         const baseWaterMl = Number(res.waterMl) || Math.round((Number(appState.profile.weight) || 70) * 35);
         let sweatStrengthMin = 0;
         let sweatCardioMin = 0;
@@ -3138,7 +3140,7 @@
         tick() {
           if (!uiState.timer.running) return;
           const nextRemain = Math.max(0, Math.ceil(((uiState.timer.endAt || Date.now()) - Date.now()) / 1000));
-          uiState.timer.remainSec = nextRemain;
+          uiState.timer.remainSec = nextRemain; if (WATCH.onRestTimerTick && nextRemain > 0) WATCH.onRestTimerTick(buildWatchCtx(), nextRemain);
           if (nextRemain <= 0) {
             uiState.timer.remainSec = 0;
             uiState.timer.running = false;
@@ -4025,6 +4027,7 @@
         const item = aw && aw.exercises[exIdx];
         const st = item && item.sets[sIdx];
         if (!item || !st) return;
+        if (V2.evaluateIntraSetAutoreg) { uiState.awAutoreg = uiState.awAutoreg || {}; const _ar = V2.evaluateIntraSetAutoreg(item, sIdx, EXERCISE_MAP[item.exerciseId], exIdx); if (_ar) uiState.awAutoreg[exIdx] = _ar; else delete uiState.awAutoreg[exIdx]; }
         const ssLabels = FP.getSupersetLabels ? FP.getSupersetLabels(aw.exercises) : {};
         const myGroup = item.supersetGroup;
         if (myGroup && ssLabels[exIdx]) {
@@ -5029,7 +5032,7 @@
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
                     '<button type="button" class="btn btn-xs btn-secondary" data-toggle-plan-rest="' + previewPlan.id + ':' + selectedDayIdx + '">' + (dayObj.isRest ? '改设为训练日' : '改设为休息日') + '</button>' +
-                    (!dayObj.isRest ? '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>' : '') +
+                    (!dayObj.isRest ? ((V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>') : '') +
                   '</div>' +
                 '</div>' +
                 renderMobilityGuidePanel(dayObj) +
@@ -5427,7 +5430,9 @@
         const donePct = totalSetsAll > 0 ? clamp(Math.round((doneSetsCount / totalSetsAll) * 100), 0, 100) : 0;
         const totalVol = Math.round(exs.reduce(function (s, item) {
           return s + (item.sets || []).reduce(function (ss, st) {
-            return (st.done && st.setType !== 'warmup') ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
+            if (!st.done || st.setType === 'warmup') return ss;
+            const effW = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(st.weight, item.exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight).effectiveKg : (Number(st.weight) || 0);
+            return ss + effW * (Number(st.reps) || 0);
           }, 0);
         }, 0));
         const cardioKcal = (aw.cardio || []).reduce(function (s, c) { return s + (Number(c.kcal) || 0); }, 0);
@@ -5451,10 +5456,11 @@
         if (!aw) return;
         const st = computeActiveWorkoutStats(aw);
         if (exIdx >= 0 && sIdx >= 0 && aw.exercises && aw.exercises[exIdx] && aw.exercises[exIdx].sets && aw.exercises[exIdx].sets[sIdx]) {
-          const setObj = aw.exercises[exIdx].sets[sIdx];
+          const itemObj = aw.exercises[exIdx], setObj = itemObj.sets[sIdx];
           const sType = setObj.setType || 'working';
           const show1RM = sType !== 'warmup' && sType !== 'drop';
-          const e1rm = show1RM ? CalcEngine.estimate1RM(setObj.weight, setObj.reps).avg : 0;
+          const effW = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(setObj.weight, itemObj.exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight).effectiveKg : setObj.weight;
+          const e1rm = show1RM ? CalcEngine.estimate1RM(effW, setObj.reps).avg : 0;
           const cell = document.querySelector('[data-set-e1rm="' + exIdx + ':' + sIdx + '"]');
           if (cell) cell.textContent = e1rm > 0 ? (e1rm + 'kg') : '--';
         }
@@ -5505,7 +5511,7 @@
                   '<div class="badge badge-primary">推荐 · 今日方案</div>' +
                   '<div class="fw-600 mt-2" style="font-size:15px">' + todayPlan.dayName + '：' + escapeHtml(todayPlan.title) + '</div>' +
                   '<div class="fs-12 text-muted mt-1">' + (todayPlan.isRest ? '今日计划为休息日，若想加练请选自由训练或下方有氧打卡' : ('包含 ' + todayPlan.exercises.length + ' 个计划动作 · 预估 45-60 分钟 · 加载时自动按体重（' + (Number(appState.profile.weight) || 70) + 'kg）与个人评估计算推荐起始重量')) + '</div>' +
-                  '<div class="mt-3"><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div>' +
+                  '<div class="mt-3 space-y-2">' + (!todayPlan.isRest && V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<div><button type="button" class="btn btn-sm btn-primary" id="btn-load-today-workout"' + (todayPlan.isRest ? ' disabled' : '') + '>一键加载今日方案开始训练</button></div></div>' +
                 '</div>' +
                 '<div class="card" style="background:var(--secondary);">' +
                   '<div class="badge">自由模式</div>' +
@@ -5579,27 +5585,7 @@
                 '</div>' +
               '</div>' +
               (WATCH.renderLiveWorkoutStrip ? WATCH.renderLiveWorkoutStrip(buildWatchCtx()) : '') +
-              (assessCtx
-                ? '<div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="padding:8px 12px;border-radius:8px;background:var(--secondary);border:1px solid var(--card-border);">' +
-                    '<div class="fs-12">⚖️ <strong>智能配重基准：</strong>' + escapeHtml(assessCtx.summaryText) + '（已结合体成分、体态与伤痛风险自动调参）</div>' +
-                    '<div class="flex flex-wrap gap-1">' +
-                      '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">改体重/体脂</button>' +
-                      '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="plans">改训练经验</button>' +
-                    '</div>' +
-                  '</div>'
-                : '') +
-              ((mesoStatus || cyclePhase)
-                ? '<div class="flex flex-wrap items-center justify-between gap-2 mb-3" style="padding:8px 12px;border-radius:8px;background:var(--accent);border:1px solid var(--primary);">' +
-                    '<div class="fs-12 space-y-1">' +
-                      (mesoStatus ? ('<div>' + (mesoStatus.isDeload ? '🛌 <strong>周期减载周已生效：</strong>' : '📅 <strong>大周期第 ' + mesoStatus.currentWeek + '/' + mesoStatus.totalWeeks + ' 周：</strong>') + escapeHtml(mesoStatus.reason) + '</div>') : '') +
-                      (cyclePhase ? ('<div>🌸 <strong>生理周期自适应（第 ' + cyclePhase.cycleDay + ' 天 · ' + escapeHtml(cyclePhase.shortLabel) + '）：</strong>' + escapeHtml(cyclePhase.workoutAdvice) + '</div>') : '') +
-                    '</div>' +
-                    '<div class="flex flex-wrap gap-1">' +
-                      (mesoStatus ? '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="plans">调周期</button>' : '') +
-                      (cyclePhase ? '<button type="button" class="btn btn-xs btn-secondary" data-goto-tab="calculator">调经期设置</button>' : '') +
-                    '</div>' +
-                  '</div>'
-                : '') +
+              (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') +
               '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
                 '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
                 '<div class="fold-panel-body space-y-3">' +
@@ -5673,21 +5659,9 @@
                                 : '') +
                               (item.coachCue ? '<div class="fs-12 text-primary mt-1" style="line-height:1.45;">动作要点：' + escapeHtml(item.coachCue) + '</div>' : '') +
                             '</div>' +
-                            '<div class="flex flex-wrap gap-1">' +
-                              '<button type="button" class="btn btn-xs btn-secondary" data-open-ex-note="' + escapeHtml(item.exerciseId) + '">🏷 备注</button>' +
-                              (aw.exercises.length > 1 ? '<button type="button" class="btn btn-xs btn-secondary" data-pair-superset="' + exIdx + '">' + (item.supersetGroup ? ('✕ 解绑' + escapeHtml(item.supersetGroup)) : '🔗 超级组') + '</button>' : '') +
-                              '<button type="button" class="btn btn-xs btn-secondary" data-swap-aw-ex="' + exIdx + '">🔄 换平替</button>' +
-                              ((ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq')
-                                ? '<button type="button" class="btn btn-xs btn-secondary" data-recalc-ex-weight="' + exIdx + '">重算重量</button>'
-                                : '') +
-                              ((ex.equipment === 'barbell' || ex.equipment === 'machine' || ex.equipment === 'smith')
-                                ? '<button type="button" class="btn btn-xs btn-secondary" data-open-barbell-for="' + exIdx + '">配片/热身</button>'
-                                : '') +
-                              '<button type="button" class="btn btn-xs btn-secondary" data-move-aw-ex="' + exIdx + ':-1"' + (exIdx === 0 ? ' disabled' : '') + '>上移</button>' +
-                              '<button type="button" class="btn btn-xs btn-secondary" data-move-aw-ex="' + exIdx + ':1"' + (exIdx === aw.exercises.length - 1 ? ' disabled' : '') + '>下移</button>' +
-                              '<button type="button" class="btn btn-xs btn-danger" data-del-aw-ex="' + exIdx + '">删除</button>' +
-                            '</div>' +
+                            (V2.renderExActionMenuHtml ? V2.renderExActionMenuHtml(item, ex, exIdx, aw.exercises.length, awSsLabels) : '') +
                           '</div>' +
+                          (V2.renderAutoregBannerHtml ? V2.renderAutoregBannerHtml(uiState.awAutoreg && uiState.awAutoreg[exIdx], exIdx) : '') +
                           '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
                             '<table class="workout-sets-table"><thead><tr><th>组 <span class="fs-11 text-muted fw-500">(点切换)</span></th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th class="col-e1rm">预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
                               item.sets.map(function (st, sIdx) {
@@ -5695,7 +5669,8 @@
                                 if (sType === 'working') workingSeq++;
                                 const typeBadgeTxt = sType === 'warmup' ? 'W' : (sType === 'drop' ? 'D' : (sType === 'superset' ? 'S' : String(workingSeq)));
                                 const show1RM = sType !== 'warmup' && sType !== 'drop';
-                                const e1rm = show1RM ? CalcEngine.estimate1RM(st.weight, st.reps).avg : 0;
+                                const effW = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(st.weight, item.exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight).effectiveKg : st.weight;
+                                const e1rm = show1RM ? CalcEngine.estimate1RM(effW, st.reps).avg : 0;
                                 return '<tr style="' + (st.done ? 'background:var(--accent);' : (sType === 'warmup' ? 'opacity:0.86;' : '')) + '">' +
                                   '<td><button type="button" class="set-type-btn set-type-' + escapeHtml(sType) + '" data-cycle-set-type="' + exIdx + ':' + sIdx + '" title="点击切换组类型：正式组 / 热身组(W) / 递减组(D) / 超级组(S)">' + escapeHtml(typeBadgeTxt) + '</button></td>' +
                                   '<td><input type="number" inputmode="decimal" min="0" step="0.5" class="input input-sm tabular set-num-input" style="width:76px" data-set-field="weight" data-ex-idx="' + exIdx + '" data-set-idx="' + sIdx + '" value="' + st.weight + '"/></td>' +
@@ -6068,6 +6043,7 @@
                   '</div>' +
                 '</div>';
               })() +
+              (V2.renderOvereatSpreadBarHtml ? V2.renderOvereatSpreadBarHtml(remainCal, targets, appState, dStr, addDaysStr) : '') +
               '<div class="flex flex-wrap gap-2 mt-2 pt-2" style="border-top:1px solid var(--card-border);">' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-copy-yesterday">复制昨日饮食</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-open-nhc-guide">卫健委食养指南 &amp; 辨证交换表</button>' +
@@ -6275,6 +6251,7 @@
                           '<button type="button" class="btn btn-xs btn-secondary" data-pick-meal="' + mealKey + '">+ 记到' + MEAL_NAMES[mealKey] + '</button>' +
                         '</div>' +
                       '</div>' +
+                      (V2.renderMealQuickRepeatHtml && V2.extractFrequentMealCombos ? V2.renderMealQuickRepeatHtml(mealKey, V2.extractFrequentMealCombos(appState.nutritionLogs, mealKey, dStr, getEntryMacros, 3)) : '') +
                       (mealEntries.length === 0
                         ? '<div class="fs-12 text-muted">暂无记录，可从右侧快速添加食物</div>'
                         : '<div class="table-wrap"><table class="meal-ledger-table"><thead><tr><th>食物</th><th>份量</th><th>热量</th><th class="col-macros">P / C / F (g)</th><th></th></tr></thead><tbody>' +
@@ -7656,23 +7633,30 @@
             sets: sets
           };
         });
+        const comp = (V2.compressExercisesForBudget && uiState.workoutTimeBudget > 0)
+          ? V2.compressExercisesForBudget(exercises, uiState.workoutTimeBudget, EXERCISE_MAP)
+          : { compressed: false, budgetMin: 0, exercises: exercises, summaryText: '' };
+        uiState.awAutoreg = {};
         if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers(); appState.activeWorkout = {
           id: 'w_' + Date.now(),
           date: getLocalDateStr(),
-          title: day.title + (isDeload ? '（减载周）' : ''),
+          title: day.title + (isDeload ? '（减载周）' : '') + (comp.compressed ? ('（' + comp.budgetMin + '分缩课）') : ''),
           warmup: day.warmup || '',
           stretch: day.stretch || '',
           startedAt: Date.now(),
           isDeload: isDeload,
+          sourcePlanId: plan.id,
+          sourceDayIdx: dayIdx,
+          timeBudgetMin: comp.compressed ? comp.budgetMin : 0,
           mesocycleWeek: mesoStatus ? mesoStatus.currentWeek : 0,
           weightProfileSummary: assessCtx ? assessCtx.summaryText : '',
-          exercises: exercises,
+          exercises: comp.exercises,
           cardio: []
         };
         persistState();
         uiState.activeTab = 'workout';
         renderApp();
-        showToast('已加载今日课表：' + day.title + (isDeload ? '（减载周已自动降重 -20% / 精简组数）' : (assessCtx ? ('（已按体重 ' + assessCtx.weightKg + 'kg 与评估自动配重）') : '')));
+        showToast('已加载今日课表：' + day.title + (comp.compressed ? ('（' + comp.summaryText + '）') : (isDeload ? '（减载周已自动降重 -20% / 精简组数）' : (assessCtx ? ('（已按体重 ' + assessCtx.weightKg + 'kg 与评估自动配重）') : ''))));
       }
 
       function addExerciseToActiveWorkout(exerciseId) {
@@ -7773,6 +7757,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -8360,7 +8345,7 @@
         if (target.id === 'btn-cancel-workout') {
           const prevAw = appState.activeWorkout ? JSON.parse(JSON.stringify(appState.activeWorkout)) : null;
           const prevWatchBuf = WATCH.snapshotSessionBuffers ? WATCH.snapshotSessionBuffers() : null; if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
-          appState.activeWorkout = null;
+          appState.activeWorkout = null; uiState.awAutoreg = {};
           WakeLockManager.release(true);
           persistState();
           renderApp();
@@ -8668,7 +8653,9 @@
           }
           const totalVol = Math.round(aw.exercises.reduce(function (s, item) {
             return s + item.sets.reduce(function (ss, st) {
-              return (st.done && st.setType !== 'warmup') ? ss + (Number(st.weight) || 0) * (Number(st.reps) || 0) : ss;
+              if (!st.done || st.setType === 'warmup') return ss;
+              const effW = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(st.weight, item.exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight).effectiveKg : (Number(st.weight) || 0);
+              return ss + effW * (Number(st.reps) || 0);
             }, 0);
           }, 0));
           const cardioList = aw.cardio || [];
@@ -8686,7 +8673,8 @@
             let sessionMax = 0;
             item.sets.forEach(function (s) {
               if (s.done && s.setType !== 'warmup' && s.setType !== 'drop') {
-                const est = CalcEngine.estimate1RM(s.weight, s.reps).avg;
+                const effW = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(s.weight, item.exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight).effectiveKg : s.weight;
+                const est = CalcEngine.estimate1RM(effW, s.reps).avg;
                 if (est > sessionMax) sessionMax = est;
               }
             });
@@ -8708,6 +8696,8 @@
             hrSummary: hrSum,
             note: (aw.note || '').trim()
           });
+          uiState.lastFinishedWriteback = V2.diffWorkoutVsPlan ? V2.diffWorkoutVsPlan(aw, aw.sourcePlanId ? getPlanWithOverrides(aw.sourcePlanId) : null, EXERCISE_MAP) : null;
+          uiState.awAutoreg = {};
           if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
           appState.activeWorkout = null;
           uiState.timer.visible = false;
@@ -8725,6 +8715,7 @@
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">' + totalKcal + ' kcal</div></div>' +
               '</div>' +
               (WATCH.renderFinishModalHrCard ? WATCH.renderFinishModalHrCard(hrSum) : '') +
+              (V2.renderFinishWritebackCardHtml ? V2.renderFinishWritebackCardHtml(uiState.lastFinishedWriteback) : '') +
               (cardioList.length
                 ? '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted mb-1">包含有氧 / 球类运动：</div><div class="flex flex-wrap gap-1">' +
                     cardioList.map(function (c) {
@@ -11354,6 +11345,8 @@
           persistState();
           if (t.checked) {
             handleAwSetCompleted(appState.activeWorkout, exIdx, sIdx, false);
+          } else if (uiState.awAutoreg) {
+            delete uiState.awAutoreg[exIdx];
           }
           renderApp();
           return;

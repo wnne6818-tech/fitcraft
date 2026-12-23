@@ -80,6 +80,7 @@
       if (!st.strengthCalibs[st.strengthCalib.exerciseId]) st.strengthCalibs[st.strengthCalib.exerciseId] = st.strengthCalib;
     }
     delete st.strengthCalib;
+    if (g.FitCraftV2 && typeof g.FitCraftV2.ensureV2State === 'function') g.FitCraftV2.ensureV2State(st);
     return st;
   }
 
@@ -548,6 +549,10 @@
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + esc(item.exerciseId) + '">看动作要点</button>' +
           '</div>' +
         '</div>' +
+
+        ((g.FitCraftV2 && g.FitCraftV2.renderAutoregBannerHtml && uiState && uiState.awAutoreg && uiState.awAutoreg[focusExIdx])
+          ? g.FitCraftV2.renderAutoregBannerHtml(uiState.awAutoreg[focusExIdx], focusExIdx)
+          : '') +
 
         (sets.length === 0
           ? '<div style="background:var(--secondary);border-radius:12px;padding:18px;text-align:center;">' +

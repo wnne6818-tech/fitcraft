@@ -498,6 +498,7 @@
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
     merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
     merged.watchPrefs = Object.assign({}, older.watchPrefs || {}, newer.watchPrefs || {});
+    merged.overeatSpreads = Object.assign({}, older.overeatSpreads || {}, newer.overeatSpreads || {});
     const mergedCals = {};
     const pullCalMap = function (st) {
       const m = Object.assign({}, (st && st.strengthCalibs) || {});

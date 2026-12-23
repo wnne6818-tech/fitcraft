@@ -7,7 +7,7 @@
   const BATTERY_SERVICE_UUID = 0x180f;
   const BATTERY_LEVEL_UUID = 0x2a19;
   const DEVICE_INFO_SERVICE_UUID = 0x180a;
-  const WATCH_BRIDGE_VERSION = 'v20261234';
+  const WATCH_BRIDGE_VERSION = 'v20261235';
   const FIT_EPOCH_UNIX = 631065600; // 1989-12-31T00:00:00Z
 
   function clamp(v, lo, hi) {
@@ -45,6 +45,13 @@
     if (!Number(wp.hrReadyPct)) wp.hrReadyPct = 65;
     wp.hrReadyPct = clamp(Math.round(Number(wp.hrReadyPct)), 50, 80);
     if (typeof wp.useHrKcal !== 'boolean') wp.useHrKcal = true;
+    if (typeof wp.coexistMode !== 'boolean') wp.coexistMode = true;
+    if (typeof wp.ttsVoiceEnabled !== 'boolean') wp.ttsVoiceEnabled = true;
+    if (typeof wp.ttsPreCue !== 'boolean') wp.ttsPreCue = true;
+    if (!wp.webhook || typeof wp.webhook !== 'object') wp.webhook = {};
+    if (typeof wp.webhook.enabled !== 'boolean') wp.webhook.enabled = false;
+    if (!wp.webhook.provider) wp.webhook.provider = 'pushplus';
+    if (typeof wp.webhook.tokenOrUrl !== 'string') wp.webhook.tokenOrUrl = '';
     if (wp.restingHrOverride === undefined) wp.restingHrOverride = '';
     if (wp.lastDeviceName === undefined) wp.lastDeviceName = '';
   }
@@ -542,6 +549,11 @@
     swListenerBound: false,
     swStatus: { version: '', supportsSchedule: null, outdated: false, checkedAt: 0 },
     lastVibrateResult: null,
+    lastTtsResult: null,
+    lastWebhookResult: null,
+    lastPreCueAlertId: '',
+    ttsFiredAlertIds: Object.create(null),
+    webhookFiredAlertIds: Object.create(null),
     boundCtx: null
   };
 
@@ -1147,11 +1159,124 @@
     rt.currentHrvMs = Number(snap.currentHrvMs) || 0;
   }
 
+  function updateMediaSessionMeta(title, body) {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.mediaSession && typeof MediaMetadata === 'function') {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: String(title || 'FitCraft 训练提醒'),
+          artist: String(body || '组间计时进行中'),
+          album: 'FitCraft'
+        });
+      }
+    } catch (e) {}
+  }
+
+  function speakCoachVoice(text) {
+    const clean = String(text || '').replace(/×/g, '乘').replace(/kg/gi, '公斤').replace(/[•·]/g, '，').trim();
+    const synth = (typeof window !== 'undefined' && window.speechSynthesis) || (typeof global !== 'undefined' && global.speechSynthesis) || null;
+    const Utter = (typeof window !== 'undefined' && window.SpeechSynthesisUtterance) || (typeof global !== 'undefined' && global.SpeechSynthesisUtterance) || null;
+    if (!synth || typeof synth.speak !== 'function' || typeof Utter !== 'function') {
+      rt.lastTtsResult = { supported: false, ok: false, error: '当前浏览器不支持语音播报 (SpeechSynthesis)', ts: Date.now() };
+      return Promise.resolve(false);
+    }
+    try {
+      if (typeof synth.cancel === 'function') synth.cancel();
+      const u = new Utter(clean);
+      u.lang = 'zh-CN';
+      u.rate = 1.05;
+      u.pitch = 1.0;
+      synth.speak(u);
+      rt.lastTtsResult = { supported: true, ok: true, text: clean, error: '', ts: Date.now() };
+      return Promise.resolve(true);
+    } catch (e) {
+      rt.lastTtsResult = { supported: true, ok: false, text: clean, error: (e && e.message) || '语音播报调用失败', ts: Date.now() };
+      return Promise.resolve(false);
+    }
+  }
+
+  function sendWebhookPush(title, body, cfg) {
+    const c = cfg || {};
+    const provider = String(c.provider || 'pushplus');
+    const raw = String(c.tokenOrUrl || '').trim();
+    if (!raw) {
+      rt.lastWebhookResult = { ok: false, provider: provider, error: '请先填写推送 Token 或完整 URL', ts: Date.now() };
+      return Promise.resolve(false);
+    }
+    const fetchFn = (typeof fetch === 'function') ? fetch : null;
+    if (!fetchFn) {
+      rt.lastWebhookResult = { ok: false, provider: provider, error: '当前环境不支持网络请求', ts: Date.now() };
+      return Promise.resolve(false);
+    }
+    const t = String(title || 'FitCraft 提醒');
+    const b = String(body || '');
+    let url = '';
+    let fetchOpts = null;
+
+    if (provider === 'pushplus') {
+      url = 'https://www.pushplus.plus/send';
+      fetchOpts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: raw, title: t, content: b }) };
+    } else if (provider === 'serverchan') {
+      url = 'https://sctapi.ftqq.com/' + encodeURIComponent(raw) + '.send';
+      fetchOpts = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'title=' + encodeURIComponent(t) + '&desp=' + encodeURIComponent(b) };
+    } else if (provider === 'bark') {
+      const base = /^https?:\/\//i.test(raw) ? raw.replace(/\/+$/, '') : ('https://api.day.app/' + raw.replace(/^\/+|\/+$/g, ''));
+      url = base + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(b);
+      fetchOpts = { method: 'GET' };
+    } else if (provider === 'custom_get') {
+      if (!/^https?:\/\//i.test(raw)) {
+        rt.lastWebhookResult = { ok: false, provider: provider, error: '自定义 Webhook 须以 http:// 或 https:// 开头', ts: Date.now() };
+        return Promise.resolve(false);
+      }
+      url = raw.replace(/\{title\}/g, encodeURIComponent(t)).replace(/\{body\}/g, encodeURIComponent(b));
+      if (url === raw) url += (raw.indexOf('?') === -1 ? '?' : '&') + 'title=' + encodeURIComponent(t) + '&body=' + encodeURIComponent(b);
+      fetchOpts = { method: 'GET' };
+    } else {
+      if (!/^https?:\/\//i.test(raw)) {
+        rt.lastWebhookResult = { ok: false, provider: provider, error: '自定义 Webhook 须以 http:// 或 https:// 开头', ts: Date.now() };
+        return Promise.resolve(false);
+      }
+      url = raw;
+      fetchOpts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: t, content: b, msgtype: 'text', text: { content: t + '\n' + b } }) };
+    }
+
+    return Promise.resolve(fetchFn(url, fetchOpts)).then(function (res) {
+      const ok = !res || res.ok !== false || res.type === 'opaque';
+      rt.lastWebhookResult = { ok: ok, provider: provider, error: ok ? '' : ('HTTP ' + (res && res.status)), ts: Date.now() };
+      return ok;
+    }).catch(function () {
+      const fallbackOpts = Object.assign({}, fetchOpts, { mode: 'no-cors' });
+      return Promise.resolve(fetchFn(url, fallbackOpts)).then(function () {
+        rt.lastWebhookResult = { ok: true, provider: provider, note: '已按 no-cors 发出（请查看微信/手机通知确认）', error: '', ts: Date.now() };
+        return true;
+      }).catch(function (err2) {
+        rt.lastWebhookResult = { ok: false, provider: provider, error: (err2 && err2.message) || '网络推送失败', ts: Date.now() };
+        return false;
+      });
+    });
+  }
+
+  function onRestTimerTick(ctx, remainSec) {
+    if (!ctx || !ctx.appState) return;
+    const sec = Math.round(Number(remainSec) || 0);
+    if (sec <= 5 && sec >= 3) {
+      ensureWatchState(ctx.appState);
+      const wp = ctx.appState.watchPrefs;
+      const cueKey = rt.pendingRestAlertId || (ctx.uiState && ctx.uiState.timer && String(ctx.uiState.timer.endAt || 'timer')) || 'timer';
+      if (wp.ttsVoiceEnabled && wp.ttsPreCue && rt.lastPreCueAlertId !== cueKey) {
+        rt.lastPreCueAlertId = cueKey;
+        const modeLbl = (ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.modeLabel) || '';
+        const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
+        speakCoachVoice(isStretch ? '还剩5秒，准备换边' : '还剩5秒，准备下一组');
+      }
+    }
+  }
+
   function onRestTimerPaused() {
     const hadPending = Boolean(rt.pendingRestAlertId);
     rt.pendingRestAlertId = '';
     rt.pendingRestAlertEndAt = 0;
     rt.pendingRestAlertSwSent = false;
+    rt.lastPreCueAlertId = '';
     if (hadPending || (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller)) {
       cancelSwWatchNotification('rest');
     }
@@ -1161,6 +1286,7 @@
     rt.restStartedAt = Date.now();
     rt.restPeakBpm = rt.currentBpm || 0;
     rt.restReadyNotified = false;
+    rt.lastPreCueAlertId = '';
     if (ctx && ctx.appState && ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.running) {
       ensureWatchState(ctx.appState);
       if (ctx.appState.watchPrefs.notifyOnRestDone && getNotifyStatus() === 'granted') {
@@ -1175,6 +1301,7 @@
           const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
           const title = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
           const body = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+          updateMediaSessionMeta(title, body);
           const tag = 'fitcraft-rest-' + alertId;
           scheduleSwWatchNotification('rest', alertId, delayMs + 400, title, body, tag).then(function (ok) {
             if (rt.pendingRestAlertId === alertId && ok) rt.pendingRestAlertSwSent = true;
@@ -1191,7 +1318,27 @@
     rt.pendingRestAlertId = '';
     rt.pendingRestAlertEndAt = 0;
     rt.pendingRestAlertSwSent = false;
+    rt.lastPreCueAlertId = '';
     if (alertId || swSent) cancelSwWatchNotification('rest');
+    if (ctx && ctx.appState) {
+      ensureWatchState(ctx.appState);
+      const wp = ctx.appState.watchPrefs;
+      const modeLbl = (ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.modeLabel) || '';
+      const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
+      const brief = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+      const finTitle = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
+      const hrNote = rt.connected && rt.currentBpm > 0 ? (' · 当前心率 ' + rt.currentBpm + ' bpm') : '';
+      const dedupKey = alertId || '';
+      if (wp.ttsVoiceEnabled && (!dedupKey || !rt.ttsFiredAlertIds[dedupKey])) {
+        if (dedupKey) rt.ttsFiredAlertIds[dedupKey] = true;
+        speakCoachVoice(isStretch ? '拉伸计时结束，可换边或进入下一动作' : ('休息结束，' + brief));
+      }
+      if (wp.webhook && wp.webhook.enabled && wp.webhook.tokenOrUrl && (!dedupKey || !rt.webhookFiredAlertIds[dedupKey])) {
+        if (dedupKey) rt.webhookFiredAlertIds[dedupKey] = true;
+        sendWebhookPush(finTitle, brief + hrNote, wp.webhook);
+      }
+      updateMediaSessionMeta(finTitle, brief);
+    }
     if (alertId && (rt.swFiredAlertIds[alertId] || (swSent && endAt > 0 && Date.now() - endAt >= 1500))) {
       return;
     }
@@ -1492,21 +1639,27 @@
     syncLiveDOM(ctx);
     refreshModalIfOpen(ctx);
 
+    const hrOnly = Boolean(o.hrOnly);
     const reqOpts = acceptAll
       ? {
           acceptAllDevices: true,
           optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
         }
-      : {
-          filters: [
-            { services: [HR_SERVICE_UUID] },
-            { namePrefix: 'OPPO' },
-            { namePrefix: 'Watch' },
-            { namePrefix: 'OnePlus' },
-            { namePrefix: 'OWW' }
-          ],
-          optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
-        };
+      : (hrOnly
+        ? {
+            filters: [{ services: [HR_SERVICE_UUID] }],
+            optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
+          }
+        : {
+            filters: [
+              { services: [HR_SERVICE_UUID] },
+              { namePrefix: 'OPPO' },
+              { namePrefix: 'Watch' },
+              { namePrefix: 'OnePlus' },
+              { namePrefix: 'OWW' }
+            ],
+            optionalServices: [HR_SERVICE_UUID, BATTERY_SERVICE_UUID, DEVICE_INFO_SERVICE_UUID]
+          });
 
     return navigator.bluetooth.requestDevice(reqOpts).then(function (device) {
       if (seq !== rt.connectSeq) return false;
@@ -1717,8 +1870,13 @@
     const isReady = rt.currentBpm > 0 && rt.currentBpm <= readyTarget;
 
     if (!rt.connected) {
+      const wp = appState.watchPrefs || {};
+      const coexist = wp.coexistMode !== false;
       const notifyReady = getNotifyStatus() === 'granted';
       const hasManual = rt.samples.length > 0;
+      const modeNote = coexist
+        ? ('🤝 OPPO健康共存' + (wp.ttsVoiceEnabled ? ' · 🎧 语音开' : '') + (notifyReady ? ' · 🔔 通知已开' : ''))
+        : (notifyReady ? '🔔 表盘提醒已就绪' : '表盘震动提醒可用 · 蓝牙未连');
       const summaryHtml = hasManual
         ? ('<div class="flex flex-wrap items-center gap-1">' +
              '<strong>⌚ ' + (rt.currentBpm || avgHr) + ' bpm</strong>' +
@@ -1727,7 +1885,7 @@
              '<span class="text-muted tabular">均 ' + avgHr + ' / 峰 ' + maxSample + ' bpm（' + rt.samples.length + '次）</span>' +
            '</div>')
         : ('<strong>⌚ OPPO Watch X2</strong>' +
-           '<span class="text-muted"> · ' + (notifyReady ? '🔔 表盘提醒已就绪' : '表盘震动提醒可用 · 蓝牙未连') + '</span>');
+           '<span class="text-muted"> · ' + modeNote + '</span>');
       const manualBoxHtml = rt.showManualHrBox
         ? ('<div class="watch-manual-row">' +
              '<span class="fs-12 text-muted">看一眼手表速记：</span>' +
@@ -1742,9 +1900,9 @@
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div class="fs-12" style="min-width:0;">' + summaryHtml + '</div>' +
           '<div class="flex flex-wrap gap-1">' +
-            '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-quick-connect">📡 连蓝牙心率</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-toggle-manual-hr">❤️ 抬腕记心率</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">排查 / 联动</button>' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-toggle-manual-hr">❤️ 抬腕记心率</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-strip-open" data-open-watch-bridge="live">' + (coexist ? '🔔 提醒/语音' : '排查 / 联动') + '</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-quick-connect">' + (coexist ? '📡 0x180D心率带' : '📡 连蓝牙心率') + '</button>' +
           '</div>' +
         '</div>' +
         manualBoxHtml
@@ -1909,14 +2067,17 @@
         { l: 'Z5 极限', lo: getReadyHrTarget(maxHr, restHr, 90), hi: maxHr, c: '#ef4444' }
       ];
       let actionBtnsHtml = '';
+      const bleConnectLabel = wp.coexistMode
+        ? '📡 连标准心率广播 / 心率带 (0x180D)'
+        : '📡 搜索连接 OPPO Watch X2 (BLE)';
       if (!rt.connected) {
         actionBtnsHtml =
-          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect"' + (rt.connecting ? ' disabled' : '') + '>' + (rt.connecting ? '⏳ 正在扫描蓝牙设备…' : '📡 搜索连接 OPPO Watch X2 (BLE)') + '</button>' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect"' + (rt.connecting ? ' disabled' : '') + '>' + (rt.connecting ? '⏳ 正在扫描蓝牙设备…' : bleConnectLabel) + '</button>' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-ble-connect-all"' + (rt.connecting ? ' disabled' : '') + '>🔍 蓝牙诊断扫描（含未知设备）</button>' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-start">🧪 模拟心率流体验</button>';
       } else if (rt.simulated) {
         actionBtnsHtml =
-          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect">📡 切换连接真实手表 (BLE)</button>' +
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-watch-ble-connect">' + (wp.coexistMode ? '📡 切换连 0x180D 心率带' : '📡 切换连接真实手表 (BLE)') + '</button>' +
           '<button type="button" class="btn btn-sm btn-secondary" id="btn-watch-sim-stop">⏹ 停止模拟心率流</button>';
       } else {
         actionBtnsHtml =
@@ -2029,9 +2190,30 @@
           '</ol>' +
         '</details>';
 
+      const whCfg = wp.webhook || { enabled: false, provider: 'pushplus', tokenOrUrl: '' };
+      const ttsDiag = rt.lastTtsResult;
+      const ttsDiagHtml = ttsDiag
+        ? ('<div class="fs-12 pt-1" style="color:' + (ttsDiag.ok ? 'var(--primary)' : 'var(--error)') + ';">' +
+            (ttsDiag.ok ? ('🎧 语音教练已触发播报：「' + esc(ttsDiag.text || '') + '」') : ('❌ ' + esc(ttsDiag.error || '语音播报不可用'))) +
+          '</div>')
+        : '';
+      const whDiag = rt.lastWebhookResult;
+      const whDiagHtml = whDiag
+        ? ('<div class="fs-12 pt-1" style="color:' + (whDiag.ok ? 'var(--primary)' : 'var(--error)') + ';">' +
+            (whDiag.ok ? ('✅ 推送已发出' + (whDiag.note ? ('（' + esc(whDiag.note) + '）') : '，请留意微信/手机通知！')) : ('❌ 推送失败：' + esc(whDiag.error || '请检查 Token 或网络'))) +
+          '</div>')
+        : '';
+
       const readyNowCard =
         '<div class="card" style="background:var(--secondary);padding:10px 12px;">' +
-          '<div class="fw-600 fs-13 mb-2">✅ 手机已连着手表即可直接用（无需蓝牙扫描）</div>' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+            '<div class="fw-600 fs-13">🤝 OPPO 健康共存模式（推荐 · 防蓝牙抢占）</div>' +
+            '<label class="flex items-center gap-1 fs-12" style="cursor:pointer;">' +
+              '<input type="checkbox" id="watch-chk-coexist"' + (wp.coexistMode ? ' checked' : '') + '/>' +
+              '<span>开启共存</span>' +
+            '</label>' +
+          '</div>' +
+          '<div class="fs-12 text-muted mb-2" style="line-height:1.5;">保持 OPPO 健康独占连接手表主蓝牙，避免断开后表盘通知中断；网页蓝牙按钮自动收紧为<strong>仅扫标准 <code>0x180D</code> 心率广播 / 独立心率带</strong>。</div>' +
           '<div class="space-y-1 fs-12">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<span>🔔 <strong>表盘震动提醒</strong> · ' + (notifyPerm === 'granted' ? '<span class="text-primary">通知已授权</span>' : '未授权通知') + '</span>' +
@@ -2079,7 +2261,7 @@
           troubleshootHtml +
 
           '<div class="card" style="padding:12px;">' +
-            '<div class="fw-600 fs-13 mb-2">🔔 组间休息 & 心率就绪推送到 OPPO Watch X2 震动</div>' +
+            '<div class="fw-600 fs-13 mb-2">🔔 组间休息 & 🎧 耳机语音教练 & ⌚ 手表震动提醒</div>' +
             '<div class="space-y-2 fs-13">' +
               '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
                 '<span>组间倒计时结束推送「下一组重量×次数」到手表</span>' +
@@ -2088,6 +2270,14 @@
               '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
                 '<span>组间心率回落至就绪区时提前震动提醒开组</span>' +
                 '<input type="checkbox" id="watch-chk-notify-hr"' + (wp.notifyOnHrReady ? ' checked' : '') + '/>' +
+              '</label>' +
+              '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
+                '<span>🎧 蓝牙耳机语音教练（结束播报下一组动作与配重）</span>' +
+                '<input type="checkbox" id="watch-chk-tts"' + (wp.ttsVoiceEnabled ? ' checked' : '') + '/>' +
+              '</label>' +
+              '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
+                '<span>⏱ 倒计时剩 5 秒语音预提醒</span>' +
+                '<input type="checkbox" id="watch-chk-tts-precue"' + (wp.ttsPreCue ? ' checked' : '') + '/>' +
               '</label>' +
               '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
                 '<span>训练保存时优先用实测心率（Keytel 公式）算热量</span>' +
@@ -2102,13 +2292,39 @@
                 (notifyPerm !== 'granted'
                   ? '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-req-notify">🔓 开启浏览器通知权限</button>'
                   : '<span class="badge badge-success">✅ 浏览器通知已授权</span>') +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-tts">🔊 试听语音教练</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-vibrate">📳 测手机马达</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-notify">🔔 立即发系统通知</button>' +
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-watch-test-lock-notify">' + lockBtnTxt + '</button>' +
               '</div>' +
+              ttsDiagHtml +
               vibrateDiagHtml +
               notifyDiagHtml +
               notifyTroubleshootHtml +
+              '<details class="watch-troubleshoot fs-12" id="watch-webhook-panel"' + (whCfg.enabled || whDiag ? ' open' : '') + '>' +
+                '<summary class="fw-600" style="cursor:pointer;">💬 可选：微信 / Webhook 推送桥接（借微信白名单震手表）</summary>' +
+                '<div class="space-y-2 mt-2">' +
+                  '<div class="text-muted" style="line-height:1.5;">如果手机系统拦截浏览器通知转发，可填写 <strong>PushPlus / Server酱 / Bark</strong> 或自定义 Webhook；休息结束将直接推送到微信/手机并触发 OPPO Watch X2 震动。</div>' +
+                  '<label class="flex items-center justify-between gap-2" style="cursor:pointer;">' +
+                    '<span>启用休息结束 Webhook 推送</span>' +
+                    '<input type="checkbox" id="watch-chk-webhook"' + (whCfg.enabled ? ' checked' : '') + '/>' +
+                  '</label>' +
+                  '<div class="grid grid-2" style="gap:8px;">' +
+                    '<select id="watch-webhook-provider" class="select input-sm">' +
+                      '<option value="pushplus"' + (whCfg.provider === 'pushplus' ? ' selected' : '') + '>PushPlus（微信推送）</option>' +
+                      '<option value="serverchan"' + (whCfg.provider === 'serverchan' ? ' selected' : '') + '>Server酱（微信推送）</option>' +
+                      '<option value="bark"' + (whCfg.provider === 'bark' ? ' selected' : '') + '>Bark（Key 或 URL）</option>' +
+                      '<option value="custom_post"' + (whCfg.provider === 'custom_post' ? ' selected' : '') + '>自定义 POST Webhook</option>' +
+                      '<option value="custom_get"' + (whCfg.provider === 'custom_get' ? ' selected' : '') + '>自定义 GET Webhook</option>' +
+                    '</select>' +
+                    '<input type="password" id="watch-webhook-key" class="input input-sm" placeholder="填入 Token 或 https:// URL" value="' + esc(whCfg.tokenOrUrl || '') + '"/>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center gap-2">' +
+                    '<button type="button" class="btn btn-xs btn-secondary" id="btn-watch-test-webhook">📤 发送测试推送</button>' +
+                  '</div>' +
+                  whDiagHtml +
+                '</div>' +
+              '</details>' +
             '</div>' +
           '</div>' +
 
@@ -2247,12 +2463,14 @@
       return true;
     }
     if (id === 'btn-watch-quick-connect') {
+      ensureWatchState(ctx.appState);
+      const hrOnly = Boolean(ctx.appState.watchPrefs && ctx.appState.watchPrefs.coexistMode);
       const diag = diagnoseBleEnvironment();
       if (!diag.ok) {
         openWatchModal(ctx, 'live');
         if (ctx.showToast) ctx.showToast(diag.blocker);
       } else {
-        connectBleWatch(ctx, { acceptAll: false }).then(function (ok) {
+        connectBleWatch(ctx, { acceptAll: false, hrOnly: hrOnly }).then(function (ok) {
           if (!ok) openWatchModal(ctx, 'live');
         });
       }
@@ -2282,7 +2500,8 @@
       return true;
     }
     if (id === 'btn-watch-ble-connect') {
-      connectBleWatch(ctx, { acceptAll: false });
+      ensureWatchState(ctx.appState);
+      connectBleWatch(ctx, { acceptAll: false, hrOnly: Boolean(ctx.appState.watchPrefs && ctx.appState.watchPrefs.coexistMode) });
       return true;
     }
     if (id === 'btn-watch-ble-connect-all') {
@@ -2299,6 +2518,29 @@
     }
     if (id === 'btn-watch-req-notify' || id === 'btn-watch-ready-req-notify') {
       requestNotificationPermission(ctx);
+      return true;
+    }
+    if (id === 'btn-watch-test-tts') {
+      const brief = getNextSetBrief(ctx.appState && ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+      speakCoachVoice('耳机语音教练已就绪。休息结束，' + brief).then(function (ok) {
+        if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+        if (ctx && ctx.showToast) ctx.showToast(ok ? '已触发语音教练试听，请检查手机/耳机媒体音量' : '当前浏览器不支持 SpeechSynthesis 语音播报');
+      });
+      return true;
+    }
+    if (id === 'btn-watch-test-webhook') {
+      ensureWatchState(ctx.appState);
+      const provEl = typeof document !== 'undefined' ? document.getElementById('watch-webhook-provider') : null;
+      const keyEl = typeof document !== 'undefined' ? document.getElementById('watch-webhook-key') : null;
+      const wh = ctx.appState.watchPrefs.webhook;
+      if (provEl) wh.provider = provEl.value || 'pushplus';
+      if (keyEl) wh.tokenOrUrl = String(keyEl.value || '').trim();
+      if (ctx.persistState) ctx.persistState();
+      const brief = getNextSetBrief(ctx.appState && ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+      sendWebhookPush('⌚ FitCraft 测试提醒', '推送通道已打通！' + brief, wh).then(function (ok) {
+        if (rt.modalTab === 'live') refreshModalIfOpen(ctx);
+        if (ctx && ctx.showToast) ctx.showToast(ok ? '测试推送已发出，请留意微信/手机与手表震动' : ('推送失败：' + ((rt.lastWebhookResult && rt.lastWebhookResult.error) || '请检查配置')));
+      });
       return true;
     }
     if (id === 'btn-watch-test-vibrate') {
@@ -2469,19 +2711,32 @@
       syncLiveDOM(ctx);
       return true;
     }
+    if (target.id === 'watch-webhook-key') {
+      ensureWatchState(ctx.appState);
+      ctx.appState.watchPrefs.webhook.tokenOrUrl = String(target.value || '').trim();
+      return true;
+    }
     return false;
   }
 
   function handleChange(target, ctx) {
     if (!target || !ctx || !ctx.appState) return false;
     const id = target.id || '';
-    if (id === 'watch-chk-notify-rest' || id === 'watch-chk-notify-hr' || id === 'watch-chk-hr-kcal' || id === 'watch-range-ready-pct') {
+    if (id === 'watch-chk-notify-rest' || id === 'watch-chk-notify-hr' || id === 'watch-chk-hr-kcal' || id === 'watch-range-ready-pct' ||
+        id === 'watch-chk-coexist' || id === 'watch-chk-tts' || id === 'watch-chk-tts-precue' || id === 'watch-chk-webhook' ||
+        id === 'watch-webhook-provider' || id === 'watch-webhook-key') {
       ensureWatchState(ctx.appState);
       const wp = ctx.appState.watchPrefs;
       if (id === 'watch-chk-notify-rest') wp.notifyOnRestDone = Boolean(target.checked);
       else if (id === 'watch-chk-notify-hr') wp.notifyOnHrReady = Boolean(target.checked);
       else if (id === 'watch-chk-hr-kcal') wp.useHrKcal = Boolean(target.checked);
       else if (id === 'watch-range-ready-pct') wp.hrReadyPct = clamp(Math.round(Number(target.value) || 65), 50, 80);
+      else if (id === 'watch-chk-coexist') { wp.coexistMode = Boolean(target.checked); refreshModalIfOpen(ctx); refreshLiveStrip(ctx); }
+      else if (id === 'watch-chk-tts') { wp.ttsVoiceEnabled = Boolean(target.checked); refreshLiveStrip(ctx); }
+      else if (id === 'watch-chk-tts-precue') wp.ttsPreCue = Boolean(target.checked);
+      else if (id === 'watch-chk-webhook') wp.webhook.enabled = Boolean(target.checked);
+      else if (id === 'watch-webhook-provider') wp.webhook.provider = target.value || 'pushplus';
+      else if (id === 'watch-webhook-key') wp.webhook.tokenOrUrl = String(target.value || '').trim();
       if (ctx.persistState) ctx.persistState();
       updateReadyPctLabel(ctx);
       syncLiveDOM(ctx);
@@ -2577,7 +2832,10 @@
     forceUpdateSw: forceUpdateSw,
     testPhoneVibration: testPhoneVibration,
     sendWatchNotification: sendWatchNotification,
+    speakCoachVoice: speakCoachVoice,
+    sendWebhookPush: sendWebhookPush,
     scheduleDelayedWatchTest: scheduleDelayedWatchTest,
+    onRestTimerTick: onRestTimerTick,
     onRestTimerStarted: onRestTimerStarted,
     onRestTimerPaused: onRestTimerPaused,
     onRestTimerFinished: onRestTimerFinished,
