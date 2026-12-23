@@ -2087,11 +2087,13 @@
               if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
               const wt = Number(s.weight) || 0;
               const rp = Number(s.reps) || 0;
-              const est = CalcEngine.estimate1RM(wt, rp).avg;
-              if (est > best1RM || (est === best1RM && wt > bestWeight)) {
+              const effObj = V2.computeEffectiveLoadKg ? V2.computeEffectiveLoadKg(wt, exerciseId, appState.exerciseNotes, appState.profile && appState.profile.weight) : { effectiveKg: wt, mode: 'total' };
+              const effW = effObj.effectiveKg;
+              const est = CalcEngine.estimate1RM(effW, rp).avg;
+              if (est > best1RM || (est === best1RM && effW > bestWeight)) {
                 best1RM = est;
-                bestWeight = wt;
-                bestText = (wt > 0 ? wt + 'kg × ' : '徒手 × ') + rp + '次 (e1RM ' + est + 'kg)';
+                bestWeight = effW;
+                bestText = (wt > 0 ? wt + 'kg' + (effObj.mode === 'per_side' ? '×2' : (effObj.mode === 'bw_plus' ? '+体重' : '')) + ' × ' : '徒手 × ') + rp + '次 (e1RM ' + est + 'kg)';
               }
             });
           });
@@ -5661,7 +5663,7 @@
                             '</div>' +
                             (V2.renderExActionMenuHtml ? V2.renderExActionMenuHtml(item, ex, exIdx, aw.exercises.length, awSsLabels) : '') +
                           '</div>' +
-                          (V2.renderAutoregBannerHtml ? V2.renderAutoregBannerHtml(uiState.awAutoreg && uiState.awAutoreg[exIdx], exIdx) : '') +
+                          (V2.renderAutoregBannerHtml ? V2.renderAutoregBannerHtml(uiState.awAutoreg && uiState.awAutoreg[exIdx], exIdx, item.exerciseId) : '') +
                           '<div class="table-wrap" style="background:var(--card);border-radius:8px;border:1px solid var(--card-border);">' +
                             '<table class="workout-sets-table"><thead><tr><th>组 <span class="fs-11 text-muted fw-500">(点切换)</span></th><th>重量 (kg)</th><th>次数</th><th>RPE <button type="button" class="term-help-btn" data-open-term="rpe" title="查看 RPE 强度说明">?</button></th><th class="col-e1rm">预估1RM <button type="button" class="term-help-btn" data-open-term="one_rm" title="查看 1RM 说明">?</button></th><th>完成</th><th></th></tr></thead><tbody>' +
                               item.sets.map(function (st, sIdx) {
@@ -6763,7 +6765,7 @@
                 '</div>' +
 
                 '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
-                  '<div class="flex gap-1">' +
+                  '<div class="flex flex-wrap gap-1">' +
                     '<button type="button" class="btn btn-xs ' + (pst.view === 'side' ? 'btn-primary' : 'btn-secondary') + '" data-posture-view="side">侧面观（头/肩/骨盆/膝）</button>' +
                     '<button type="button" class="btn btn-xs ' + (pst.view === 'front' ? 'btn-primary' : 'btn-secondary') + '" data-posture-view="front">正面观（高低肩/骨盆/侧偏）</button>' +
                   '</div>' +
@@ -8414,7 +8416,7 @@
         if (target.id === 'btn-recalc-aw-weights') {
           if (!appState.activeWorkout) return;
           const assessCtx = recalcActiveWorkoutWeights(false, -1);
-          persistState(); renderApp();
+          uiState.awAutoreg = {}; persistState(); renderApp();
           showToast('已按体重（' + (assessCtx ? assessCtx.weightKg : appState.profile.weight) + 'kg）与评估重算全部未完成组重量');
           return;
         }
@@ -8424,7 +8426,7 @@
           if (!item) return;
           recalcActiveWorkoutWeights(false, exIdx);
           const exMeta = EXERCISE_MAP[item.exerciseId];
-          persistState(); renderApp();
+          if (uiState.awAutoreg) delete uiState.awAutoreg[exIdx]; persistState(); renderApp();
           showToast('已重算「' + (exMeta ? exMeta.name : item.exerciseId) + '」推荐重量：' + (item.recommendedWeight > 0 ? (item.recommendedWeight + ' kg（' + item.weightUnit + '）') : '徒手自重'));
           return;
         }
@@ -8440,7 +8442,7 @@
             st.weight = nextWt;
           });
           item.recommendedWeight = nextWt;
-          persistState();
+          if (uiState.awAutoreg) delete uiState.awAutoreg[exIdx]; persistState();
           renderApp();
           showToast('已按双渐进超负荷规则调升本动作未完成正式组至 ' + nextWt + ' kg！');
           return;
@@ -8517,7 +8519,7 @@
             exList.forEach(function (x) { if (x.supersetGroup && gCnt[x.supersetGroup] < 2) delete x.supersetGroup; });
             if (uiState.awFocusExIdx >= exList.length) uiState.awFocusExIdx = Math.max(0, exList.length - 1);
           }
-          persistState();
+          uiState.awAutoreg = {}; persistState();
           renderApp();
           if (removedEx) {
             const exMeta = EXERCISE_MAP[removedEx.exerciseId];
@@ -8546,7 +8548,7 @@
             const tmp = list[idx];
             list[idx] = list[targetIdx];
             list[targetIdx] = tmp;
-            persistState();
+            uiState.awAutoreg = {}; persistState();
             renderApp();
           }
           return;
@@ -8571,7 +8573,7 @@
           });
           const firstUndone = (item.sets || []).find(function (s) { return !s.done && s.setType !== 'warmup'; }) || (item.sets && item.sets[0]);
           if (firstUndone) item.recommendedWeight = Number(firstUndone.weight) || 0;
-          persistState();
+          if (uiState.awAutoreg) delete uiState.awAutoreg[exIdx]; persistState();
           renderApp();
           if (changed > 0 && firstUndone) {
             showToast('未完成正式组已微调至 ' + firstUndone.weight + ' kg');
@@ -8589,7 +8591,7 @@
             st.weight = s0.weight;
             st.reps = s0.reps;
           });
-          persistState();
+          if (uiState.awAutoreg) delete uiState.awAutoreg[exIdx]; persistState();
           renderApp();
           showToast('已按首组正式组（' + s0.weight + 'kg × ' + s0.reps + '次）同步剩余未完成组');
           return;
@@ -8632,7 +8634,7 @@
               : rec;
             st.weight = recSt.weight;
           });
-          persistState();
+          if (uiState.awAutoreg) delete uiState.awAutoreg[exIdx]; persistState();
           closeModal();
           renderApp();
           showToast('已替换为「' + newEx.name + '」' + (rec.weight > 0 ? (' · 自动配重 ' + rec.weight + 'kg（' + rec.unit + '）') : ' · 徒手自重'));

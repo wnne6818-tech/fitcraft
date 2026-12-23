@@ -7,7 +7,7 @@
   const BATTERY_SERVICE_UUID = 0x180f;
   const BATTERY_LEVEL_UUID = 0x2a19;
   const DEVICE_INFO_SERVICE_UUID = 0x180a;
-  const WATCH_BRIDGE_VERSION = 'v20261235';
+  const WATCH_BRIDGE_VERSION = 'v20261236';
   const FIT_EPOCH_UNIX = 631065600; // 1989-12-31T00:00:00Z
 
   function clamp(v, lo, hi) {
@@ -1213,15 +1213,15 @@
     let fetchOpts = null;
 
     if (provider === 'pushplus') {
-      url = 'https://www.pushplus.plus/send';
-      fetchOpts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: raw, title: t, content: b }) };
+      url = 'https://www.pushplus.plus/send?token=' + encodeURIComponent(raw) + '&title=' + encodeURIComponent(t) + '&content=' + encodeURIComponent(b);
+      fetchOpts = { method: 'GET', mode: 'no-cors' };
     } else if (provider === 'serverchan') {
       url = 'https://sctapi.ftqq.com/' + encodeURIComponent(raw) + '.send';
-      fetchOpts = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'title=' + encodeURIComponent(t) + '&desp=' + encodeURIComponent(b) };
+      fetchOpts = { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'title=' + encodeURIComponent(t) + '&desp=' + encodeURIComponent(b) };
     } else if (provider === 'bark') {
       const base = /^https?:\/\//i.test(raw) ? raw.replace(/\/+$/, '') : ('https://api.day.app/' + raw.replace(/^\/+|\/+$/g, ''));
       url = base + '/' + encodeURIComponent(t) + '/' + encodeURIComponent(b);
-      fetchOpts = { method: 'GET' };
+      fetchOpts = { method: 'GET', mode: 'no-cors' };
     } else if (provider === 'custom_get') {
       if (!/^https?:\/\//i.test(raw)) {
         rt.lastWebhookResult = { ok: false, provider: provider, error: '自定义 Webhook 须以 http:// 或 https:// 开头', ts: Date.now() };
@@ -1229,7 +1229,7 @@
       }
       url = raw.replace(/\{title\}/g, encodeURIComponent(t)).replace(/\{body\}/g, encodeURIComponent(b));
       if (url === raw) url += (raw.indexOf('?') === -1 ? '?' : '&') + 'title=' + encodeURIComponent(t) + '&body=' + encodeURIComponent(b);
-      fetchOpts = { method: 'GET' };
+      fetchOpts = { method: 'GET', mode: 'no-cors' };
     } else {
       if (!/^https?:\/\//i.test(raw)) {
         rt.lastWebhookResult = { ok: false, provider: provider, error: '自定义 Webhook 须以 http:// 或 https:// 开头', ts: Date.now() };
@@ -1240,18 +1240,20 @@
     }
 
     return Promise.resolve(fetchFn(url, fetchOpts)).then(function (res) {
-      const ok = !res || res.ok !== false || res.type === 'opaque';
-      rt.lastWebhookResult = { ok: ok, provider: provider, error: ok ? '' : ('HTTP ' + (res && res.status)), ts: Date.now() };
+      const isOpaque = Boolean(res && res.type === 'opaque');
+      const ok = !res || isOpaque || res.ok !== false;
+      rt.lastWebhookResult = {
+        ok: ok,
+        provider: provider,
+        note: isOpaque ? '已发出（请查看微信/手机通知确认）' : '',
+        error: ok ? '' : ('HTTP ' + (res && res.status)),
+        ts: Date.now()
+      };
       return ok;
-    }).catch(function () {
-      const fallbackOpts = Object.assign({}, fetchOpts, { mode: 'no-cors' });
-      return Promise.resolve(fetchFn(url, fallbackOpts)).then(function () {
-        rt.lastWebhookResult = { ok: true, provider: provider, note: '已按 no-cors 发出（请查看微信/手机通知确认）', error: '', ts: Date.now() };
-        return true;
-      }).catch(function (err2) {
-        rt.lastWebhookResult = { ok: false, provider: provider, error: (err2 && err2.message) || '网络推送失败', ts: Date.now() };
-        return false;
-      });
+    }).catch(function (err) {
+      const hint = provider === 'custom_post' ? '（若接口不支持浏览器 CORS，请改用自定义 GET 或 PushPlus/Server酱/Bark）' : '';
+      rt.lastWebhookResult = { ok: false, provider: provider, error: ((err && err.message) || '网络推送失败') + hint, ts: Date.now() };
+      return false;
     });
   }
 
@@ -1289,24 +1291,22 @@
     rt.lastPreCueAlertId = '';
     if (ctx && ctx.appState && ctx.uiState && ctx.uiState.timer && ctx.uiState.timer.running) {
       ensureWatchState(ctx.appState);
-      if (ctx.appState.watchPrefs.notifyOnRestDone && getNotifyStatus() === 'granted') {
-        const endAt = ctx.uiState.timer.endAt || (Date.now() + (Number(ctx.uiState.timer.remainSec) || 60) * 1000);
-        const delayMs = Math.max(1000, endAt - Date.now());
-        if (delayMs <= 300000) {
-          const alertId = 'rest-' + Date.now() + '-' + (++notifyTagSeq);
-          rt.pendingRestAlertId = alertId;
-          rt.pendingRestAlertEndAt = endAt;
-          rt.pendingRestAlertSwSent = false;
-          const modeLbl = ctx.uiState.timer.modeLabel || '';
-          const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
-          const title = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
-          const body = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
-          updateMediaSessionMeta(title, body);
-          const tag = 'fitcraft-rest-' + alertId;
-          scheduleSwWatchNotification('rest', alertId, delayMs + 400, title, body, tag).then(function (ok) {
-            if (rt.pendingRestAlertId === alertId && ok) rt.pendingRestAlertSwSent = true;
-          });
-        }
+      const endAt = ctx.uiState.timer.endAt || (Date.now() + (Number(ctx.uiState.timer.remainSec) || 60) * 1000);
+      const delayMs = Math.max(1000, endAt - Date.now());
+      const alertId = 'rest-' + Date.now() + '-' + (++notifyTagSeq);
+      rt.pendingRestAlertId = alertId;
+      rt.pendingRestAlertEndAt = endAt;
+      rt.pendingRestAlertSwSent = false;
+      const modeLbl = ctx.uiState.timer.modeLabel || '';
+      const isStretch = modeLbl.indexOf('拉伸') !== -1 || modeLbl.indexOf('热身') !== -1;
+      const title = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
+      const body = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
+      updateMediaSessionMeta(title, body);
+      if (ctx.appState.watchPrefs.notifyOnRestDone && getNotifyStatus() === 'granted' && delayMs <= 300000) {
+        const tag = 'fitcraft-rest-' + alertId;
+        scheduleSwWatchNotification('rest', alertId, delayMs + 400, title, body, tag).then(function (ok) {
+          if (rt.pendingRestAlertId === alertId && ok) rt.pendingRestAlertSwSent = true;
+        });
       }
     }
   }
@@ -1328,7 +1328,7 @@
       const brief = isStretch ? '可换边或进入下一动作' : getNextSetBrief(ctx.appState.activeWorkout, ctx.EXERCISE_MAP);
       const finTitle = isStretch ? '🧘 拉伸/热身计时结束' : '⏱ 组间休息结束 · 开下一组';
       const hrNote = rt.connected && rt.currentBpm > 0 ? (' · 当前心率 ' + rt.currentBpm + ' bpm') : '';
-      const dedupKey = alertId || '';
+      const dedupKey = alertId || (endAt ? ('end-' + endAt) : '');
       if (wp.ttsVoiceEnabled && (!dedupKey || !rt.ttsFiredAlertIds[dedupKey])) {
         if (dedupKey) rt.ttsFiredAlertIds[dedupKey] = true;
         speakCoachVoice(isStretch ? '拉伸计时结束，可换边或进入下一动作' : ('休息结束，' + brief));

@@ -1896,6 +1896,9 @@ body.modal-open { overflow: hidden; }
 .aw-ex-more-menu {
   position: relative;
 }
+.aw-ex-more-menu[open] {
+  z-index: 65;
+}
 .aw-ex-more-menu > summary {
   list-style: none;
   user-select: none;
@@ -1908,22 +1911,27 @@ body.modal-open { overflow: hidden; }
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
-  z-index: 40;
-  min-width: 152px;
-  max-width: min(220px, 80vw);
+  z-index: 65;
+  min-width: 224px;
+  max-width: min(268px, calc(100vw - 24px));
   padding: 6px;
   border-radius: 10px;
   background: var(--card);
   border: 1px solid var(--card-border);
-  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
 }
 .aw-ex-more-popover .aw-menu-btn {
   width: 100%;
   justify-content: flex-start;
   text-align: left;
+  white-space: nowrap;
+}
+.aw-ex-more-popover .aw-menu-btn.btn-danger {
+  grid-column: 1 / -1;
+  justify-content: center;
 }
 .aw-autoreg-bar {
   display: flex;

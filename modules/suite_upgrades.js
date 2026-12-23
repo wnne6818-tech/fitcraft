@@ -670,6 +670,7 @@
     const gender = profile.gender === 'female' ? 'female' : 'male';
     const workouts = (appState.workouts || []).slice().sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
 
+    const v2 = (typeof window !== 'undefined' && window.FitCraftV2) || (typeof global !== 'undefined' && global.FitCraftV2) || null;
     const statsById = Object.create(null);
     const milestones = [];
 
@@ -679,16 +680,19 @@
         if (!statsById[eid]) {
           statsById[eid] = { id: eid, name: (exMap[eid] && exMap[eid].name) || eid, best1RM: 0, bestWeight: 0, bestReps: 0, bestDate: '' };
         }
-        let sessionMax1RM = 0, sessionWt = 0, sessionReps = 0;
+        let sessionMax1RM = 0, sessionWt = 0, sessionReps = 0, sessionSuffix = '';
         (item.sets || []).forEach(function (s) {
           if (!s.done || s.setType === 'warmup' || s.setType === 'drop') return;
           const wt = Number(s.weight) || 0;
           const reps = Number(s.reps) || 0;
-          const est = CalcEngine ? CalcEngine.estimate1RM(wt, reps).avg : wt * (1 + reps / 30);
+          const effObj = (v2 && v2.computeEffectiveLoadKg) ? v2.computeEffectiveLoadKg(wt, eid, appState.exerciseNotes, bw) : { effectiveKg: wt, mode: 'total' };
+          const effW = effObj.effectiveKg;
+          const est = CalcEngine ? CalcEngine.estimate1RM(effW, reps).avg : effW * (1 + reps / 30);
           if (est > sessionMax1RM) {
             sessionMax1RM = round1(est);
             sessionWt = wt;
             sessionReps = reps;
+            sessionSuffix = effObj.mode === 'per_side' ? '×2' : (effObj.mode === 'bw_plus' ? '+体重' : '');
           }
         });
         if (sessionMax1RM > statsById[eid].best1RM) {
@@ -698,7 +702,7 @@
               name: statsById[eid].name,
               prev1RM: statsById[eid].best1RM,
               new1RM: sessionMax1RM,
-              detail: sessionWt + 'kg × ' + sessionReps + '次'
+              detail: sessionWt + 'kg' + sessionSuffix + ' × ' + sessionReps + '次'
             });
           }
           statsById[eid].best1RM = sessionMax1RM;

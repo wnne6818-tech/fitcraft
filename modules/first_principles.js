@@ -551,7 +551,7 @@
         '</div>' +
 
         ((g.FitCraftV2 && g.FitCraftV2.renderAutoregBannerHtml && uiState && uiState.awAutoreg && uiState.awAutoreg[focusExIdx])
-          ? g.FitCraftV2.renderAutoregBannerHtml(uiState.awAutoreg[focusExIdx], focusExIdx)
+          ? g.FitCraftV2.renderAutoregBannerHtml(uiState.awAutoreg[focusExIdx], focusExIdx, item.exerciseId)
           : '') +
 
         (sets.length === 0

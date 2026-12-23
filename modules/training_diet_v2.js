@@ -1,4 +1,4 @@
-/* FitCraft Module: First-Principles Training & Diet v2 Engine (v20261235)
+/* FitCraft Module: First-Principles Training & Diet v2 Engine (v20261236)
    - P0-2: Compact Workout Meta Banner & Collapsible Exercise Action Menu
    - P1-3: Intra-Workout Real-Time Autoregulation (RPE/Reps live adjustment)
    - P1-4: Time-Budget Dynamic Workout Compressor (30 / 45 / full)
@@ -196,6 +196,7 @@
       return {
         direction: 'down',
         exIdx: typeof exIdx === 'number' ? exIdx : 0,
+        exerciseId: item.exerciseId,
         fromIdx: sIdx + 1,
         curWeight: w,
         suggestedWeight: nextW,
@@ -212,6 +213,7 @@
       return {
         direction: 'up',
         exIdx: typeof exIdx === 'number' ? exIdx : 0,
+        exerciseId: item.exerciseId,
         fromIdx: sIdx + 1,
         curWeight: w,
         suggestedWeight: nextW,
@@ -223,8 +225,9 @@
     return null;
   }
 
-  function renderAutoregBannerHtml(autoreg, exIdx) {
+  function renderAutoregBannerHtml(autoreg, exIdx, currentExerciseId) {
     if (!autoreg || !autoreg.remainCount) return '';
+    if (currentExerciseId && autoreg.exerciseId && autoreg.exerciseId !== currentExerciseId) return '';
     const isUp = autoreg.direction === 'up';
     return (
       '<div class="aw-autoreg-bar ' + (isUp ? 'is-up' : 'is-down') + '" id="aw-autoreg-bar-' + exIdx + '">' +
@@ -245,6 +248,11 @@
     const ar = ctx && ctx.uiState && ctx.uiState.awAutoreg && ctx.uiState.awAutoreg[exIdx];
     if (!aw || !ar || !aw.exercises[exIdx]) return false;
     const item = aw.exercises[exIdx];
+    if (ar.exerciseId && item.exerciseId !== ar.exerciseId) {
+      delete ctx.uiState.awAutoreg[exIdx];
+      if (ctx.renderApp) ctx.renderApp();
+      return false;
+    }
     let changed = 0;
     for (let i = Math.max(0, ar.fromIdx); i < (item.sets || []).length; i++) {
       const s = item.sets[i];
@@ -267,11 +275,16 @@
   // ==================================================================
   function exercisePriorityScore(item, ex) {
     if (!ex) return 1;
-    const isCompound = ex.type === 'compound' || /compound|复合/.test(String(ex.category || ''));
-    const coreEq = ex.equipment === 'barbell' || ex.equipment === 'smith';
-    if (isCompound && coreEq) return 3;
-    if (isCompound) return 2;
-    if (ex.equipment === 'dumbbell' || ex.equipment === 'cable' || ex.equipment === 'machine') return 1.5;
+    const pat = String(ex.pattern || '');
+    const eq = String(ex.equipment || '');
+    const hasSec = Array.isArray(ex.secondaryMuscles) && ex.secondaryMuscles.length > 0;
+    const isCompoundPat = pat === 'squat' || pat === 'hinge' || pat === 'push' || pat === 'pull' || pat === 'lunge';
+    const isCompound = (isCompoundPat && (hasSec || pat === 'squat' || pat === 'hinge')) ||
+      ex.type === 'compound' || /compound|复合/.test(String(ex.category || ''));
+    if (isCompound && (eq === 'barbell' || eq === 'smith')) return 4;
+    if (isCompound && (eq === 'dumbbell' || eq === 'machine' || eq === 'bodyweight' || eq === 'cable')) return 3;
+    if (isCompound || isCompoundPat) return 2.5;
+    if (pat === 'core') return 1.5;
     return 1;
   }
 
@@ -287,13 +300,13 @@
         sets: Array.isArray(it.sets) ? it.sets.map(function (s) { return Object.assign({}, s); }) : []
       });
       const ex = EXERCISE_MAP && EXERCISE_MAP[it.exerciseId];
-      return { idx: idx, score: exercisePriorityScore(it, ex), muscle: (ex && ex.muscle) || '', item: copy };
+      return { idx: idx, score: exercisePriorityScore(it, ex), rest: Number(ex && ex.restSec) || 60, muscle: (ex && ex.muscle) || '', item: copy };
     });
 
     const maxKeep = b === 45 ? 5 : Math.min(4, Math.max(2, list.length));
     const chosenIdxs = new Set(
       cloned.slice()
-        .sort(function (a, c) { return c.score !== a.score ? c.score - a.score : a.idx - c.idx; })
+        .sort(function (a, c) { return c.score !== a.score ? c.score - a.score : (c.rest !== a.rest ? c.rest - a.rest : a.idx - c.idx); })
         .slice(0, maxKeep)
         .map(function (x) { return x.idx; })
     );
@@ -301,10 +314,10 @@
     const keptEntries = cloned.filter(function (x) { return chosenIdxs.has(x.idx); });
     const out = keptEntries.map(function (entry, pos) {
       const it = entry.item;
-      const isCore = entry.score >= 2;
+      const isCore = entry.score >= 3;
       const targetSets = b === 45
         ? (isCore ? Math.max(3, Math.min(4, it.sets.length)) : Math.min(3, it.sets.length))
-        : (pos === 0 && isCore ? Math.min(3, it.sets.length) : Math.min(2, it.sets.length));
+        : ((entry.score >= 4 || (pos === 0 && isCore)) ? Math.min(3, it.sets.length) : Math.min(2, it.sets.length));
       if (it.sets.length > targetSets) {
         it.sets = it.sets.slice(0, Math.max(1, targetSets));
       }
@@ -600,34 +613,40 @@
     const overage = remainCal < 0 ? Math.abs(Math.round(remainCal)) : 0;
     const spreadFromToday = hasActiveSpreadFromDate(appState, dStr);
     const activeToday = targets && Number(targets.overeatSpreadDelta) < 0 && targets.overeatSpreadInfo;
+    const parts = [];
 
     if (activeToday) {
-      return (
+      parts.push(
         '<div class="nutr-overeat-bar mt-2" id="nutr-overeat-spread-bar">' +
           '<span class="fs-12">🧯 今日已启用聚餐平摊（来源 ' + esc(activeToday.sourceDate) + '）：预算温和下调 <strong class="text-warning tabular">' + targets.overeatSpreadDelta + ' kcal</strong>（蛋白质目标保留不动） · 建议多走 <strong>+' + (activeToday.extraSteps || 1500) + ' 步</strong></span>' +
-          '<button type="button" class="btn btn-xs btn-secondary" id="btn-clear-overeat-spread" data-spread-source="' + esc(activeToday.sourceDate) + '">✕ 撤销平摊</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-clear-overeat-spread" data-clear-overeat-spread="' + esc(activeToday.sourceDate) + '" data-spread-source="' + esc(activeToday.sourceDate) + '">✕ 撤销平摊</button>' +
         '</div>'
       );
     }
     if (spreadFromToday) {
-      return (
-        '<div class="nutr-overeat-bar mt-2" id="nutr-overeat-spread-bar">' +
-          '<span class="fs-12">✅ 今日超标热量已平摊至未来 3 天（蛋白质目标不动，避免次日极端节食）</span>' +
-          '<button type="button" class="btn btn-xs btn-secondary" id="btn-clear-overeat-spread" data-spread-source="' + esc(dStr) + '">✕ 撤销平摊</button>' +
-        '</div>'
-      );
-    }
-    if (overage >= 250) {
+      if (!activeToday || activeToday.sourceDate !== dStr) {
+        const barId = parts.length === 0 ? 'nutr-overeat-spread-bar' : 'nutr-overeat-today-bar';
+        const btnIdAttr = parts.length === 0 ? ' id="btn-clear-overeat-spread"' : '';
+        parts.push(
+          '<div class="nutr-overeat-bar mt-2" id="' + barId + '">' +
+            '<span class="fs-12">✅ 今日超标热量已平摊至未来 3 天（蛋白质目标不动，避免次日极端节食）</span>' +
+            '<button type="button" class="btn btn-xs btn-secondary"' + btnIdAttr + ' data-clear-overeat-spread="' + esc(dStr) + '" data-spread-source="' + esc(dStr) + '">✕ 撤销平摊</button>' +
+          '</div>'
+        );
+      }
+    } else if (overage >= 250) {
       const patch = computeOvereatSpreadPatch(overage, dStr, addDaysStr);
-      if (!patch) return '';
-      return (
-        '<div class="nutr-overeat-bar is-alert mt-2" id="nutr-overeat-spread-bar">' +
-          '<span class="fs-12">🧯 今日超出预算 <strong class="text-error tabular">+' + overage + ' kcal</strong>？不用焦虑断食，一键平摊至未来 3 天（每天仅 <strong class="tabular">' + patch.perDayDelta + ' kcal</strong>，或加走 +' + patch.extraSteps + ' 步）</span>' +
-          '<button type="button" class="btn btn-xs btn-primary" id="btn-apply-overeat-spread" data-spread-overage="' + overage + '" data-spread-date="' + esc(dStr) + '">🧯 一键 3 天无痛平摊</button>' +
-        '</div>'
-      );
+      if (patch) {
+        const barId = parts.length === 0 ? 'nutr-overeat-spread-bar' : 'nutr-overeat-new-bar';
+        parts.push(
+          '<div class="nutr-overeat-bar is-alert mt-2" id="' + barId + '">' +
+            '<span class="fs-12">🧯 今日超出预算 <strong class="text-error tabular">+' + overage + ' kcal</strong>？不用焦虑断食，一键平摊至未来 3 天（每天仅 <strong class="tabular">' + patch.perDayDelta + ' kcal</strong>，或加走 +' + patch.extraSteps + ' 步）</span>' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-apply-overeat-spread" data-spread-overage="' + overage + '" data-spread-date="' + esc(dStr) + '">🧯 一键 3 天无痛平摊</button>' +
+          '</div>'
+        );
+      }
     }
-    return '';
+    return parts.join('');
   }
 
   // ==================================================================
@@ -713,8 +732,8 @@
       if (ctx.showToast) ctx.showToast('已将 +' + ov + ' kcal 无痛平摊至未来 3 天（每天 ' + patch.perDayDelta + ' kcal，蛋白目标不变）');
       return true;
     }
-    if (id === 'btn-clear-overeat-spread') {
-      const src = target.getAttribute('data-spread-source') || '';
+    if (id === 'btn-clear-overeat-spread' || target.hasAttribute('data-clear-overeat-spread')) {
+      const src = target.getAttribute('data-spread-source') || target.getAttribute('data-clear-overeat-spread') || '';
       if (!ctx.appState || !ctx.appState.overeatSpreads) return true;
       const backup = {};
       Object.keys(ctx.appState.overeatSpreads).forEach(function (k) {
@@ -740,6 +759,23 @@
     }
 
     return false;
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && typeof document.querySelectorAll === 'function' && !global.__fitcraftV2MenuBound) {
+    global.__fitcraftV2MenuBound = true;
+    document.addEventListener('click', function (ev) {
+      const t = ev && ev.target;
+      if (!t || typeof t.closest !== 'function') return;
+      const inMenu = t.closest('details.aw-ex-more-menu');
+      const clickedAction = t.closest('.aw-menu-btn');
+      const openMenus = document.querySelectorAll('details.aw-ex-more-menu[open]');
+      for (let i = 0; i < openMenus.length; i++) {
+        const el = openMenus[i];
+        if (!inMenu || el !== inMenu || Boolean(clickedAction)) {
+          el.removeAttribute('open');
+        }
+      }
+    });
   }
 
   global.FitCraftV2 = {
