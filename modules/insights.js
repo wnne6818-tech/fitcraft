@@ -508,6 +508,12 @@
 
     const prompt = '你是一位兼具 NSCA-CSCS 与运动营养背景的中文健身教练。请根据下方用户的 ' + review.days + ' 天真实训练/饮食/睡眠/体重数据，写出一段简明实用、分 3 点（本周亮点、潜在瓶颈、下周精准执行指令）的教练复盘点评，总字数控制在 220 字以内：\n\n' + reportTxt;
     try {
+      if (FoodPhotoAI && typeof FoodPhotoAI.requestVisionText === 'function') {
+        const resp = await FoodPhotoAI.requestVisionText(prompt, '', '');
+        const txt = String((resp && resp.text) || '').trim();
+        if (!txt) throw new Error('空响应');
+        return { source: 'ai', text: txt };
+      }
       let url = cfg.endpoint || '';
       if (!/chat\/completions/.test(url)) url = url.replace(/\/+$/, '') + '/chat/completions';
       const res = await fetch(url, {

@@ -476,11 +476,9 @@
 
     st.planOverrides = st.planOverrides || {};
     st.planOverrides[wb.planId] = st.planOverrides[wb.planId] || {};
-    st.planOverrides[wb.planId][wb.dayIdx] = {
-      title: baseDay.title,
-      isRest: Boolean(baseDay.isRest),
-      exercises: wb.exercisesSnapshot.map(function (it) { return Object.assign({}, it); })
-    };
+    const snap = cloneDaySnapshot(baseDay);
+    snap.exercises = wb.exercisesSnapshot.map(function (it) { return Object.assign({}, it); });
+    st.planOverrides[wb.planId][wb.dayIdx] = snap;
     wb.applied = true;
     if (ctx.persistState) ctx.persistState();
     const btn = typeof document !== 'undefined' ? document.getElementById('btn-writeback-workout-plan') : null;
@@ -838,6 +836,7 @@
       ensureV2State(ctx.appState, dStr);
       patch.schedule.forEach(function (row) {
         ctx.appState.overeatSpreads[row.date] = row;
+        if (ctx.appState.deletedIds) delete ctx.appState.deletedIds['spread:' + row.date];
       });
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
@@ -848,11 +847,14 @@
       const src = target.getAttribute('data-spread-source') || target.getAttribute('data-clear-overeat-spread') || '';
       if (!ctx.appState || !ctx.appState.overeatSpreads) return true;
       const backup = {};
+      const delNow = Date.now();
       Object.keys(ctx.appState.overeatSpreads).forEach(function (k) {
         const entry = ctx.appState.overeatSpreads[k];
         if (!src || (entry && entry.sourceDate === src)) {
           backup[k] = entry;
           delete ctx.appState.overeatSpreads[k];
+          ctx.appState.deletedIds = ctx.appState.deletedIds || {};
+          ctx.appState.deletedIds['spread:' + k] = delNow;
         }
       });
       if (ctx.persistState) ctx.persistState();
@@ -861,7 +863,11 @@
         ctx.showToast('已撤销聚餐热量平摊', {
           undoLabel: '恢复',
           onUndo: function () {
+            ctx.appState.overeatSpreads = ctx.appState.overeatSpreads || {};
             Object.assign(ctx.appState.overeatSpreads, backup);
+            if (ctx.appState.deletedIds) {
+              Object.keys(backup).forEach(function (k) { delete ctx.appState.deletedIds['spread:' + k]; });
+            }
             if (ctx.persistState) ctx.persistState();
             if (ctx.renderApp) ctx.renderApp();
           }

@@ -135,8 +135,9 @@
       return '';
     }
 
-    function isBlockedDirectZhipu(endpoint) {
-      return /https?:\/\/open\.bigmodel\.cn\b/i.test(String(endpoint || ''));
+    function isBlockedDirectZhipu(endpointOrCfg) {
+      const ep = (endpointOrCfg && typeof endpointOrCfg === 'object') ? endpointOrCfg.endpoint : endpointOrCfg;
+      return /https?:\/\/open\.bigmodel\.cn\b/i.test(String(ep || ''));
     }
 
     function loadCfg() {
@@ -395,7 +396,9 @@
         const objMatch = txt.match(/\{[\s\S]*\}/);
         const arrMatch = txt.match(/\[[\s\S]*\]/);
         const candidate = (objMatch ? objMatch[0] : (arrMatch ? arrMatch[0] : '')).replace(/,\s*([}\]])/g, '$1');
-        if (candidate) parsed = JSON.parse(candidate);
+        if (candidate) {
+          try { parsed = JSON.parse(candidate); } catch (e2) {}
+        }
       }
       if (!parsed) throw new Error('模型返回内容无法解析为 JSON，请重试或更换视觉模型');
       const rawList = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : (Array.isArray(parsed.foods) ? parsed.foods : []));
@@ -998,7 +1001,9 @@
         obj = JSON.parse(txt);
       } catch (e) {
         const m = txt.match(/\{[\s\S]*\}/);
-        if (m) obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
+        if (m) {
+          try { obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+        }
       }
       if (!obj || typeof obj !== 'object') throw new Error('AI 未返回有效 JSON 格式，已切回离线智能估算');
       return {
@@ -1055,7 +1060,9 @@
         obj = JSON.parse(txt);
       } catch (e) {
         const m = txt.match(/\{[\s\S]*\}/);
-        if (m) obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1'));
+        if (m) {
+          try { obj = JSON.parse(m[0].replace(/,\s*([}\]])/g, '$1')); } catch (e2) {}
+        }
       }
       if (!obj || typeof obj !== 'object') throw new Error('成分表返回格式无效，可手动核对或改用下方文字解析');
       const kcal100 = obj.kcal100 !== undefined

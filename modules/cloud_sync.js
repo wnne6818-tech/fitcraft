@@ -498,7 +498,26 @@
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
     merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
     merged.watchPrefs = Object.assign({}, older.watchPrefs || {}, newer.watchPrefs || {});
-    merged.overeatSpreads = Object.assign({}, older.overeatSpreads || {}, newer.overeatSpreads || {});
+    const mergedSpreads = {};
+    const lSp = (loc.overeatSpreads && typeof loc.overeatSpreads === 'object') ? loc.overeatSpreads : {};
+    const rSp = (rem.overeatSpreads && typeof rem.overeatSpreads === 'object') ? rem.overeatSpreads : {};
+    Array.from(new Set(Object.keys(rSp).concat(Object.keys(lSp)))).forEach(function (k) {
+      const delTs = Number(deletedIds['spread:' + k]) || 0;
+      const keepSp = function (entry) {
+        if (!entry || typeof entry !== 'object') return null;
+        if (delTs > 0 && (Number(entry.createdAt) || 0) <= delTs) return null;
+        return entry;
+      };
+      const a = keepSp(lSp[k]), b = keepSp(rSp[k]);
+      if (a && b) {
+        const aTs = Number(a.createdAt) || localTs;
+        const bTs = Number(b.createdAt) || remoteTs;
+        mergedSpreads[k] = (aTs > bTs || (aTs === bTs && preferLocal)) ? a : b;
+      } else if (a || b) {
+        mergedSpreads[k] = a || b;
+      }
+    });
+    merged.overeatSpreads = mergedSpreads;
     const mergedCals = {};
     const pullCalMap = function (st) {
       const m = Object.assign({}, (st && st.strengthCalibs) || {});
