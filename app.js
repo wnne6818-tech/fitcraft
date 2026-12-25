@@ -275,9 +275,10 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
+      function buildFcCtx() { return { EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, showToast: showToast, speakCoachVoice: WATCH.speakCoachVoice }; }
 
       let _chartsInst = null;
       function CH() {
@@ -3332,9 +3333,7 @@
       }
 
       function closeModal() {
-        if (SUITE.CameraBarcodeScanner && SUITE.CameraBarcodeScanner.stop) {
-          SUITE.CameraBarcodeScanner.stop();
-        }
+        if (SUITE.CameraBarcodeScanner && SUITE.CameraBarcodeScanner.stop) { SUITE.CameraBarcodeScanner.stop(); } if (FC.stop) FC.stop();
         uiState.editingCustomExId = '';
         document.getElementById('app-modal').classList.add('hidden');
         document.getElementById('modal-body').innerHTML = '';
@@ -3450,6 +3449,7 @@
                 (isMobility
                   ? '<button type="button" class="btn btn-sm btn-secondary" data-start-mobility-timer="' + (ex.restSec || 30) + '" data-mobility-label="' + escapeHtml(ex.muscle === 'stretch' ? '拉伸保持倒计时' : '热身激活倒计时') + '">开始 ' + (ex.restSec || 30) + 's 计时（铃声+震动）</button>'
                   : '') +
+                (!isMobility ? '<button type="button" class="btn btn-sm btn-secondary" data-open-form-coach="' + ex.id + '">📷 AI动作纠错</button>' : '') +
                 '<button type="button" class="btn btn-sm btn-primary" data-add-ex-workout="' + ex.id + '">加入今日训练</button>' +
               '</div>' +
             '</div>' +
@@ -5194,7 +5194,7 @@
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
               '<div class="flex flex-wrap items-center gap-2">' +
                 '<button type="button" class="btn btn-sm ' + (viewMode === 'exercises' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="exercises">动作百科库 (' + getAllExercises().length + '个)</button>' +
-                '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-custom-ex-lib">+ 自建动作</button>' +
+                '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-custom-ex-lib">+ 自建动作</button>' + '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-form-coach-lib" data-open-form-coach="barbell_back_squat">📷 AI动作纠错</button>' +
                 '<button type="button" class="btn btn-sm ' + (viewMode === 'glossary' ? 'btn-primary' : 'btn-secondary') + '" data-ex-view="glossary">健身名词解释 (' + FITNESS_GLOSSARY.length + '项)</button>' +
                 '<span class="fs-12 text-muted">所有名词解释已同步联动至「方案推荐」与「训练打卡」</span>' +
               '</div>' +
@@ -5506,7 +5506,7 @@
             '<div class="card">' +
               '<div class="card-header">' +
                 '<div><h3 class="card-title">开始一次新的训练记录</h3><p class="card-sub">支持力量训练按组打卡、组间倒计时，以及气排球/球类/跑步等独立有氧打卡</p></div>' +
-                '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button>' +
+                '<div class="flex flex-wrap gap-1"><button type="button" class="btn btn-sm btn-secondary" id="btn-open-form-coach-wk" data-open-form-coach="barbell_back_squat">📷 AI动作纠错</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button></div>' +
               '</div>' +
               '<div class="grid grid-3" style="gap:12px">' +
                 '<div class="card" style="background:var(--secondary);">' +
@@ -7759,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));

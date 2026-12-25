@@ -2005,5 +2005,122 @@ body.modal-open { overflow: hidden; }
 .aw-flex-pick > summary::-webkit-details-marker {
   display: none;
 }
+.fc-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 46vh;
+  background: #0f172a;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+}
+.fc-video,
+.fc-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fc-video.is-mirrored {
+  transform: scaleX(-1);
+}
+.fc-canvas {
+  pointer-events: none;
+}
+.fc-cue-banner {
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  border: 1px solid var(--card-border);
+  overflow-wrap: anywhere;
+}
+.fc-cue-banner.is-ok {
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.4);
+  color: var(--foreground);
+}
+.fc-cue-banner.is-warn {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: var(--foreground);
+}
+.fc-cue-banner.is-danger {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: var(--foreground);
+}
+.fc-hud-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 420px) {
+  .fc-hud-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.fc-hud-item {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fc-keyframe-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.fc-kf-tile {
+  margin: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  background: #0f172a;
+}
+.fc-kf-tile img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 380;
+  object-fit: cover;
+}
+.fc-kf-tile figcaption {
+  padding: 3px 4px;
+  font-size: 11px;
+  text-align: center;
+  color: #e2e8f0;
+  background: rgba(15, 23, 42, 0.9);
+}
+.fc-rep-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.fc-rep-table th,
+.fc-rep-table td {
+  padding: 5px 6px;
+  text-align: center;
+  border-bottom: 1px solid var(--card-border);
+}
+.fc-ai-report {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border-left: 3px solid var(--primary);
+  overflow-wrap: anywhere;
+}
+.fc-report-card {
+  padding: 10px 12px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+}
 
 

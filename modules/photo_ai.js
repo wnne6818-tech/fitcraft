@@ -1072,6 +1072,34 @@
       };
     }
 
+    async function requestVisionText(prompt, base64, mimeType) {
+      const activeCfg = getConfig();
+      if (!activeCfg.apiKey) throw new Error('尚未配置视觉 AI Key，请先点击下方按钮前往配置（推荐使用阿里云百炼通义千问 VL / 硅基流动 / 豆包 / Gemini）');
+      const keyHint = detectKeyProviderHint(activeCfg.apiKey, activeCfg.provider);
+      if (keyHint) throw new Error(keyHint);
+      if (isBlockedDirectZhipu(activeCfg.endpoint)) throw new Error('智谱官方域名拦截浏览器跨域，请切换通义千问 VL / 硅基流动 / 豆包 / Gemini');
+      const mime = mimeType || 'image/jpeg';
+      let rawText = '';
+      try {
+        if (activeCfg.provider === 'gemini') {
+          const parts = [{ text: prompt }];
+          if (base64) parts.push({ inline_data: { mime_type: mime, data: base64 } });
+          rawText = await callGeminiAPI(activeCfg, parts, false);
+        } else {
+          const content = [{ type: 'text', text: prompt }];
+          if (base64) content.push({ type: 'image_url', image_url: { url: 'data:' + mime + ';base64,' + base64 } });
+          rawText = await callOpenAICompatible(activeCfg, [{ role: 'user', content: content }], false);
+        }
+      } catch (err) {
+        throw new Error(diagnoseVisionError(err, activeCfg));
+      }
+      return {
+        text: String(rawText || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim(),
+        provider: activeCfg.provider,
+        model: activeCfg.model
+      };
+    }
+
     return {
       getConfig: getConfig,
       saveConfig: saveConfig,
@@ -1094,6 +1122,7 @@
       analyzeWithAI: analyzeWithAI,
       analyzeNutritionLabel: analyzeNutritionLabel,
       lookupFoodByNameWithAI: lookupFoodByNameWithAI,
+      requestVisionText: requestVisionText,
       compressImageFile: compressImageFile,
       analyzeCurrentPhoto: analyzeCurrentPhoto,
       commitPhotoItemsToLog: commitPhotoItemsToLog

@@ -108,7 +108,8 @@
     const canRecalc = ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq';
     const canBarbell = ex.equipment === 'barbell' || ex.equipment === 'machine' || ex.equipment === 'smith';
     const menuItems = [
-      '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械/座位备注</button>'
+      '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械/座位备注</button>',
+      '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-open-form-coach="' + esc(item.exerciseId) + '">📷 AI动作纠错</button>'
     ];
     if (exCount > 1) {
       menuItems.push('<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-pair-superset="' + exIdx + '">' + (item.supersetGroup ? ('✕ 解绑' + esc(item.supersetGroup)) : '🔗 绑超级组') + '</button>');

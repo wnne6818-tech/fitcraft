@@ -1,24 +1,26 @@
-const CACHE_NAME = 'fitcraft-v20261237';
+const CACHE_NAME = 'fitcraft-v20261238';
+const ML_CACHE_NAME = 'fitcraft-ml-v1';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261237',
+  './styles.css?v=20261238',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/exercises.js?v=20261237',
-  './data/plans.js?v=20261237',
-  './data/foods.js?v=20261237',
-  './modules/insights.js?v=20261237',
-  './modules/pro_features.js?v=20261237',
-  './modules/cloud_sync.js?v=20261237',
-  './modules/photo_ai.js?v=20261237',
-  './modules/suite_upgrades.js?v=20261237',
-  './modules/charts.js?v=20261237',
-  './modules/first_principles.js?v=20261237',
-  './modules/watch_bridge.js?v=20261237',
-  './modules/training_diet_v2.js?v=20261237',
-  './app.js?v=20261237'
+  './data/exercises.js?v=20261238',
+  './data/plans.js?v=20261238',
+  './data/foods.js?v=20261238',
+  './modules/insights.js?v=20261238',
+  './modules/pro_features.js?v=20261238',
+  './modules/cloud_sync.js?v=20261238',
+  './modules/photo_ai.js?v=20261238',
+  './modules/suite_upgrades.js?v=20261238',
+  './modules/charts.js?v=20261238',
+  './modules/first_principles.js?v=20261238',
+  './modules/watch_bridge.js?v=20261238',
+  './modules/training_diet_v2.js?v=20261238',
+  './modules/form_coach.js?v=20261238',
+  './app.js?v=20261238'
 ];
 
 const SCHEDULED_WATCH_ALERTS = Object.create(null);
@@ -55,7 +57,7 @@ self.addEventListener('activate', function (event) {
     caches.keys().then(function (keys) {
       return Promise.all(
         keys.map(function (key) {
-          if (key !== CACHE_NAME) return caches.delete(key);
+          if (key !== CACHE_NAME && key !== ML_CACHE_NAME) return caches.delete(key);
         })
       );
     }).then(function () {
@@ -147,6 +149,23 @@ self.addEventListener('fetch', function (event) {
   if (!req || req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname.indexOf('/vendor/mediapipe/') !== -1) {
+    event.respondWith(
+      caches.open(ML_CACHE_NAME).then(function (cache) {
+        return cache.match(req).then(function (hit) {
+          if (hit) return hit;
+          return fetch(req).then(function (res) {
+            if (res && res.ok && res.type === 'basic') {
+              cache.put(req, res.clone()).catch(function () {});
+            }
+            return res;
+          });
+        });
+      })
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(req).then(function (res) {
