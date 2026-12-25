@@ -278,7 +278,7 @@
       const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
-      function buildFcCtx() { return { EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, showToast: showToast, speakCoachVoice: WATCH.speakCoachVoice }; }
+      function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; }
 
       let _chartsInst = null;
       function CH() {

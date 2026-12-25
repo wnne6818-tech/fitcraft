@@ -7,7 +7,7 @@
   const BATTERY_SERVICE_UUID = 0x180f;
   const BATTERY_LEVEL_UUID = 0x2a19;
   const DEVICE_INFO_SERVICE_UUID = 0x180a;
-  const WATCH_BRIDGE_VERSION = 'v20261241';
+  const WATCH_BRIDGE_VERSION = 'v20261242';
   const FIT_EPOCH_UNIX = 631065600; // 1989-12-31T00:00:00Z
 
   function clamp(v, lo, hi) {
@@ -1171,7 +1171,7 @@
     } catch (e) {}
   }
 
-  function speakCoachVoice(text) {
+  function speakCoachVoice(text, opts) {
     const clean = String(text || '').replace(/×/g, '乘').replace(/kg/gi, '公斤').replace(/[•·]/g, '，').trim();
     const synth = (typeof window !== 'undefined' && window.speechSynthesis) || (typeof global !== 'undefined' && global.speechSynthesis) || null;
     const Utter = (typeof window !== 'undefined' && window.SpeechSynthesisUtterance) || (typeof global !== 'undefined' && global.SpeechSynthesisUtterance) || null;
@@ -1183,7 +1183,7 @@
       if (typeof synth.cancel === 'function') synth.cancel();
       const u = new Utter(clean);
       u.lang = 'zh-CN';
-      u.rate = 1.05;
+      u.rate = clamp(Number(opts && opts.rate) || 1.05, 0.75, 1.5);
       u.pitch = 1.0;
       synth.speak(u);
       rt.lastTtsResult = { supported: true, ok: true, text: clean, error: '', ts: Date.now() };

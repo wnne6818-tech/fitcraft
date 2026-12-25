@@ -1,4 +1,4 @@
-/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261241)
+/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261242)
    - Local Edge: MediaPipe Pose Landmarker (Lite) lazy-loaded from ./vendor/mediapipe/
      (never precached on initial load; cached permanently in fitcraft-ml-v1 for offline use)
    - Real-time camera coaching (skeleton overlay, angle HUD, rep FSM / plank hold timer, closed-loop earphone voice coach)
@@ -30,6 +30,7 @@
   // MediaPipe 33-landmark indices
   const LM = {
     NOSE: 0,
+    L_EAR: 7, R_EAR: 8,
     L_SH: 11, R_SH: 12,
     L_EL: 13, R_EL: 14,
     L_WR: 15, R_WR: 16,
@@ -81,7 +82,33 @@
     bulgarian_split_squat: 'lunge',
     reverse_lunge: 'lunge',
     // Isometric Plank
-    plank_hold: 'plank'
+    plank_hold: 'plank',
+    // Row / Vertical Pull
+    barbell_row: 'row',
+    single_arm_db_row: 'row',
+    seated_cable_row: 'row',
+    chest_supported_row_machine: 'row',
+    single_arm_machine_row: 'row',
+    flared_elbow_row: 'row',
+    wall_supported_db_row: 'row',
+    lat_pulldown: 'row',
+    pull_up: 'row',
+    band_pulldown: 'row',
+    single_arm_cable_pulldown: 'row',
+    neutral_grip_pulldown: 'row',
+    underhand_lat_pulldown: 'row',
+    // Glute Bridge / Hip Thrust
+    glute_bridge: 'glute',
+    // Lateral Raise
+    db_lateral_raise: 'lat_raise',
+    cable_lateral_raise: 'lat_raise',
+    cable_y_lateral_raise: 'lat_raise',
+    single_arm_db_lateral_raise: 'lat_raise',
+    // Bench Press
+    barbell_bench_press: 'bench',
+    dumbbell_bench_press: 'bench',
+    incline_dumbbell_press: 'bench',
+    incline_barbell_press: 'bench'
   };
 
   const PROFILE_META = {
@@ -90,6 +117,7 @@
       viewHint: '推荐正侧面 45°–90° 全身入镜（看深度/前倾）；正面可测膝盖内扣',
       isHold: false,
       defaultView: 'auto',
+      recommendedView: 'auto',
       primaryAngleLabel: '膝角',
       checksDesc: '下蹲深度 · 躯干前倾 · 膝盖内扣 · 离心速度'
     },
@@ -98,6 +126,7 @@
       viewHint: '推荐正侧面 90° 全身入镜（注意：微幅圆腰建议配合 AI 三帧精评确认）',
       isHold: false,
       defaultView: 'side',
+      recommendedView: 'side',
       primaryAngleLabel: '髋角',
       checksDesc: '髋铰链幅度 · 屈膝程度 · 顶峰防后仰 · 离心速度'
     },
@@ -106,6 +135,7 @@
       viewHint: '推荐正侧面平放手机于地面高度，保证肩-髋-踝一条直线可见',
       isHold: false,
       defaultView: 'side',
+      recommendedView: 'side',
       primaryAngleLabel: '肘角',
       checksDesc: '核心塌腰/撅臀 · 底部屈肘深度 · 推起锁定'
     },
@@ -114,6 +144,7 @@
       viewHint: '推荐正面看腕肘对齐/高低肩，或侧面看仰腰借力',
       isHold: false,
       defaultView: 'auto',
+      recommendedView: 'auto',
       primaryAngleLabel: '肘角',
       checksDesc: '顶峰推直 · 仰腰借力 · 腕肘垂直对齐'
     },
@@ -122,6 +153,7 @@
       viewHint: '推荐正侧面半身以上入镜，看清肩-肘-腕-髋',
       isHold: false,
       defaultView: 'side',
+      recommendedView: 'side',
       primaryAngleLabel: '肘角',
       checksDesc: '大臂贴身防前甩 · 躯干防后仰 · 顶峰收缩'
     },
@@ -130,6 +162,7 @@
       viewHint: '推荐侧前方 45° 或正面全身入镜，前腿朝向镜头侧更清晰',
       isHold: false,
       defaultView: 'auto',
+      recommendedView: 'auto',
       primaryAngleLabel: '前膝角',
       checksDesc: '下蹲深度 · 躯干前倾 · 前膝防内扣'
     },
@@ -138,14 +171,52 @@
       viewHint: '推荐正侧面平放手机，肩-髋-踝全身入镜（自动计有效标准秒数）',
       isHold: true,
       defaultView: 'side',
+      recommendedView: 'side',
       primaryAngleLabel: '体线角',
       checksDesc: '防塌腰 · 防撅臀 · 有效标准保持计时'
+    },
+    row: {
+      label: '划船/下拉力学模型',
+      viewHint: '推荐正侧面入镜，看清肩-肘-腕-髋与躯干稳定度',
+      isHold: false,
+      defaultView: 'side',
+      recommendedView: 'side',
+      primaryAngleLabel: '肘角',
+      checksDesc: '防耸肩代偿 · 防后仰借力 · 拉到位收缩'
+    },
+    glute: {
+      label: '臀桥/臀推力学模型',
+      viewHint: '推荐正侧面平放地面，保证肩-髋-膝-踝全程入镜',
+      isHold: false,
+      defaultView: 'side',
+      recommendedView: 'side',
+      primaryAngleLabel: '髋角',
+      checksDesc: '顶峰防腰椎反弓 · 脚距适中 · 顶峰锁定'
+    },
+    lat_raise: {
+      label: '侧平举力学模型',
+      viewHint: '推荐正面半身以上入镜，看清双肩、肘、腕高度对比',
+      isHold: false,
+      defaultView: 'front',
+      recommendedView: 'front',
+      primaryAngleLabel: '外展角',
+      checksDesc: '防耸肩借力 · 防抬腕高于肘 · 防举过肩'
+    },
+    bench: {
+      label: '卧推力学模型',
+      viewHint: '推荐正侧面与胸口齐平拍摄（或正面/斜前方查肘外展）',
+      isHold: false,
+      defaultView: 'side',
+      recommendedView: 'side',
+      primaryAngleLabel: '肘角',
+      checksDesc: '腕肘垂直对齐 · 防大臂过度外展 · 下放深度'
     },
     generic: {
       label: '通用骨架 + AI 三帧精评',
       viewHint: '该动作单摄易受器械/身体遮挡，实时仅提供骨架与辅助线，推荐练完点「AI 三帧精评」查看细节',
       isHold: false,
       defaultView: 'auto',
+      recommendedView: 'auto',
       primaryAngleLabel: '主关节角',
       checksDesc: '实时骨架辅助线 + 动作易错点清单 + AI 三帧精评'
     }
@@ -153,31 +224,50 @@
 
   // Closed-loop earphone voice dictionary: explicit fault+fix + confirmation when resolved
   const ISSUE_VOICE_MAP = {
-    knee_valgus: { fix: '膝盖内扣了，顺着脚尖方向往外顶开', resolved: '对了！膝盖已经打开对准脚尖，姿态标准' },
-    squat_lean: { fix: '上身前倾过多，挺胸抬头、收紧腹部', resolved: '很好！上身已经立稳，前倾角度标准' },
-    hinge_too_squat: { fix: '屈膝太多了，小腿立直、屁股往后推', resolved: '对了！髋铰链轨迹标准，继续保持' },
-    hinge_hyperext: { fix: '起身别往后仰腰，夹紧臀部站直就行', resolved: '很好！顶峰立直不后仰，动作标准' },
-    pushup_sag: { fix: '塌腰了，立刻收紧腹部和臀部，把髋抬平', resolved: '对了！腰髋已经抬平，核心稳住，动作标准' },
-    pushup_pike: { fix: '屁股翘高了，把髋部往下压平', resolved: '很好！身体已经拉直成平板，动作标准' },
-    ohp_leanback: { fix: '后仰借力了，收紧腹部夹臀、躯干立直', resolved: '对了！核心稳住没仰腰，推举姿态标准' },
-    ohp_wrist_stack: { fix: '小臂歪了，把手腕垂直对准手肘正上方', resolved: '很好！腕肘已经垂直对齐，继续推举' },
-    ohp_uneven_sh: { fix: '肩膀一高一低，双肩放平同步上推', resolved: '对了！双肩已经水平对称，很好' },
-    curl_elbow_swing: { fix: '大臂往前甩了，手肘夹紧贴住身体两侧', resolved: '很好！大臂已经贴稳体侧，发力很孤立' },
-    curl_body_swing: { fix: '身体在晃动借力，核心绷紧站稳别后仰', resolved: '对了！躯干已经站稳不借力，动作标准' },
-    lunge_lean: { fix: '上身往前趴了，挺胸收腹把躯干立稳', resolved: '很好！躯干已经立稳，姿态正确' },
-    lunge_valgus: { fix: '前膝往里扣了，膝盖往外对准脚尖方向', resolved: '对了！前膝已经对准脚尖，姿态标准' },
-    plank_sag: { fix: '塌腰了，收紧腹部夹紧臀部，把腰髋抬平', resolved: '对了！腰髋已经抬平，体线标准，保持住' },
-    plank_pike: { fix: '屁股翘高了，把髋部往下压平成一条直线', resolved: '很好！髋部已经放平，体线标准，保持住' },
-    rep_depth: { fix: '刚才动作幅度偏浅，下一次再做完整一点', resolved: '纠正到位！这次动作幅度完全达标' },
-    rep_tempo: { fix: '下放太快了，下一次慢一点，用两秒控制下放', resolved: '纠正到位！这次下放控制很稳' }
+    knee_valgus: { fix: '膝盖内扣了，顺着脚尖方向往外顶开', resolved: '对了！膝盖已经打开对准脚尖，姿态标准', shortFix: '膝外顶', shortResolved: '膝正' },
+    squat_lean: { fix: '上身前倾过多，挺胸抬头、收紧腹部', resolved: '很好！上身已经立稳，前倾角度标准', shortFix: '挺胸收腹', shortResolved: '躯干稳' },
+    hinge_too_squat: { fix: '屈膝太多了，小腿立直、屁股往后推', resolved: '对了！髋铰链轨迹标准，继续保持', shortFix: '屁股后推', shortResolved: '髋铰链好' },
+    hinge_hyperext: { fix: '起身别往后仰腰，夹紧臀部站直就行', resolved: '很好！顶峰立直不后仰，动作标准', shortFix: '别后仰', shortResolved: '站直好' },
+    pushup_sag: { fix: '塌腰了，立刻收紧腹部和臀部，把髋抬平', resolved: '对了！腰髋已经抬平，核心稳住，动作标准', shortFix: '收腹抬髋', shortResolved: '体线平' },
+    pushup_pike: { fix: '屁股翘高了，把髋部往下压平', resolved: '很好！身体已经拉直成平板，动作标准', shortFix: '压低屁股', shortResolved: '体线平' },
+    ohp_leanback: { fix: '后仰借力了，收紧腹部夹臀、躯干立直', resolved: '对了！核心稳住没仰腰，推举姿态标准', shortFix: '收腹别仰', shortResolved: '核心稳' },
+    ohp_wrist_stack: { fix: '小臂歪了，把手腕垂直对准手肘正上方', resolved: '很好！腕肘已经垂直对齐，继续推举', shortFix: '腕肘对齐', shortResolved: '对齐好' },
+    ohp_uneven_sh: { fix: '肩膀一高一低，双肩放平同步上推', resolved: '对了！双肩已经水平对称，很好', shortFix: '双肩放平', shortResolved: '肩平' },
+    curl_elbow_swing: { fix: '大臂往前甩了，手肘夹紧贴住身体两侧', resolved: '很好！大臂已经贴稳体侧，发力很孤立', shortFix: '夹紧手肘', shortResolved: '肘稳' },
+    curl_body_swing: { fix: '身体在晃动借力，核心绷紧站稳别后仰', resolved: '对了！躯干已经站稳不借力，动作标准', shortFix: '别晃身体', shortResolved: '站稳好' },
+    lunge_lean: { fix: '上身往前趴了，挺胸收腹把躯干立稳', resolved: '很好！躯干已经立稳，姿态正确', shortFix: '挺胸立稳', shortResolved: '躯干稳' },
+    lunge_valgus: { fix: '前膝往里扣了，膝盖往外对准脚尖方向', resolved: '对了！前膝已经对准脚尖，姿态标准', shortFix: '前膝外顶', shortResolved: '膝正' },
+    plank_sag: { fix: '塌腰了，收紧腹部夹紧臀部，把腰髋抬平', resolved: '对了！腰髋已经抬平，体线标准，保持住', shortFix: '收腹抬髋', shortResolved: '体线平' },
+    plank_pike: { fix: '屁股翘高了，把髋部往下压平成一条直线', resolved: '很好！髋部已经放平，体线标准，保持住', shortFix: '压低屁股', shortResolved: '体线平' },
+    row_shrug: { fix: '耸肩代偿了，把肩膀往下沉远离耳朵，用背阔肌往后拉', resolved: '对了！肩膀已下沉，背部发力更集中', shortFix: '沉肩后拉', shortResolved: '沉肩好' },
+    row_swing: { fix: '身体后仰借力了，收紧核心稳住躯干再拉', resolved: '很好！躯干稳住不后仰，发力干净', shortFix: '别后仰借力', shortResolved: '躯干稳' },
+    glute_hyperext: { fix: '顶峰腰椎反弓了，收紧腹部肋骨下沉，夹臀推平即止', resolved: '对了！髋部推平不反弓，臀部收紧很好', shortFix: '别顶腰反弓', shortResolved: '臀顶平' },
+    glute_foot_close: { fix: '脚跟离臀部太近，往前挪半脚掌让小腿接近垂直', resolved: '很好！脚距更合理，臀部主导发力', shortFix: '脚往前挪', shortResolved: '脚距好' },
+    lat_shrug: { fix: '耸肩借力了，双肩主动下沉再向两侧平举', resolved: '对了！双肩已下沉，侧束孤立很好', shortFix: '沉肩侧举', shortResolved: '沉肩好' },
+    lat_wrist_high: { fix: '手腕高于手肘了，让肘部领起带动哑铃外展', resolved: '很好！肘部领起姿态标准', shortFix: '手肘领起', shortResolved: '肘领好' },
+    lat_over_raise: { fix: '抬得过高超过肩了，举到与肩同高控制下放', resolved: '对了！高度控制在肩平，张力更稳', shortFix: '别过肩高', shortResolved: '高度好' },
+    bench_wrist_drift: { fix: '小臂没垂直地面，把手腕垂直对准手肘上方再推', resolved: '很好！腕肘垂直对齐，推举传导稳定', shortFix: '腕肘垂直', shortResolved: '对齐好' },
+    bench_elbow_flare: { fix: '大臂过度外展易伤肩，手肘稍微内收约四十五度到六十度', resolved: '对了！肘角已收稳护肩，胸肌发力更顺', shortFix: '手肘微收', shortResolved: '肘角稳' },
+    rep_depth: { fix: '刚才动作幅度偏浅，下一次再做完整一点', resolved: '纠正到位！这次动作幅度完全达标', shortFix: '幅度再深', shortResolved: '幅度好' },
+    rep_tempo: { fix: '下放太快了，下一次慢一点，用两秒控制下放', resolved: '纠正到位！这次下放控制很稳', shortFix: '慢点下放', shortResolved: '节奏稳' }
   };
 
-  function getIssueFixVoice(code, fallback) {
-    return (ISSUE_VOICE_MAP[code] && ISSUE_VOICE_MAP[code].fix) || fallback || '';
+  function getIssueFixVoice(code, fallback, style) {
+    const entry = ISSUE_VOICE_MAP[code];
+    if (entry) {
+      if (style === 'concise' && entry.shortFix) return entry.shortFix;
+      return entry.fix;
+    }
+    return fallback || '';
   }
 
-  function getIssueResolvedVoice(code) {
-    return (ISSUE_VOICE_MAP[code] && ISSUE_VOICE_MAP[code].resolved) || '对了！动作已经纠正标准，继续保持';
+  function getIssueResolvedVoice(code, style) {
+    const entry = ISSUE_VOICE_MAP[code];
+    if (entry) {
+      if (style === 'concise' && entry.shortResolved) return entry.shortResolved;
+      return entry.resolved;
+    }
+    return style === 'concise' ? '已纠正' : '对了！动作已经纠正标准，继续保持';
   }
 
   function round1(v) { return Math.round((Number(v) || 0) * 10) / 10; }
@@ -195,6 +285,8 @@
     if (pat === 'squat' && (!exObj || exObj.equipment !== 'machine')) return 'squat';
     if (pat === 'lunge') return 'lunge';
     if (pat === 'hinge' && /deadlift|rdl|硬拉|挺身/i.test(id + ' ' + ((exObj && exObj.name) || ''))) return 'hinge';
+    if ((!exObj || exObj.muscle !== 'warmup') && /glute_bridge|hip_thrust|臀桥|臀推/i.test(id + ' ' + ((exObj && exObj.name) || ''))) return 'glute';
+    if (/lateral_raise|侧平举/i.test(id + ' ' + ((exObj && exObj.name) || ''))) return 'lat_raise';
     return 'generic';
   }
 
@@ -467,6 +559,97 @@
           issues.push(makeIssue('plank_pike', 'warn', getIssueFixVoice('plank_pike'), '臀部抬高（体线 ' + bodyLine + '°），身体压平成平板', [LM.L_HIP, LM.R_HIP]));
         }
       }
+    } else if (profile === 'row') {
+      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      primaryAngle = elbowAng;
+      metrics.elbowAngle = elbowAng;
+      metrics.torsoTilt = torsoTilt;
+      if (torsoTilt !== null) { secondaryLabel = '躯干倾角'; secondaryVal = torsoTilt + '°'; }
+      if (!visOk(s.sh) || !visOk(s.el) || !visOk(s.wr)) valid = false;
+
+      const torsoLen = (s.sh && s.hip) ? Math.hypot(s.sh.x - s.hip.x, s.sh.y - s.hip.y) : 0;
+      const ear = s.side === 'L' ? lms[LM.L_EAR] : lms[LM.R_EAR];
+      const shW = (lSh && rSh) ? Math.max(0.08, Math.abs(lSh.x - rSh.x)) : 0.1;
+      const frontUneven = view === 'front' && visOk(lSh) && visOk(rSh) && (Math.abs(lSh.y - rSh.y) / shW) > 0.16;
+      const earShrug = visOk(ear, 0.5) && visOk(s.sh, 0.5) && torsoLen > 0.05 && (s.sh.y >= ear.y - 0.02) && (Math.hypot(ear.x - s.sh.x, ear.y - s.sh.y) / torsoLen) < 0.22;
+      if (frontUneven || earShrug) {
+        issues.push(makeIssue('row_shrug', 'warn', getIssueFixVoice('row_shrug'), '耸肩代偿，沉肩用背阔肌带动肘部后拉', [LM.L_SH, LM.R_SH]));
+      }
+      if (elbowAng !== null && elbowAng < 135 && torsoTilt !== null && torsoTilt > 24 && s.sh && s.hip) {
+        const fwdX = (s.kn && visOk(s.kn, 0.3) && Math.abs(s.kn.x - s.hip.x) >= 0.01)
+          ? (s.kn.x - s.hip.x)
+          : ((s.foot && s.an && visOk(s.foot, 0.3) && Math.abs(s.foot.x - s.an.x) >= 0.01) ? (s.foot.x - s.an.x) : 0);
+        if (fwdX !== 0 && (s.sh.x - s.hip.x) * fwdX < 0) {
+          issues.push(makeIssue('row_swing', 'danger', getIssueFixVoice('row_swing'), '身体后仰借力（' + torsoTilt + '°），收紧核心稳住躯干', [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP]));
+        }
+      }
+    } else if (profile === 'glute') {
+      const hipAng = calcAngleDeg(s.sh, s.hip, s.kn);
+      const kneeAng = calcAngleDeg(s.hip, s.kn, s.an);
+      primaryAngle = hipAng;
+      metrics.hipAngle = hipAng;
+      metrics.kneeAngle = kneeAng;
+      if (kneeAng !== null) { secondaryLabel = '膝角'; secondaryVal = kneeAng + '°'; }
+      if (!visOk(s.sh) || !visOk(s.hip) || !visOk(s.kn)) valid = false;
+
+      if (hipAng !== null && hipAng < 166 && s.sh && s.hip && s.kn && Math.abs(s.kn.x - s.sh.x) > 1e-4) {
+        const t = clamp((s.hip.x - s.sh.x) / (s.kn.x - s.sh.x), 0, 1);
+        const expectedY = s.sh.y + (s.kn.y - s.sh.y) * t;
+        if (s.hip.y < expectedY - 0.025) {
+          issues.push(makeIssue('glute_hyperext', 'danger', getIssueFixVoice('glute_hyperext'), '顶峰腰椎反弓（髋角 ' + hipAng + '°），肋骨下沉推平即止', [LM.L_HIP, LM.R_HIP, LM.L_SH, LM.R_SH]));
+        }
+      }
+      if (kneeAng !== null && kneeAng < 65 && visOk(s.an, 0.35)) {
+        issues.push(makeIssue('glute_foot_close', 'warn', getIssueFixVoice('glute_foot_close'), '脚跟离臀太近（膝角 ' + kneeAng + '°），往前挪半脚掌', [LM.L_KN, LM.R_KN, LM.L_AN, LM.R_AN]));
+      }
+    } else if (profile === 'lat_raise') {
+      const lAbd = visOk(lHip) && visOk(lSh) && visOk(lEl) ? calcAngleDeg(lHip, lSh, lEl) : null;
+      const rAbd = visOk(rHip) && visOk(rSh) && visOk(rEl) ? calcAngleDeg(rHip, rSh, rEl) : null;
+      const abdAng = (lAbd !== null && rAbd !== null) ? round1((lAbd + rAbd) / 2) : (lAbd !== null ? lAbd : rAbd);
+      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
+      primaryAngle = abdAng;
+      metrics.abductionAngle = abdAng;
+      metrics.elbowAngle = elbowAng;
+      if (elbowAng !== null) { secondaryLabel = '肘角'; secondaryVal = elbowAng + '°'; }
+      if (abdAng === null) valid = false;
+
+      if (abdAng !== null && abdAng > 112) {
+        issues.push(makeIssue('lat_over_raise', 'warn', getIssueFixVoice('lat_over_raise'), '举得过高超过肩高（' + abdAng + '°），控制到与肩同高', [LM.L_SH, LM.R_SH, LM.L_EL, LM.R_EL]));
+      }
+      const shW = (lSh && rSh) ? Math.max(0.08, Math.abs(lSh.x - rSh.x)) : 0.1;
+      const torsoLen = (s.sh && s.hip) ? Math.hypot(s.sh.x - s.hip.x, s.sh.y - s.hip.y) : 0;
+      const ear = s.side === 'L' ? lms[LM.L_EAR] : lms[LM.R_EAR];
+      const frontUneven = view === 'front' && visOk(lSh) && visOk(rSh) && (Math.abs(lSh.y - rSh.y) / shW) > 0.14;
+      const earShrug = visOk(ear, 0.5) && visOk(s.sh, 0.5) && torsoLen > 0.05 && (s.sh.y >= ear.y - 0.02) && (Math.hypot(ear.x - s.sh.x, ear.y - s.sh.y) / torsoLen) < 0.22;
+      if (frontUneven || earShrug) {
+        issues.push(makeIssue('lat_shrug', 'warn', getIssueFixVoice('lat_shrug'), '耸肩借力，主动沉肩再向两侧平举', [LM.L_SH, LM.R_SH]));
+      }
+      if (abdAng !== null && abdAng > 45) {
+        const lBad = visOk(lWr) && visOk(lEl) && visOk(lSh) && (lEl.y - lWr.y) > Math.max(0.03, Math.hypot(lSh.x - lEl.x, lSh.y - lEl.y) * 0.22);
+        const rBad = visOk(rWr) && visOk(rEl) && visOk(rSh) && (rEl.y - rWr.y) > Math.max(0.03, Math.hypot(rSh.x - rEl.x, rSh.y - rEl.y) * 0.22);
+        if (lBad || rBad) {
+          issues.push(makeIssue('lat_wrist_high', 'warn', getIssueFixVoice('lat_wrist_high'), '手腕高于手肘，用肘部领起带动外展', [LM.L_EL, LM.L_WR, LM.R_EL, LM.R_WR]));
+        }
+      }
+    } else if (profile === 'bench') {
+      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
+      const abdAng = visOk(s.hip) && visOk(s.sh) && visOk(s.el) ? calcAngleDeg(s.hip, s.sh, s.el) : null;
+      primaryAngle = elbowAng;
+      metrics.elbowAngle = elbowAng;
+      metrics.shoulderAbduction = abdAng;
+      if (abdAng !== null) { secondaryLabel = '肩外展'; secondaryVal = abdAng + '°'; }
+      if (!visOk(s.sh) || !visOk(s.el) || !visOk(s.wr)) valid = false;
+
+      if (s.wr && s.el && visOk(s.wr) && visOk(s.el)) {
+        const forearmLen = Math.hypot(s.wr.x - s.el.x, s.wr.y - s.el.y);
+        if (forearmLen > 0.03 && Math.abs(s.wr.x - s.el.x) / forearmLen > 0.42) {
+          issues.push(makeIssue('bench_wrist_drift', 'warn', getIssueFixVoice('bench_wrist_drift'), '腕肘未垂直对齐，调整小臂垂直地面再推', [LM.L_EL, LM.L_WR, LM.R_EL, LM.R_WR]));
+        }
+      }
+      if (elbowAng !== null && elbowAng < 145 && abdAng !== null && abdAng > 82) {
+        issues.push(makeIssue('bench_elbow_flare', 'danger', getIssueFixVoice('bench_elbow_flare'), '大臂过度外展（' + abdAng + '°）！手肘内收至约 45°–60°', [LM.L_SH, LM.R_SH, LM.L_EL, LM.R_EL]));
+      }
     } else {
       // Generic skeleton overlay
       const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
@@ -520,6 +703,7 @@
       repMinScore: 100,
       issueCounts: {},
       totalFrames: 0,
+      dangerFrames: 0,
       scoreSum: 0,
       holdValidSec: 0,
       holdTotalSec: 0,
@@ -535,13 +719,17 @@
 
   function getThresholds(profile) {
     switch (profile) {
-      case 'squat':  return { top: 152, startDesc: 145, bottom: 112, depthGood: 98, depthWarn: '蹲深一点，大腿接近水平', minEcc: 1.0 };
-      case 'hinge':  return { top: 155, startDesc: 148, bottom: 122, depthGood: 108, depthWarn: '再屈髋下放一点', minEcc: 1.1 };
-      case 'pushup': return { top: 150, startDesc: 140, bottom: 112, depthGood: 98, depthWarn: '胸口再沉低一点', minEcc: 0.9 };
-      case 'ohp':    return { rack: 105, startAsc: 112, peak: 140, lockoutGood: 156, depthWarn: '顶峰再推直一点', inverted: true, minEcc: 0.7 };
-      case 'curl':   return { top: 142, startDesc: 130, bottom: 62,  depthGood: 56, depthWarn: '顶峰再向上收紧一点', eccOnAsc: true, minEcc: 0.7 };
-      case 'lunge':  return { top: 150, startDesc: 142, bottom: 112, depthGood: 98, depthWarn: '前腿再蹲深一点', minEcc: 0.9 };
-      default:       return null;
+      case 'squat':     return { top: 152, startDesc: 145, bottom: 112, depthGood: 98,  depthWarn: '蹲深一点，大腿接近水平', minEcc: 1.0 };
+      case 'hinge':     return { top: 155, startDesc: 148, bottom: 122, depthGood: 108, depthWarn: '再屈髋下放一点', minEcc: 1.1 };
+      case 'pushup':    return { top: 150, startDesc: 140, bottom: 112, depthGood: 98,  depthWarn: '胸口再沉低一点', minEcc: 0.9 };
+      case 'ohp':       return { rack: 105, startAsc: 112, peak: 140, lockoutGood: 156, depthWarn: '顶峰再推直一点', inverted: true, minEcc: 0.7 };
+      case 'curl':      return { top: 142, startDesc: 130, bottom: 62,  depthGood: 56,  depthWarn: '顶峰再向上收紧一点', eccOnAsc: true, minEcc: 0.7 };
+      case 'lunge':     return { top: 150, startDesc: 142, bottom: 112, depthGood: 98,  depthWarn: '前腿再蹲深一点', minEcc: 0.9 };
+      case 'row':       return { top: 150, startDesc: 138, bottom: 92,  depthGood: 84,  depthWarn: '肘部再往后拉过躯干', eccOnAsc: true, minEcc: 0.7 };
+      case 'glute':     return { rack: 132, startAsc: 138, peak: 162, lockoutGood: 168, depthWarn: '顶峰把髋再推平一点', inverted: true, minEcc: 0.7 };
+      case 'lat_raise': return { rack: 28,  startAsc: 36,  peak: 78,  lockoutGood: 82,  depthWarn: '双臂再抬至接近肩高', inverted: true, minEcc: 0.8 };
+      case 'bench':     return { top: 154, startDesc: 145, bottom: 100, depthGood: 88,  depthWarn: '下放控制靠近胸口再推', minEcc: 0.9 };
+      default:          return null;
     }
   }
 
@@ -554,6 +742,9 @@
     tracker.scoreSum += evalRes.score;
     tracker.lastEvent = null;
 
+    if (evalRes.issues.some(function (it) { return it.severity === 'danger'; })) {
+      tracker.dangerFrames += 1;
+    }
     evalRes.issues.forEach(function (it) {
       tracker.issueCounts[it.code] = tracker.issueCounts[it.code] || { code: it.code, text: it.text, voice: it.voice, severity: it.severity, count: 0 };
       tracker.issueCounts[it.code].count += 1;
@@ -738,7 +929,7 @@
   }
 
   function summarizeTracker(tracker) {
-    if (!tracker) return { reps: 0, avgScore: 0, totalFrames: 0, topIssues: [], holdValidSec: 0, holdTotalSec: 0, repLog: [] };
+    if (!tracker) return { reps: 0, avgScore: 0, totalFrames: 0, dangerFrames: 0, topIssues: [], holdValidSec: 0, holdTotalSec: 0, repLog: [] };
     const avgScore = tracker.totalFrames > 0 ? Math.round(tracker.scoreSum / tracker.totalFrames) : 0;
     const topIssues = Object.keys(tracker.issueCounts).map(function (k) { return tracker.issueCounts[k]; })
       .sort(function (a, b) { return b.count - a.count; })
@@ -749,11 +940,242 @@
       reps: tracker.reps,
       avgScore: avgScore,
       totalFrames: tracker.totalFrames,
+      dangerFrames: tracker.dangerFrames || 0,
       holdValidSec: Math.round(tracker.holdValidSec),
       holdTotalSec: Math.round(tracker.holdTotalSec),
       topIssues: topIssues,
       repLog: tracker.repLog.slice(-12)
     };
+  }
+
+  // Body-part-specific framing diagnosis & camera-angle mismatch detection (P0-2)
+  function diagnoseFraming(profile, lms, preferredView, aspect) {
+    const meta = PROFILE_META[profile] || PROFILE_META.generic;
+    const recView = meta.recommendedView || meta.defaultView || 'auto';
+    if (!Array.isArray(lms) || lms.length < 29) {
+      return {
+        ok: false,
+        code: 'no_body',
+        text: '未检测到人体，请走到镜头中央',
+        banner: '⚠️ 未检测到人体，请走到镜头中央',
+        viewMismatch: false,
+        detectedView: 'side',
+        recommendedView: recView
+      };
+    }
+    const scaledLms = scaleLandmarksForAspect(lms, aspect);
+    const lowerBody = (profile === 'squat' || profile === 'hinge' || profile === 'lunge' || profile === 'pushup' || profile === 'plank' || profile === 'glute');
+    const nose = lms[LM.NOSE];
+    const lSh = lms[LM.L_SH], rSh = lms[LM.R_SH];
+    const lEl = lms[LM.L_EL], rEl = lms[LM.R_EL];
+    const lWr = lms[LM.L_WR], rWr = lms[LM.R_WR];
+    const lHip = lms[LM.L_HIP], rHip = lms[LM.R_HIP];
+    const lKn = lms[LM.L_KN], rKn = lms[LM.R_KN];
+    const lAn = lms[LM.L_AN], rAn = lms[LM.R_AN];
+    const s = pickBestSide(lms);
+
+    const lowClip = (visOk(lAn, 0.35) && lAn.y > 0.96) ||
+      (visOk(rAn, 0.35) && rAn.y > 0.96) ||
+      (lowerBody && !visOk(lAn, 0.35) && !visOk(rAn, 0.35) && ((visOk(lKn, 0.4) && lKn.y > 0.85) || (visOk(rKn, 0.4) && rKn.y > 0.85)));
+    if (lowClip) {
+      return {
+        ok: false, code: 'clip_low',
+        text: '脚踝或膝盖被裁切，请把手机略微下压或往后退半步',
+        banner: '⚠️ 脚踝/膝盖出框，请下压手机或退后半步',
+        viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+      };
+    }
+
+    const highClip = (visOk(nose, 0.4) && nose.y < 0.04) ||
+      ((profile === 'ohp' || profile === 'lat_raise') && ((visOk(lWr, 0.4) && lWr.y < 0.04) || (visOk(rWr, 0.4) && rWr.y < 0.04)));
+    if (highClip) {
+      return {
+        ok: false, code: 'clip_high',
+        text: '头顶或手腕顶出画面上沿，请将手机略微后移或仰拍',
+        banner: '⚠️ 头顶/手腕出框，请后移手机或略仰拍',
+        viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+      };
+    }
+
+    const edgePts = lowerBody ? [s.sh, s.hip, s.an] : [s.sh, s.hip];
+    const sideClip = edgePts.some(function (pt) { return visOk(pt, 0.35) && (pt.x < 0.03 || pt.x > 0.97); });
+    if (sideClip) {
+      return {
+        ok: false, code: 'clip_side',
+        text: '身体靠近画面边缘，请往画面中间站一点',
+        banner: '⚠️ 身体靠边，请往画面中央站一点',
+        viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+      };
+    }
+
+    if (lowerBody) {
+      const hasLeftLower = visOk(lHip, 0.35) && visOk(lKn, 0.35) && visOk(lAn, 0.35);
+      const hasRightLower = visOk(rHip, 0.35) && visOk(rKn, 0.35) && visOk(rAn, 0.35);
+      if (!hasLeftLower && !hasRightLower) {
+        return {
+          ok: false, code: 'missing_lower',
+          text: '下半身未完全入镜，请往后退一步露出髋膝踝',
+          banner: '⚠️ 下半身未入镜，请退后露出髋膝踝',
+          viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+        };
+      }
+    } else {
+      const hasLeftUpper = visOk(lSh, 0.35) && visOk(lEl, 0.35);
+      const hasRightUpper = visOk(rSh, 0.35) && visOk(rEl, 0.35);
+      if (!hasLeftUpper && !hasRightUpper) {
+        return {
+          ok: false, code: 'missing_upper',
+          text: '上半身未完全入镜，请确保肩肘腕在画面内',
+          banner: '⚠️ 上半身未入镜，请露出肩肘腕',
+          viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+        };
+      }
+    }
+
+    const detView = detectViewMode(scaledLms, (preferredView === 'front' || preferredView === 'side') ? preferredView : 'auto');
+    const viewMismatch = Boolean(preferredView !== 'front' && preferredView !== 'side' && recView !== 'auto' && detView !== recView);
+    if (viewMismatch) {
+      const recLabel = recView === 'side' ? '侧面' : '正面';
+      const detLabel = detView === 'side' ? '侧面' : '正面';
+      return {
+        ok: true,
+        code: 'view_mismatch',
+        text: '当前是' + detLabel + '机位，这个动作建议切到' + recLabel + '拍摄，识别更准确',
+        banner: '💡 建议改为' + recLabel + '拍摄，识别更准确',
+        viewMismatch: true,
+        detectedView: detView,
+        recommendedView: recView
+      };
+    }
+
+    return {
+      ok: true,
+      code: 'ok',
+      text: '',
+      banner: '机位正常',
+      viewMismatch: false,
+      detectedView: detView,
+      recommendedView: recView
+    };
+  }
+
+  // Hands-free auto-finish detector (P0-1)
+  function createAutoFinishState() {
+    return {
+      hasWorked: false,
+      lastActivityMs: -1,
+      lastAngle: null,
+      outSinceMs: -1,
+      lastRepCount: 0
+    };
+  }
+
+  function evaluateAutoFinish(af, input, nowMs) {
+    if (!af || !input || !input.enabled) return { trigger: false, reason: '' };
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    const reps = Number(input.reps) || 0;
+    const holdSec = Number(input.holdTotalSec) || 0;
+    const inMotion = Boolean(input.phase && input.phase !== 'ready');
+
+    if (!af.hasWorked) {
+      if ((input.isHold && holdSec >= 5) || (!input.isHold && reps >= 1)) {
+        af.hasWorked = true;
+        af.lastActivityMs = t;
+      } else {
+        if (typeof input.angle === 'number') af.lastAngle = input.angle;
+        af.lastRepCount = reps;
+        return { trigger: false, reason: '' };
+      }
+    }
+
+    if (!input.detected || !input.valid) {
+      if (af.outSinceMs < 0) af.outSinceMs = t;
+      if (t - af.outSinceMs >= 4500) return { trigger: true, reason: 'out_of_frame' };
+      return { trigger: false, reason: '' };
+    }
+
+    af.outSinceMs = -1;
+    if (input.isHold) {
+      af.lastActivityMs = t;
+      return { trigger: false, reason: '' };
+    }
+
+    const angMoved = typeof input.angle === 'number' && typeof af.lastAngle === 'number' && Math.abs(input.angle - af.lastAngle) >= 10;
+    if (af.lastAngle === null && typeof input.angle === 'number') af.lastAngle = input.angle;
+    if (reps > af.lastRepCount || inMotion || angMoved) {
+      af.lastActivityMs = t;
+      af.lastRepCount = reps;
+      if (typeof input.angle === 'number') af.lastAngle = input.angle;
+      return { trigger: false, reason: '' };
+    }
+
+    if (af.lastActivityMs >= 0 && t - af.lastActivityMs >= 6500 && !inMotion) {
+      return { trigger: true, reason: 'idle' };
+    }
+    return { trigger: false, reason: '' };
+  }
+
+  // Real-time eccentric Tempo Voice Coach (P1-6)
+  function createTempoCoach() {
+    return {
+      lastPhase: 'ready',
+      phaseStartMs: -1,
+      lastCueIdx: -1,
+      lastSpokenAt: -1
+    };
+  }
+
+  function stepTempoCoach(tc, input, nowMs) {
+    if (!tc || !input || !input.valid || input.isHold) return null;
+    const mode = input.tempoMode;
+    if (mode !== '201' && mode !== '311') return null;
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    const phase = input.phase || 'ready';
+    if (phase === 'ready') {
+      tc.lastPhase = 'ready';
+      tc.phaseStartMs = -1;
+      tc.lastCueIdx = -1;
+      return null;
+    }
+
+    const eccPhase = input.eccOnAsc ? 'asc' : 'desc';
+    const conPhase = input.eccOnAsc ? 'desc' : 'asc';
+    const stage = phase === eccPhase ? 'ecc' : (phase === 'bottom' ? 'pause' : (phase === conPhase ? 'con' : ''));
+    if (!stage) return null;
+
+    if (stage !== tc.lastPhase) {
+      tc.lastPhase = stage;
+      tc.phaseStartMs = t;
+      tc.lastCueIdx = -1;
+    }
+    if (tc.lastSpokenAt >= 0 && t - tc.lastSpokenAt < 650) return null;
+
+    const elMs = t - tc.phaseStartMs;
+    const is311 = mode === '311';
+    if (stage === 'ecc') {
+      const beats = is311
+        ? [{ at: 0, text: '慢下' }, { at: 950, text: '二' }, { at: 1900, text: '一' }]
+        : [{ at: 0, text: '慢下' }, { at: 950, text: '二' }];
+      for (let i = beats.length - 1; i >= 0; i--) {
+        if (elMs >= beats[i].at && i > tc.lastCueIdx) {
+          tc.lastCueIdx = i;
+          tc.lastSpokenAt = t;
+          return { kind: 'tempo', text: beats[i].text, earcon: 'tick' };
+        }
+      }
+      return null;
+    }
+    if (stage === 'pause' && is311 && tc.lastCueIdx < 0 && elMs >= 0) {
+      tc.lastCueIdx = 0;
+      tc.lastSpokenAt = t;
+      return { kind: 'tempo', text: '停', earcon: 'tick' };
+    }
+    if (stage === 'con' && tc.lastCueIdx < 0 && elMs >= 0) {
+      tc.lastCueIdx = 0;
+      tc.lastSpokenAt = t;
+      return { kind: 'tempo', text: '起', earcon: 'start' };
+    }
+    return null;
   }
 
   // ==================================================================
@@ -765,7 +1187,11 @@
     pushup: '刚才没落到底，下一次胸口再沉低一点',
     ohp: '刚才顶峰没推直，下一次把双臂完全向上锁定',
     curl: '顶峰没收紧，下一次再多弯一点挤压二头',
-    lunge: '刚才蹲得偏浅，下一次前腿再往下沉深一点'
+    lunge: '刚才蹲得偏浅，下一次前腿再往下沉深一点',
+    row: '拉得不够深，下一次把肘部往后拉过躯干夹紧背阔',
+    glute: '顶峰没夹紧，下一次把髋部再往顶上推平',
+    lat_raise: '抬得偏低，下一次双臂侧平举至接近肩高',
+    bench: '下放偏浅，下一次控制杠铃哑铃靠近胸口再推'
   };
 
   function estSpeechEnd(t, txt) {
@@ -778,6 +1204,8 @@
       inFrameSinceMs: -1,
       outOfFrameSinceMs: -1,
       lastOutOfFrameSpokenAt: -1,
+      viewMismatchSinceMs: -1,
+      lastViewMismatchSpokenAt: -1,
       candCode: '',
       candFrames: 0,
       candSinceMs: -1,
@@ -800,10 +1228,13 @@
     if (!vc || !input) return null;
     const t = typeof nowMs === 'number' ? nowMs : Date.now();
     const profile = input.profile || 'generic';
+    const style = input.voiceStyle === 'concise' ? 'concise' : 'detailed';
+    const fHint = input.framingHint;
 
     // A. Not detected or invalid frame
     if (!input.detected || !input.valid) {
       vc.inFrameSinceMs = -1;
+      vc.viewMismatchSinceMs = -1;
       vc.candCode = '';
       vc.candFrames = 0;
       vc.clearSinceMs = -1;
@@ -816,12 +1247,15 @@
         vc.lastOutOfFrameSpokenAt = t;
         vc.lastSpokenAt = t;
         vc.lastSpokenPriority = 1;
-        const txt = '画面未拍全身体，请往后退半步调整机位';
+        const hasDiag = Boolean(fHint && !fHint.ok && fHint.text);
+        const txt = hasDiag ? fHint.text : '画面未拍全身体，请往后退半步调整机位';
+        const bTxt = hasDiag ? (fHint.banner || ('⚠️ ' + txt)) : '⚠️ 未拍全身体，请退后半步调整机位';
+        const fCode = (hasDiag && fHint.code) ? fHint.code : 'out_of_frame';
         vc.lastSpokenEndEstMs = estSpeechEnd(t, txt);
         return {
-          kind: 'status', priority: 1, code: 'out_of_frame',
+          kind: 'status', priority: 1, code: fCode,
           text: txt,
-          bannerText: '⚠️ 未拍全身体，请退后半步调整机位',
+          bannerText: bTxt,
           bannerLevel: 'warn'
         };
       }
@@ -837,7 +1271,7 @@
       vc.lastSpokenPriority = 1;
       const lockTxt = profile === 'generic'
         ? '已锁定画面，当前为通用骨架模式，练完可点AI三帧精评'
-        : '已锁定全身，可以开始动作';
+        : (style === 'concise' ? '已锁定，开始' : '已锁定全身，可以开始动作');
       vc.lastSpokenEndEstMs = estSpeechEnd(t, lockTxt);
       vc.confirmBannerText = '✅ ' + lockTxt;
       vc.stickyBannerLevel = 'ok';
@@ -848,6 +1282,30 @@
         bannerText: '✅ ' + lockTxt,
         bannerLevel: 'ok'
       };
+    }
+
+    // B2. Camera angle mismatch hint (after body locked, >=2.2s persistent, 20s cooldown)
+    if (vc.bodyLocked && fHint && fHint.ok && fHint.viewMismatch && !(input.repEv && input.repEv.rep) && !(Array.isArray(input.issues) && input.issues.length > 0)) {
+      if (vc.viewMismatchSinceMs < 0) vc.viewMismatchSinceMs = t;
+      if (t - vc.viewMismatchSinceMs >= 2200 && t >= vc.lastSpokenEndEstMs && (vc.lastViewMismatchSpokenAt < 0 || t - vc.lastViewMismatchSpokenAt >= 20000)) {
+        vc.lastViewMismatchSpokenAt = t;
+        vc.lastSpokenAt = t;
+        vc.lastSpokenPriority = 1;
+        const vTxt = fHint.text || '建议调整拍摄角度，识别会更准确';
+        const vBanner = fHint.banner || ('💡 ' + vTxt);
+        vc.lastSpokenEndEstMs = estSpeechEnd(t, vTxt);
+        vc.confirmBannerText = vBanner;
+        vc.stickyBannerLevel = 'warn';
+        vc.confirmBannerUntilMs = t + 2400;
+        return {
+          kind: 'status', priority: 1, code: 'view_mismatch',
+          text: vTxt,
+          bannerText: vBanner,
+          bannerLevel: 'warn'
+        };
+      }
+    } else {
+      vc.viewMismatchSinceMs = -1;
     }
 
     // C. Rep completed (highest priority so rep feedback is never swallowed)
@@ -866,11 +1324,13 @@
         vc.pendingRepFault = { code: faultCode, repNum: rep.num };
         let fixVoice = '';
         if (cue && cue.code === 'rep_depth') {
-          fixVoice = DEPTH_FIX_BY_PROFILE[profile] || cue.voice || getIssueFixVoice('rep_depth');
+          fixVoice = style === 'concise'
+            ? getIssueFixVoice('rep_depth', DEPTH_FIX_BY_PROFILE[profile], 'concise')
+            : (DEPTH_FIX_BY_PROFILE[profile] || cue.voice || getIssueFixVoice('rep_depth', '', style));
         } else if (cue && cue.voice) {
-          fixVoice = getIssueFixVoice(cue.code, cue.voice);
+          fixVoice = getIssueFixVoice(cue.code, cue.voice, style);
         } else {
-          fixVoice = getIssueFixVoice(faultCode, rep.issues[0]);
+          fixVoice = getIssueFixVoice(faultCode, rep.issues[0], style);
         }
         const isNewRepEndCue = Boolean(cue && (cue.code === 'rep_depth' || cue.code === 'rep_tempo'));
         const lastSame = vc.spokenByCode[faultCode];
@@ -896,9 +1356,11 @@
       if (vc.pendingRepFault) {
         const fixedCode = vc.pendingRepFault.code;
         vc.pendingRepFault = null;
-        const resolved = getIssueResolvedVoice(fixedCode);
+        const resolved = getIssueResolvedVoice(fixedCode, style);
         const cleanRes = resolved.replace(/，?(继续保持|保持住)$/, '');
-        const msg = '第 ' + rep.num + ' 次纠正成功！' + cleanRes + '，继续保持';
+        const msg = style === 'concise'
+          ? ('第 ' + rep.num + ' 次，' + cleanRes)
+          : ('第 ' + rep.num + ' 次纠正成功！' + cleanRes + '，继续保持');
         vc.lastSpokenAt = t;
         vc.lastSpokenPriority = 3;
         vc.lastSpokenEndEstMs = estSpeechEnd(t, msg);
@@ -913,7 +1375,7 @@
         };
       }
 
-      const okMsg = '第 ' + rep.num + ' 次，动作标准';
+      const okMsg = style === 'concise' ? ('第 ' + rep.num + ' 次，好') : ('第 ' + rep.num + ' 次，动作标准');
       vc.lastSpokenAt = t;
       vc.lastSpokenPriority = 2;
       vc.lastSpokenEndEstMs = estSpeechEnd(t, okMsg);
@@ -947,7 +1409,7 @@
         const globalGap = prio >= 3 ? 1600 : VOICE_GLOBAL_COOLDOWN_MS;
         const waitSpeechEnd = prio < 3 ? (t >= vc.lastSpokenEndEstMs) : true;
         if (waitSpeechEnd && (vc.lastSpokenAt < 0 || t - vc.lastSpokenAt >= globalGap) && (lastCodeAt === undefined || t - lastCodeAt >= VOICE_ISSUE_COOLDOWN_MS)) {
-          const fixText = getIssueFixVoice(top.code, top.voice || top.text);
+          const fixText = getIssueFixVoice(top.code, top.voice || top.text, style);
           vc.activeFault = { code: top.code, severity: top.severity, spokenAt: t };
           vc.lastSpokenAt = t;
           vc.lastSpokenPriority = prio;
@@ -974,7 +1436,7 @@
         vc.activeFault = null;
         vc.clearSinceMs = -1;
         if (vc.pendingRepFault && vc.pendingRepFault.code === fixedCode) vc.pendingRepFault = null;
-        const resolved = getIssueResolvedVoice(fixedCode);
+        const resolved = getIssueResolvedVoice(fixedCode, style);
         vc.lastSpokenAt = t;
         vc.lastSpokenPriority = 3;
         vc.lastSpokenEndEstMs = estSpeechEnd(t, resolved);
@@ -998,7 +1460,7 @@
         vc.lastHoldMilestone = ms10;
         vc.lastSpokenAt = t;
         vc.lastSpokenPriority = 2;
-        const msg = '已标准保持 ' + ms10 + ' 秒，体线很稳，继续';
+        const msg = style === 'concise' ? (ms10 + ' 秒，稳') : ('已标准保持 ' + ms10 + ' 秒，体线很稳，继续');
         vc.lastSpokenEndEstMs = estSpeechEnd(t, msg);
         vc.confirmBannerText = '✅ ' + msg;
         vc.stickyBannerLevel = 'ok';
@@ -1014,6 +1476,53 @@
     return null;
   }
 
+  const FC_PREFS_KEY = 'fitcraft_fc_prefs_v1';
+  const DEFAULT_FC_PREFS = {
+    prepCountdownSec: 5,
+    autoFinishEnabled: true,
+    voiceStyle: 'detailed',
+    earconEnabled: true,
+    voiceRate: 1.05,
+    tempoMode: 'off'
+  };
+
+  function loadFcPrefs() {
+    try {
+      if (typeof localStorage === 'undefined' || !localStorage.getItem) return Object.assign({}, DEFAULT_FC_PREFS);
+      const raw = localStorage.getItem(FC_PREFS_KEY);
+      if (!raw) return Object.assign({}, DEFAULT_FC_PREFS);
+      const p = JSON.parse(raw) || {};
+      const prep = Number(p.prepCountdownSec);
+      return {
+        prepCountdownSec: (prep === 0 || prep === 5 || prep === 8) ? prep : 5,
+        autoFinishEnabled: p.autoFinishEnabled !== false,
+        voiceStyle: p.voiceStyle === 'concise' ? 'concise' : 'detailed',
+        earconEnabled: p.earconEnabled !== false,
+        voiceRate: Number(p.voiceRate) > 1.1 ? 1.25 : 1.05,
+        tempoMode: (p.tempoMode === '201' || p.tempoMode === '311') ? p.tempoMode : 'off'
+      };
+    } catch (e) {
+      return Object.assign({}, DEFAULT_FC_PREFS);
+    }
+  }
+
+  function saveFcPrefs() {
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage.setItem) {
+        localStorage.setItem(FC_PREFS_KEY, JSON.stringify({
+          prepCountdownSec: state.prepCountdownSec,
+          autoFinishEnabled: state.autoFinishEnabled,
+          voiceStyle: state.voiceStyle,
+          earconEnabled: state.earconEnabled,
+          voiceRate: state.voiceRate,
+          tempoMode: state.tempoMode
+        }));
+      }
+    } catch (e) {}
+  }
+
+  const initPrefs = loadFcPrefs();
+
   const state = {
     open: false,
     exerciseId: 'barbell_back_squat',
@@ -1021,6 +1530,14 @@
     viewMode: 'auto', // auto | side | front
     facingMode: 'environment', // user | environment
     voiceEnabled: true,
+    prepCountdownSec: initPrefs.prepCountdownSec,
+    prepLeftSec: 0,
+    prepTimerId: 0,
+    autoFinishEnabled: initPrefs.autoFinishEnabled,
+    voiceStyle: initPrefs.voiceStyle,
+    earconEnabled: initPrefs.earconEnabled,
+    voiceRate: initPrefs.voiceRate,
+    tempoMode: initPrefs.tempoMode,
     loadingModel: false,
     modelReady: false,
     modelError: '',
@@ -1042,6 +1559,8 @@
     prevLandmarks: null,
     tracker: createSessionTracker('squat'),
     voiceCoach: createVoiceCoach(),
+    autoFinish: createAutoFinishState(),
+    tempoCoach: createTempoCoach(),
     voiceLog: [],
     lastEval: null,
     lastVoiceAt: 0,
@@ -1054,6 +1573,67 @@
     lastCtx: null,
     lastReport: null
   };
+
+  let _audioCtx = null;
+
+  function unlockAudioCtx() {
+    try {
+      const AC = (typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext)) || null;
+      if (!AC) return null;
+      if (!_audioCtx) _audioCtx = new AC();
+      if (_audioCtx.state === 'suspended' && typeof _audioCtx.resume === 'function') {
+        _audioCtx.resume().catch(function () {});
+      }
+      return _audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playEarcon(kind) {
+    if (!state.earconEnabled) return false;
+    try {
+      const ac = unlockAudioCtx();
+      if (!ac || typeof ac.createOscillator !== 'function' || typeof ac.createGain !== 'function') return false;
+      const now = ac.currentTime || 0;
+      const tone = function (freq, offsetSec, durSec, type, vol) {
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now + offsetSec);
+        gain.gain.setValueAtTime(0.0001, now + offsetSec);
+        gain.gain.exponentialRampToValueAtTime(vol || 0.12, now + offsetSec + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + offsetSec + durSec);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now + offsetSec);
+        osc.stop(now + offsetSec + durSec + 0.02);
+      };
+      if (kind === 'fault') {
+        tone(310, 0, 0.09, 'triangle', 0.14);
+        tone(240, 0.11, 0.11, 'triangle', 0.14);
+      } else if (kind === 'confirm') {
+        tone(660, 0, 0.09, 'sine', 0.12);
+        tone(880, 0.09, 0.13, 'sine', 0.13);
+      } else if (kind === 'rep') {
+        tone(540, 0, 0.06, 'sine', 0.09);
+      } else if (kind === 'tick') {
+        tone(760, 0, 0.045, 'sine', 0.08);
+      } else if (kind === 'start') {
+        tone(520, 0, 0.08, 'sine', 0.12);
+        tone(780, 0.09, 0.14, 'sine', 0.14);
+      } else if (kind === 'done') {
+        tone(523, 0, 0.09, 'sine', 0.12);
+        tone(659, 0.1, 0.09, 'sine', 0.12);
+        tone(784, 0.2, 0.18, 'sine', 0.14);
+      } else {
+        return false;
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
 
   function getExercise(ctx, exId) {
     const map = (ctx && ctx.EXERCISE_MAP) || (global.FitCraftData && global.FitCraftData.EXERCISE_MAP) || {};
@@ -1112,12 +1692,15 @@
     const o = opts || {};
     if (!text) return false;
     if (!o.force && !state.voiceEnabled) return false;
+    if (!o.silentEarcon && state.earconEnabled && o.earcon !== false) {
+      playEarcon(o.earcon || o.kind);
+    }
     const speak = (global.FitCraftWatch && global.FitCraftWatch.speakCoachVoice) || (ctx && ctx.speakCoachVoice);
     state.voiceLog.unshift({ time: formatClockTime(), kind: o.kind || 'status', text: String(text) });
     if (state.voiceLog.length > 6) state.voiceLog = state.voiceLog.slice(0, 6);
     syncVoiceLogDOM();
     if (typeof speak !== 'function') return false;
-    speak(String(text));
+    speak(String(text), { rate: state.voiceRate });
     return true;
   }
 
@@ -1267,8 +1850,9 @@
       const s = pickBestSide(lms);
       const prof = state.tracker && state.tracker.profile;
       const vertex = (prof === 'squat' || prof === 'lunge') ? s.kn
-        : (prof === 'hinge' || prof === 'plank') ? s.hip
-          : s.el;
+        : (prof === 'hinge' || prof === 'plank' || prof === 'glute') ? s.hip
+          : (prof === 'lat_raise') ? s.sh
+            : s.el;
       if (vertex && visOk(vertex, 0.35)) {
         const vx = clamp(px(vertex) + 12, 8, vw - 76);
         const vy = clamp(py(vertex) - 10, 22, vh - 8);
@@ -1440,17 +2024,31 @@
       return;
     }
     const rawLms = res && res.landmarks && res.landmarks[0];
+    const inPrep = state.mode === 'camera' && state.prepLeftSec > 0;
     if (!rawLms) {
       drawSkeletonOverlay(canvas, video, null, null, mirror);
-      setStatusBanner('未检测到人体，请退后半步让全身或关键关节入镜', 'warn');
-      if (state.mode === 'camera') {
+      const missHint = diagnoseFraming(state.tracker.profile, null, state.viewMode);
+      setStatusBanner(inPrep ? ('准备倒计时 ' + state.prepLeftSec + 's · 请退后让身体入镜') : missHint.banner, 'warn');
+      if (state.mode === 'camera' && !inPrep) {
         const missEv = stepVoiceCoach(state.voiceCoach, {
-          detected: false, valid: false, issues: [], repEv: null, tracker: state.tracker, profile: state.tracker.profile
+          detected: false, valid: false, issues: [], repEv: null, tracker: state.tracker, profile: state.tracker.profile,
+          framingHint: missHint, voiceStyle: state.voiceStyle
         }, timestampMs);
         if (missEv) {
           setStatusBanner(missEv.bannerText, missEv.bannerLevel);
           speakFormText(missEv.text, state.lastCtx, { kind: missEv.kind });
         }
+        const afRes = evaluateAutoFinish(state.autoFinish, {
+          enabled: state.autoFinishEnabled,
+          detected: false,
+          valid: false,
+          isHold: state.tracker.isHold,
+          reps: state.tracker.reps,
+          holdTotalSec: state.tracker.holdTotalSec,
+          phase: state.tracker.phase,
+          angle: null
+        }, timestampMs);
+        if (afRes && afRes.trigger) finishCurrentSession(afRes.reason);
       }
       return;
     }
@@ -1459,6 +2057,15 @@
     const aspect = video.videoWidth / video.videoHeight;
     const evalRes = evaluatePoseFrame(state.tracker.profile, lms, { viewMode: state.viewMode, aspect: aspect });
     state.lastEval = evalRes;
+    const framingHint = diagnoseFraming(state.tracker.profile, lms, state.viewMode, aspect);
+
+    if (inPrep) {
+      drawSkeletonOverlay(canvas, video, lms, evalRes, mirror);
+      if (!framingHint.ok) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + framingHint.banner, 'warn');
+      else if (framingHint.viewMismatch) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + framingHint.banner, 'warn');
+      else setStatusBanner('准备倒计时 ' + state.prepLeftSec + 's · ✅ 机位完美，准备开始', 'ok');
+      return;
+    }
 
     const trackTs = state.mode === 'video' ? Math.round((tSec || 0) * 1000) : timestampMs;
     const repEv = updateTracker(state.tracker, evalRes, trackTs);
@@ -1473,17 +2080,42 @@
         issues: evalRes.issues,
         repEv: repEv,
         tracker: state.tracker,
-        profile: state.tracker.profile
+        profile: state.tracker.profile,
+        framingHint: framingHint,
+        voiceStyle: state.voiceStyle
       }, timestampMs);
       if (vEv) {
-        if (state.voiceCoach && (vEv.kind !== 'status' || vEv.code === 'body_locked')) {
+        if (state.voiceCoach && (vEv.kind !== 'status' || vEv.code === 'body_locked' || vEv.code === 'view_mismatch')) {
           state.voiceCoach.confirmBannerText = vEv.bannerText;
           state.voiceCoach.stickyBannerLevel = vEv.bannerLevel;
           state.voiceCoach.confirmBannerUntilMs = Date.now() + ((vEv.kind === 'confirm' || vEv.kind === 'fault') ? 2400 : 2000);
         }
         setStatusBanner(vEv.bannerText, vEv.bannerLevel);
         speakFormText(vEv.text, state.lastCtx, { kind: vEv.kind });
+      } else if (state.tempoMode !== 'off' && state.voiceEnabled && timestampMs >= state.voiceCoach.lastSpokenEndEstMs) {
+        const th = getThresholds(state.tracker.profile);
+        const tEv = stepTempoCoach(state.tempoCoach, {
+          tempoMode: state.tempoMode,
+          phase: state.tracker.phase,
+          eccOnAsc: Boolean(th && th.eccOnAsc),
+          isHold: state.tracker.isHold,
+          valid: evalRes.valid
+        }, timestampMs);
+        if (tEv) {
+          speakFormText(tEv.text, state.lastCtx, { kind: 'status', earcon: tEv.earcon });
+        }
       }
+      const afRes = evaluateAutoFinish(state.autoFinish, {
+        enabled: state.autoFinishEnabled,
+        detected: true,
+        valid: evalRes.valid,
+        isHold: state.tracker.isHold,
+        reps: state.tracker.reps,
+        holdTotalSec: state.tracker.holdTotalSec,
+        phase: state.tracker.phase,
+        angle: evalRes.primaryAngle
+      }, timestampMs);
+      if (afRes && afRes.trigger) finishCurrentSession(afRes.reason);
     }
   }
 
@@ -1594,9 +2226,48 @@
       state.startingCamera = false;
       state.running = true;
       renderModalControlsState();
-      setStatusBanner('摄像头已开启，请站入画面开始动作', 'ok');
-      if (Date.now() - startWall >= 1800) {
-        speakFormText('摄像头已就绪，请退后让身体完整入镜', state.lastCtx, { kind: 'status' });
+      if (state.prepCountdownSec > 0) {
+        state.prepLeftSec = state.prepCountdownSec;
+        const ov = typeof document !== 'undefined' ? document.getElementById('fc-prep-overlay') : null;
+        const numEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+        if (ov) ov.classList.remove('hidden');
+        if (numEl) numEl.textContent = String(state.prepLeftSec);
+        setStatusBanner('准备倒计时 ' + state.prepLeftSec + ' 秒，请走到动作位调整站姿', 'warn');
+        if (state.voiceEnabled) {
+          speakFormText('就绪，请走到动作位，' + state.prepLeftSec + ' 秒后开始', state.lastCtx, { kind: 'status', earcon: 'tick' });
+        }
+        state.prepTimerId = setInterval(function () {
+          if (!state.running || seq !== state.mediaSeq) {
+            clearPrepCountdownDOM();
+            return;
+          }
+          state.prepLeftSec = Math.max(0, state.prepLeftSec - 1);
+          const nEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+          if (nEl) nEl.textContent = String(state.prepLeftSec);
+          if (state.prepLeftSec > 0) {
+            setStatusBanner('准备倒计时 ' + state.prepLeftSec + ' 秒，请走到动作位调整站姿', 'warn');
+            if (state.prepLeftSec <= 3) {
+              if (state.voiceEnabled) speakFormText(String(state.prepLeftSec), state.lastCtx, { kind: 'status', earcon: 'tick' });
+              else playEarcon('tick');
+            }
+          } else {
+            clearPrepCountdownDOM();
+            const exObj = getExercise(state.lastCtx, state.exerciseId);
+            const prof = resolveProfile(state.exerciseId, exObj);
+            state.tracker = createSessionTracker(prof);
+            state.voiceCoach = createVoiceCoach();
+            state.autoFinish = createAutoFinishState();
+            state.tempoCoach = createTempoCoach();
+            setStatusBanner('开始动作！语音教练全程陪练', 'ok');
+            if (state.voiceEnabled) speakFormText('开始动作', state.lastCtx, { kind: 'status', earcon: 'start' });
+            else playEarcon('start');
+          }
+        }, 1000);
+      } else {
+        setStatusBanner('摄像头已开启，请站入画面开始动作', 'ok');
+        if (Date.now() - startWall >= 1800) {
+          speakFormText('摄像头已就绪，请退后让身体完整入镜', state.lastCtx, { kind: 'status' });
+        }
       }
       state.lastDetectMs = 0;
       if (typeof requestAnimationFrame === 'function') state.rafId = requestAnimationFrame(loopDetect);
@@ -1665,27 +2336,42 @@
     return true;
   }
 
-  function finishCurrentSession() {
+  function finishCurrentSession(autoReason) {
     const wasCamera = state.mode === 'camera';
     const summary = summarizeTracker(state.tracker);
     summary.keyframes = state.tracker.keyframes;
+    summary.autoReason = autoReason || '';
     state.lastReport = summary;
     stopMediaOnly();
     renderModalBodyInPlace();
     if (wasCamera && state.voiceEnabled) {
+      const lead = autoReason ? '检测到已结束动作，自动结组。' : '本组结束，';
       const voiceSum = !summary.totalFrames
         ? '本组结束，未检测到完整动作画面，请调整机位重试'
         : (summary.isHold
-          ? ('本组结束，有效标准保持 ' + summary.holdValidSec + ' 秒，平均得分 ' + summary.avgScore)
-          : ('本组结束，共完成 ' + summary.reps + ' 次，平均得分 ' + summary.avgScore));
-      speakFormText(voiceSum, state.lastCtx, { kind: 'rep' });
+          ? (lead + '有效标准保持 ' + summary.holdValidSec + ' 秒，平均得分 ' + summary.avgScore)
+          : (lead + '共完成 ' + summary.reps + ' 次，平均得分 ' + summary.avgScore));
+      speakFormText(voiceSum, state.lastCtx, { kind: 'done', earcon: 'done' });
     }
     if (state.lastCtx && state.lastCtx.showToast) {
+      const prefix = autoReason ? '已自动结组：' : '分析完成：';
       state.lastCtx.showToast(!summary.totalFrames
         ? '分析结束：未检测到有效人体姿态，请调整机位重试'
         : (summary.isHold
-          ? ('分析完成：有效标准保持 ' + summary.holdValidSec + 's · 均分 ' + summary.avgScore)
-          : ('分析完成：共完成 ' + summary.reps + ' 次 · 均分 ' + summary.avgScore)));
+          ? (prefix + '有效标准保持 ' + summary.holdValidSec + 's · 均分 ' + summary.avgScore)
+          : (prefix + '共完成 ' + summary.reps + ' 次 · 均分 ' + summary.avgScore)));
+    }
+  }
+
+  function clearPrepCountdownDOM() {
+    if (state.prepTimerId) {
+      clearInterval(state.prepTimerId);
+      state.prepTimerId = 0;
+    }
+    state.prepLeftSec = 0;
+    if (typeof document !== 'undefined') {
+      const ov = document.getElementById('fc-prep-overlay');
+      if (ov) ov.classList.add('hidden');
     }
   }
 
@@ -1693,6 +2379,7 @@
     state.mediaSeq += 1;
     state.startingCamera = false;
     state.videoNeedsPlay = false;
+    clearPrepCountdownDOM();
     if (state.rafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(state.rafId);
       state.rafId = 0;
@@ -1733,6 +2420,8 @@
     state.lastVoiceAt = 0;
     state.voiceByCode = Object.create(null);
     state.voiceCoach = createVoiceCoach();
+    state.autoFinish = createAutoFinishState();
+    state.tempoCoach = createTempoCoach();
     state.voiceLog = [];
     state.tracker = createSessionTracker(prof);
   }
@@ -1795,6 +2484,54 @@
   // ==================================================================
   // 7. UI Rendering
   // ==================================================================
+  function findMatchingActiveSet(ctx, exerciseId) {
+    const c = ctx || state.lastCtx;
+    const aw = c && c.appState && c.appState.activeWorkout;
+    if (!aw || !Array.isArray(aw.exercises)) return null;
+    const exIdx = aw.exercises.findIndex(function (it) { return it && it.exerciseId === exerciseId; });
+    if (exIdx === -1) return null;
+    const item = aw.exercises[exIdx];
+    const sets = Array.isArray(item.sets) ? item.sets : [];
+    const sIdx = sets.findIndex(function (s) { return s && !s.done; });
+    if (sIdx === -1) return null;
+    return { exIdx: exIdx, sIdx: sIdx, item: item, set: sets[sIdx] };
+  }
+
+  function syncReportToActiveSet(ctx) {
+    const c = ctx || state.lastCtx;
+    const rep = state.lastReport;
+    if (!c || !rep || !rep.totalFrames) return false;
+    const match = findMatchingActiveSet(c, state.exerciseId);
+    if (!match) {
+      if (c.showToast) c.showToast('当前训练中没有匹配该动作的未完成组');
+      return false;
+    }
+    const st = match.set;
+    if (rep.isHold) {
+      st.reps = Math.max(1, Math.round(rep.holdValidSec || rep.holdTotalSec || 1));
+    } else if (rep.reps > 0) {
+      st.reps = Math.round(rep.reps);
+    }
+    st.formScore = Math.max(20, Math.min(100, Math.round(rep.avgScore || 100)));
+    st.formDangerCount = (Number(rep.dangerFrames) || 0) >= 6 ? 2 : 0;
+    st.formTopIssueText = (rep.topIssues && rep.topIssues[0] && (rep.topIssues[0].voice || rep.topIssues[0].text)) || '';
+    st.done = true;
+    rep.syncedSetLabel = '第 ' + (match.sIdx + 1) + ' 组';
+    if (typeof c.persistState === 'function') c.persistState();
+    if (typeof c.onSetCompleted === 'function') {
+      c.onSetCompleted(c.appState.activeWorkout, match.exIdx, match.sIdx, false);
+    }
+    if (typeof c.renderApp === 'function') c.renderApp();
+    renderModalBodyInPlace();
+    if (c.showToast) {
+      const msg = rep.isHold
+        ? ('已回填第 ' + (match.sIdx + 1) + ' 组：' + st.reps + 's · 均分 ' + st.formScore)
+        : ('已回填第 ' + (match.sIdx + 1) + ' 组：' + st.reps + '次 · 均分 ' + st.formScore + '（已触发自调节/休息计时）');
+      c.showToast(msg);
+    }
+    return true;
+  }
+
   function renderReportHtml(ctx) {
     const rep = state.lastReport;
     if (!rep) return '';
@@ -1803,6 +2540,7 @@
     const tiles = [kfs.top, kfs.bottom, kfs.worst].filter(function (x) { return x && x.dataUrl; });
     const hasApiKey = Boolean(ctx && ctx.FoodPhotoAI && ctx.FoodPhotoAI.getConfig && ctx.FoodPhotoAI.getConfig().hasApiKey);
     const noFrames = !rep.totalFrames;
+    const matchSet = (!noFrames && !rep.syncedSetLabel) ? findMatchingActiveSet(ctx, state.exerciseId) : null;
 
     return (
       '<div class="card fc-report-card mt-2">' +
@@ -1842,7 +2580,12 @@
             '</div>'
           : '') +
         '<div class="flex flex-wrap items-center gap-2">' +
-          '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-ai-critique"' + (state.aiLoading || !tiles.length ? ' disabled' : '') + '>' + (state.aiLoading ? 'AI 精评分析中...' : '🤖 AI 三帧精评（复用视觉 Key）') + '</button>' +
+          (rep.syncedSetLabel
+            ? '<span class="badge badge-success">✅ 已回填 ' + esc(rep.syncedSetLabel) + '</span>'
+            : (matchSet
+              ? '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-sync-set">✓ 填入第 ' + (matchSet.sIdx + 1) + ' 组（' + (rep.isHold ? (Math.max(1, Math.round(rep.holdValidSec || rep.holdTotalSec || 1)) + 's') : (rep.reps + '次')) + '）并打卡</button>'
+              : '')) +
+          '<button type="button" class="btn btn-sm ' + (matchSet ? 'btn-secondary' : 'btn-primary') + '" id="btn-fc-ai-critique"' + (state.aiLoading || !tiles.length ? ' disabled' : '') + '>' + (state.aiLoading ? 'AI 精评分析中...' : '🤖 AI 三帧精评（复用视觉 Key）') + '</button>' +
           (!hasApiKey ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-config-ai">去配置视觉 AI Key</button>' : '') +
         '</div>' +
         (state.aiError ? '<div class="fs-12 text-error mt-2">' + esc(state.aiError) + '</div>' : '') +
@@ -1887,6 +2630,7 @@
     });
 
     const tr = state.tracker;
+    const showPrep = state.prepLeftSec > 0;
     return (
       '<div class="fc-root space-y-2" id="fc-modal-root">' +
         '<div class="flex flex-wrap items-center gap-2">' +
@@ -1922,6 +2666,7 @@
         '<div class="fc-stage">' +
           '<video id="fc-video" class="fc-video' + (state.mode === 'camera' && state.facingMode === 'user' ? ' is-mirrored' : '') + '" playsinline muted webkit-playsinline></video>' +
           '<canvas id="fc-canvas" class="fc-canvas"></canvas>' +
+          '<div id="fc-prep-overlay" class="fc-prep-overlay' + (showPrep ? '' : ' hidden') + '"><div id="fc-prep-num" class="fc-prep-num">' + (showPrep ? state.prepLeftSec : '') + '</div><div class="fc-prep-lbl">请走到动作位准备</div></div>' +
         '</div>' +
 
         '<div id="fc-cue-banner" class="fc-cue-banner is-ok">' +
@@ -1936,6 +2681,23 @@
         '</div>' +
 
         '<div id="fc-voice-log" class="fc-voice-log" aria-live="polite">' + renderVoiceLogInnerHtml() + '</div>' +
+
+        '<div id="fc-voice-opts" class="fc-voice-opts">' +
+          '<select id="fc-prep-select" class="input input-sm" aria-label="准备倒计时">' +
+            '<option value="0"' + (state.prepCountdownSec === 0 ? ' selected' : '') + '>0s立即</option>' +
+            '<option value="5"' + (state.prepCountdownSec === 5 ? ' selected' : '') + '>5s准备</option>' +
+            '<option value="8"' + (state.prepCountdownSec === 8 ? ' selected' : '') + '>8s准备</option>' +
+          '</select>' +
+          '<select id="fc-tempo-select" class="input input-sm" aria-label="离心节拍">' +
+            '<option value="off"' + (state.tempoMode === 'off' ? ' selected' : '') + '>节拍:关</option>' +
+            '<option value="201"' + (state.tempoMode === '201' ? ' selected' : '') + '>2-0-1</option>' +
+            '<option value="311"' + (state.tempoMode === '311' ? ' selected' : '') + '>3-1-1</option>' +
+          '</select>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-autofinish">' + (state.autoFinishEnabled ? '自动结组:开' : '自动结组:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-style">' + (state.voiceStyle === 'concise' ? '精简口令' : '详细教练') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-earcon">' + (state.earconEnabled ? '音效:开' : '音效:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-rate">' + (state.voiceRate > 1.1 ? '1.25×' : '1.05×') + '</button>' +
+        '</div>' +
 
         '<div class="' + (state.mode === 'camera' ? 'flex flex-wrap gap-2' : 'space-y-2') + '" id="fc-controls-row">' +
           renderControlsInnerHtml() +
@@ -2008,6 +2770,7 @@
       return true;
     }
     if (id === 'btn-fc-start-cam') {
+      unlockAudioCtx();
       startCamera(ctx);
       return true;
     }
@@ -2023,8 +2786,38 @@
       return true;
     }
     if (id === 'btn-fc-test-voice') {
+      unlockAudioCtx();
       const ok = speakFormText('耳机语音教练已连接。动作错误时会告诉你怎么纠正，改对后会立刻提示动作标准。', ctx, { force: true, kind: 'confirm' });
       if (ctx.showToast) ctx.showToast(ok ? '已触发耳机语音试听，请检查蓝牙耳机/媒体音量' : '当前浏览器不支持语音播报 (SpeechSynthesis)');
+      return true;
+    }
+    if (id === 'btn-fc-sync-set') {
+      syncReportToActiveSet(ctx);
+      return true;
+    }
+    if (id === 'btn-fc-toggle-autofinish') {
+      state.autoFinishEnabled = !state.autoFinishEnabled;
+      saveFcPrefs();
+      target.textContent = state.autoFinishEnabled ? '自动结组:开' : '自动结组:关';
+      return true;
+    }
+    if (id === 'btn-fc-toggle-style') {
+      state.voiceStyle = state.voiceStyle === 'concise' ? 'detailed' : 'concise';
+      saveFcPrefs();
+      target.textContent = state.voiceStyle === 'concise' ? '精简口令' : '详细教练';
+      return true;
+    }
+    if (id === 'btn-fc-toggle-earcon') {
+      state.earconEnabled = !state.earconEnabled;
+      saveFcPrefs();
+      target.textContent = state.earconEnabled ? '音效:开' : '音效:关';
+      if (state.earconEnabled) { unlockAudioCtx(); playEarcon('confirm'); }
+      return true;
+    }
+    if (id === 'btn-fc-toggle-rate') {
+      state.voiceRate = state.voiceRate > 1.1 ? 1.05 : 1.25;
+      saveFcPrefs();
+      target.textContent = state.voiceRate > 1.1 ? '1.25×' : '1.05×';
       return true;
     }
     if (id === 'btn-fc-stop-report') {
@@ -2102,6 +2895,13 @@
         renderModalBodyInPlace();
       } else if (t.id === 'fc-view-select') {
         state.viewMode = t.value || 'auto';
+      } else if (t.id === 'fc-prep-select') {
+        const pv = Number(t.value);
+        state.prepCountdownSec = (pv === 0 || pv === 8) ? pv : 5;
+        saveFcPrefs();
+      } else if (t.id === 'fc-tempo-select') {
+        state.tempoMode = (t.value === '201' || t.value === '311') ? t.value : 'off';
+        saveFcPrefs();
       } else if (t.id === 'fc-video-input') {
         const file = t.files && t.files[0];
         t.value = '';
@@ -2126,12 +2926,20 @@
     calcVerticalTiltDeg: calcVerticalTiltDeg,
     smoothLandmarks: smoothLandmarks,
     detectViewMode: detectViewMode,
+    diagnoseFraming: diagnoseFraming,
     evaluatePoseFrame: evaluatePoseFrame,
     createSessionTracker: createSessionTracker,
     updateTracker: updateTracker,
     summarizeTracker: summarizeTracker,
     createVoiceCoach: createVoiceCoach,
     stepVoiceCoach: stepVoiceCoach,
+    createAutoFinishState: createAutoFinishState,
+    evaluateAutoFinish: evaluateAutoFinish,
+    createTempoCoach: createTempoCoach,
+    stepTempoCoach: stepTempoCoach,
+    playEarcon: playEarcon,
+    findMatchingActiveSet: findMatchingActiveSet,
+    syncReportToActiveSet: syncReportToActiveSet,
     renderModalControlsState: renderModalControlsState,
     openFormCoachModal: openFormCoachModal,
     runAiCritique: runAiCritique,

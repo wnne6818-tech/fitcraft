@@ -184,6 +184,29 @@
     const minW = isDb ? 1 : 2.5;
     const step = getWeightStep(w, ex);
 
+    const fScore = (typeof st.formScore === 'number' && st.formScore > 0) ? st.formScore : 0;
+    const fDanger = Number(st.formDangerCount) || 0;
+    if ((fScore > 0 && fScore < 72) || fDanger >= 2) {
+      let nextW = roundToStep(w * 0.95, step);
+      if (nextW >= w) nextW = Math.round((w - step) * 100) / 100;
+      nextW = Math.max(minW, nextW);
+      if (nextW < w) {
+        const pctTxt = Math.round(((w - nextW) / w) * 100);
+        const issuePart = st.formTopIssueText ? ('（' + st.formTopIssueText + '）') : '';
+        return {
+          direction: 'down',
+          exIdx: typeof exIdx === 'number' ? exIdx : 0,
+          exerciseId: item.exerciseId,
+          fromIdx: sIdx + 1,
+          curWeight: w,
+          suggestedWeight: nextW,
+          remainCount: remainCount,
+          formGuarded: true,
+          reason: 'AI动作纠错检测到本组动作均分 ' + (fScore || '--') + ' 分' + issuePart + '，建议保质微降约 ' + pctTxt + '% 先把动作打稳防伤'
+        };
+      }
+    }
+
     if (rpe >= 9.5 || (reps > 0 && reps <= rng.lo - 2)) {
       const dropPct = (rpe >= 10 || (reps > 0 && reps <= rng.lo - 3)) ? 0.075 : 0.05;
       let nextW = roundToStep(w * (1 - dropPct), step);
@@ -206,7 +229,7 @@
       };
     }
 
-    if (rpe > 0 && rpe <= 6.5 && reps >= rng.hi) {
+    if (rpe > 0 && rpe <= 6.5 && reps >= rng.hi && (fScore === 0 || fScore >= 82)) {
       const incRaw = Math.max(step, roundToStep(w * 0.05, step));
       const inc = Math.min(5, incRaw);
       const nextW = Math.round((w + inc) * 100) / 100;

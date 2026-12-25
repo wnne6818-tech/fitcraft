@@ -2154,5 +2154,55 @@ body.modal-open { overflow: hidden; }
 [data-theme="dark"] .fc-voice-row.is-rep {
   color: #34d399;
 }
+.fc-prep-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(15, 23, 42, 0.56);
+  color: #ffffff;
+  pointer-events: none;
+  z-index: 4;
+}
+.fc-prep-overlay.hidden {
+  display: none;
+}
+.fc-prep-num {
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.5);
+}
+.fc-prep-lbl {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(13, 148, 136, 0.88);
+}
+.fc-voice-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  max-width: 100%;
+  min-width: 0;
+}
+.fc-voice-opts select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 6px;
+  font-size: 11px;
+  height: auto;
+}
 
 
