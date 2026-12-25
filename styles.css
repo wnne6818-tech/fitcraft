@@ -2122,5 +2122,37 @@ body.modal-open { overflow: hidden; }
   background: var(--card);
   border: 1px solid var(--card-border);
 }
+.fc-voice-log {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.fc-voice-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.fc-voice-row.is-fault {
+  color: #b45309;
+}
+[data-theme="dark"] .fc-voice-row.is-fault {
+  color: #fbbf24;
+}
+.fc-voice-row.is-confirm,
+.fc-voice-row.is-rep {
+  color: #047857;
+  font-weight: 600;
+}
+[data-theme="dark"] .fc-voice-row.is-confirm,
+[data-theme="dark"] .fc-voice-row.is-rep {
+  color: #34d399;
+}
 
 

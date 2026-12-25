@@ -7,7 +7,7 @@
   const BATTERY_SERVICE_UUID = 0x180f;
   const BATTERY_LEVEL_UUID = 0x2a19;
   const DEVICE_INFO_SERVICE_UUID = 0x180a;
-  const WATCH_BRIDGE_VERSION = 'v20261238';
+  const WATCH_BRIDGE_VERSION = 'v20261239';
   const FIT_EPOCH_UNIX = 631065600; // 1989-12-31T00:00:00Z
 
   function clamp(v, lo, hi) {
