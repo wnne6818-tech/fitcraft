@@ -1,4 +1,4 @@
-/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261240)
+/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261241)
    - Local Edge: MediaPipe Pose Landmarker (Lite) lazy-loaded from ./vendor/mediapipe/
      (never precached on initial load; cached permanently in fitcraft-ml-v1 for offline use)
    - Real-time camera coaching (skeleton overlay, angle HUD, rep FSM / plank hold timer, closed-loop earphone voice coach)
@@ -8,9 +8,20 @@
 (function (global) {
   'use strict';
 
-  const MODEL_BUNDLE_URL = './vendor/mediapipe/vision_bundle.mjs';
-  const MODEL_WASM_DIR = './vendor/mediapipe/wasm';
-  const MODEL_TASK_URL = './vendor/mediapipe/pose_landmarker_lite.task';
+  const SCRIPT_URL = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
+  function resolveMlUrl(subPath) {
+    const clean = String(subPath || '').replace(/^\/+/, '');
+    try {
+      if (SCRIPT_URL && typeof URL === 'function') {
+        return new URL('../vendor/mediapipe/' + clean, SCRIPT_URL).href;
+      }
+      const base = (typeof document !== 'undefined' && document.baseURI) || (typeof location !== 'undefined' && location.href) || '';
+      if (base && typeof URL === 'function') {
+        return new URL('./vendor/mediapipe/' + clean, base).href;
+      }
+    } catch (e) {}
+    return '../vendor/mediapipe/' + clean;
+  }
   const VOICE_GLOBAL_COOLDOWN_MS = 2200;
   const VOICE_ISSUE_COOLDOWN_MS = 4200;
   const KEYFRAME_W = 320;
@@ -1143,18 +1154,23 @@
     if (modelLoadPromise) return modelLoadPromise;
     state.loadingModel = true;
     state.modelError = '';
-    setStatusBanner('正在懒加载本地姿态模型（约 15MB，仅首次联网下载，后续离线秒开）...', 'warn');
+    setStatusBanner(state.stream
+      ? '摄像头已开启，正在加载本地姿态模型（约 15MB，首次需数秒，后续离线秒开）...'
+      : '正在懒加载本地姿态模型（约 15MB，仅首次联网下载，后续离线秒开）...', 'warn');
     modelLoadPromise = (async function () {
       try {
-        const mod = await import(MODEL_BUNDLE_URL);
+        const bundleUrl = resolveMlUrl('vision_bundle.mjs');
+        const wasmDir = resolveMlUrl('wasm').replace(/\/+$/, '');
+        const taskUrl = resolveMlUrl('pose_landmarker_lite.task');
+        const mod = await import(bundleUrl);
         const FilesetResolver = mod.FilesetResolver;
         const PoseLandmarker = mod.PoseLandmarker;
         if (!FilesetResolver || !PoseLandmarker) throw new Error('模型运行库导出异常');
-        const vision = await FilesetResolver.forVisionTasks(MODEL_WASM_DIR);
+        const vision = await FilesetResolver.forVisionTasks(wasmDir);
         let det = null;
         try {
           det = await PoseLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'GPU' },
+            baseOptions: { modelAssetPath: taskUrl, delegate: 'GPU' },
             runningMode: 'VIDEO',
             numPoses: 1,
             minPoseDetectionConfidence: 0.5,
@@ -1163,7 +1179,7 @@
           });
         } catch (gpuErr) {
           det = await PoseLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: MODEL_TASK_URL, delegate: 'CPU' },
+            baseOptions: { modelAssetPath: taskUrl, delegate: 'CPU' },
             runningMode: 'VIDEO',
             numPoses: 1,
             minPoseDetectionConfidence: 0.5,
@@ -1526,12 +1542,8 @@
       speakFormText('正在开启' + curEx.name + '实时语音纠错，请准备入镜', state.lastCtx, { kind: 'status' });
     }
 
-    const det = await ensurePoseLandmarker();
-    if (!det || seq !== state.mediaSeq || !state.open || state.mode !== 'camera') {
-      if (seq === state.mediaSeq) state.startingCamera = false;
-      renderModalControlsState();
-      return false;
-    }
+    // Launch model load and camera permission/stream in parallel inside user gesture
+    const modelPromise = ensurePoseLandmarker();
 
     try {
       let stream;
@@ -1553,8 +1565,6 @@
         return false;
       }
       state.stream = stream;
-      state.startingCamera = false;
-      state.running = true;
       acquireCoachWakeLock();
       const video = document.getElementById('fc-video');
       if (video) {
@@ -1564,6 +1574,25 @@
         else video.classList.remove('is-mirrored');
         await video.play().catch(function () {});
       }
+      if (!state.modelReady && !state.mockDetector) {
+        setStatusBanner('摄像头已开启，正在加载本地姿态模型（约 15MB，首次需数秒，后续离线秒开）...', 'warn');
+      }
+
+      const det = await modelPromise;
+      if (!det || seq !== state.mediaSeq || !state.open || state.mode !== 'camera') {
+        if (seq === state.mediaSeq) {
+          const savedErr = state.modelError;
+          stopMediaOnly();
+          if (!det && savedErr) {
+            setStatusBanner('模型加载失败：' + savedErr + '（请检查网络后重试）', 'danger');
+          }
+          renderModalControlsState();
+        }
+        return false;
+      }
+
+      state.startingCamera = false;
+      state.running = true;
       renderModalControlsState();
       setStatusBanner('摄像头已开启，请站入画面开始动作', 'ok');
       if (Date.now() - startWall >= 1800) {
@@ -1578,7 +1607,8 @@
       const name = (err && err.name) || '';
       const msg = name === 'NotAllowedError' ? '未授予摄像头权限，请在浏览器地址栏允许相机访问后重试'
         : name === 'NotFoundError' ? '未检测到可用摄像头设备，可切换到「视频回放分析」'
-          : ((err && err.message) || '摄像头启动失败');
+          : name === 'NotReadableError' ? '摄像头正被其他应用占用，请关闭占用相机的应用后重试'
+            : ((err && err.message) || '摄像头启动失败');
       setStatusBanner(msg, 'danger');
       return false;
     }
@@ -2089,6 +2119,8 @@
     PROFILE_META: PROFILE_META,
     EXERCISE_PROFILE_MAP: EXERCISE_PROFILE_MAP,
     ISSUE_VOICE_MAP: ISSUE_VOICE_MAP,
+    resolveMlUrl: resolveMlUrl,
+    ensurePoseLandmarker: ensurePoseLandmarker,
     resolveProfile: resolveProfile,
     calcAngleDeg: calcAngleDeg,
     calcVerticalTiltDeg: calcVerticalTiltDeg,
