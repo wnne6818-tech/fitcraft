@@ -498,6 +498,20 @@
     merged.planOverrides = Object.assign({}, older.planOverrides || {}, newer.planOverrides || {});
     merged.exerciseNotes = Object.assign({}, older.exerciseNotes || {}, newer.exerciseNotes || {});
     merged.watchPrefs = Object.assign({}, older.watchPrefs || {}, newer.watchPrefs || {});
+    const locTp = (loc.themePrefs && typeof loc.themePrefs === 'object') ? loc.themePrefs : {};
+    const remTp = (rem.themePrefs && typeof rem.themePrefs === 'object') ? rem.themePrefs : {};
+    if (locTp.syncToCloud === false) {
+      merged.theme = loc.theme || 'light';
+      merged.themePrefs = Object.assign({}, locTp);
+    } else {
+      const locThemeTs = Number(locTp.updatedAt) || localTs;
+      const remThemeTs = Number(remTp.updatedAt) || remoteTs;
+      const themeLocalNewer = locThemeTs > remThemeTs || (locThemeTs === remThemeTs && preferLocal);
+      const newerTp = themeLocalNewer ? locTp : remTp;
+      const olderTp = themeLocalNewer ? remTp : locTp;
+      merged.theme = (themeLocalNewer ? loc.theme : rem.theme) || (themeLocalNewer ? rem.theme : loc.theme) || 'light';
+      merged.themePrefs = Object.assign({}, olderTp, newerTp);
+    }
     const mergedSpreads = {};
     const lSp = (loc.overeatSpreads && typeof loc.overeatSpreads === 'object') ? loc.overeatSpreads : {};
     const rSp = (rem.overeatSpreads && typeof rem.overeatSpreads === 'object') ? rem.overeatSpreads : {};

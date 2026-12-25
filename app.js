@@ -275,7 +275,7 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; }
@@ -289,7 +289,7 @@
       }
       (function () {
         const _ens = SUITE.ensureSuiteState;
-        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); };
+        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); if (THEMES.ensureThemeState) THEMES.ensureThemeState(st); };
       })();
 
       // =========================================================
@@ -2726,9 +2726,9 @@
           ctx.clearRect(0, 0, W, H);
 
           // Background grid
-          ctx.fillStyle = appState.theme === 'dark' ? '#0f172a' : '#f8fafc';
+          ctx.fillStyle = (THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark') ? '#0f172a' : '#f8fafc';
           ctx.fillRect(0, 0, W, H);
-          ctx.strokeStyle = appState.theme === 'dark' ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)';
+          ctx.strokeStyle = (THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark') ? 'rgba(148,163,184,0.12)' : 'rgba(100,116,139,0.14)';
           ctx.lineWidth = 1;
           for (let gx = 0; gx <= W; gx += 40) {
             ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
@@ -7135,16 +7135,13 @@
         }
       }
 
+      function buildThemeCtx() {
+        return { appState: appState, getLocalDateStr: getLocalDateStr, isDayTrainedInPlan: isDayTrainedInPlan, openModal: openModal, closeModal: closeModal, persistState: persistState, showToast: showToast };
+      }
       function applyTheme() {
-        const isDark = appState.theme === 'dark';
-        if (isDark) document.documentElement.setAttribute('data-theme', 'dark');
-        else document.documentElement.removeAttribute('data-theme');
-        const lbl = document.getElementById('theme-toggle-label');
-        if (lbl) lbl.textContent = isDark ? '浅色模式' : '深色模式';
-        const themeMeta = document.querySelector ? document.querySelector('meta[name="theme-color"]') : null;
-        if (themeMeta && themeMeta.setAttribute) {
-          themeMeta.setAttribute('content', isDark ? '#0b0f14' : '#0d9488');
-        }
+        if (THEMES.applyTheme) return THEMES.applyTheme(buildThemeCtx());
+        const isDark = appState.theme === 'dark'; document.documentElement.removeAttribute('data-skin');
+        if (isDark) document.documentElement.setAttribute('data-theme', 'dark'); else document.documentElement.removeAttribute('data-theme');
       }
 
       function buildInsightsContext() {
@@ -7489,7 +7486,7 @@
         if (_renderingApp) { _renderQueued = true; return; }
         _renderingApp = true;
         try {
-          updateHeaderSummary();
+          applyTheme(); updateHeaderSummary();
           updateTopNotices();
           document.querySelectorAll('.nav-tab, .mobile-nav-btn[data-tab], #mobile-more-drawer [data-tab]').forEach(function (btn) {
             btn.classList.toggle('active', btn.getAttribute('data-tab') === uiState.activeTab);
@@ -7759,7 +7756,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -7810,11 +7807,10 @@
           return;
         }
 
-        // Theme Toggle
+        // Theme Picker Modal
         if (target.id === 'btn-theme-toggle') {
-          appState.theme = appState.theme === 'dark' ? 'light' : 'dark';
-          applyTheme();
-          persistState();
+          if (THEMES.openThemeModal) THEMES.openThemeModal(buildThemeCtx());
+          else { appState.theme = appState.theme === 'dark' ? 'light' : 'dark'; applyTheme(); persistState(); }
           return;
         }
 
@@ -7896,7 +7892,7 @@
         // Clear Demo Mode
         if (target.id === 'btn-clear-demo') {
           const blank = createBlankState();
-          blank.theme = appState.theme;
+          blank.theme = appState.theme; blank.themePrefs = appState.themePrefs;
           blank.profile = Object.assign({}, appState.profile);
           blank.activePlanId = appState.activePlanId;
           appState = blank; uiState.calculatorPreview = null; if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
@@ -10263,9 +10259,9 @@
           return;
         }
         if (target.id === 'btn-confirm-restore-demo') {
-          const theme = appState.theme;
+          const theme = appState.theme, themePrefs = appState.themePrefs;
           appState = createDemoState();
-          appState.theme = theme;
+          appState.theme = theme; appState.themePrefs = themePrefs;
           persistState();
           closeModal();
           renderApp();
@@ -10279,9 +10275,9 @@
           return;
         }
         if (target.id === 'btn-confirm-wipe-all') {
-          const theme = appState.theme;
+          const theme = appState.theme, themePrefs = appState.themePrefs;
           appState = createBlankState();
-          appState.theme = theme;
+          appState.theme = theme; appState.themePrefs = themePrefs;
           persistState();
           closeModal();
           renderApp();
@@ -11220,7 +11216,7 @@
 
       // Change & Input Delegation
       document.addEventListener('change', function (ev) {
-        const t = ev.target;
+        const t = ev.target; if (THEMES.handleChange && THEMES.handleChange(t, buildThemeCtx())) return;
         // Dashboard habits
         if (t.id === 'dash-steps' || t.id === 'dash-sleep') {
           const today = getLocalDateStr();
@@ -12056,16 +12052,14 @@
       }
       CloudSync.initAutoListeners();
       document.addEventListener('visibilitychange', function () {
-        if (!document.hidden && uiState.timer && uiState.timer.running) {
-          RestTimer.tick();
-        }
+        if (!document.hidden) { applyTheme(); if (uiState.timer && uiState.timer.running) RestTimer.tick(); }
         if (!document.hidden && uiState.wakeLockWanted && appState.activeWorkout) {
           WakeLockManager.acquire();
         }
       });
       if (typeof setInterval === 'function') {
         setInterval(function () {
-          if (!appState.activeWorkout) return;
+          applyTheme(); if (!appState.activeWorkout) return;
           if (uiState.activeTab === 'workout') syncActiveWorkoutLiveDOM(-1, -1);
           else updateTopNotices();
         }, 30000);
