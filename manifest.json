@@ -1,7 +1,7 @@
 {
-  "name": "FitCraft · 增肌减脂个人健身工作台",
-  "short_name": "FitCraft",
-  "description": "个人全能增肌减脂、凯圣王/谭成义训练打卡、有氧球类记录、卫健委四季饮食、体态与睡眠复盘工作台",
+  "name": "青莲渡 · 肉身问道台",
+  "short_name": "青莲渡",
+  "description": "青莲渡（FitCraft）个人体修与增肌减脂工作台：苦修打卡、灵膳账本、AI动作纠错、手表心率联动与遮天22境修行系统",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

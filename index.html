@@ -7,14 +7,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="FitCraft" />
+  <meta name="apple-mobile-web-app-title" content="青莲渡" />
   <title>FitCraft · 增肌减脂个人健身工作台</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261244" />
+  <link id="app-favicon" rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css?v=20261245" />
 </head>
 <body>
+  <div id="zt-splash-overlay" class="zt-splash-overlay hidden" role="dialog" aria-modal="false" aria-label="青莲渡启幕"></div>
   <header class="app-header">
     <div class="header-inner">
       <div class="header-top">
@@ -26,7 +27,7 @@
           </div>
           <div style="min-width:0">
             <div class="flex items-center gap-1" style="min-width:0">
-              <h1 class="brand-title">FitCraft 增肌减脂工作台</h1>
+              <h1 class="brand-title" id="brand-title">FitCraft 增肌减脂工作台</h1>
               <span id="mobile-active-page-pill" class="badge badge-primary mobile-only-pill">总览</span>
             </div>
             <p class="brand-sub" id="header-goal-summary">正在加载个人目标...</p>
@@ -76,7 +77,7 @@
 
     <div id="demo-mode-banner" class="notice-banner hidden">
       <div>
-        <strong>当前为 7 天示例体验模式</strong>
+        <strong id="demo-mode-title">当前为 7 天示例体验模式</strong>
         <span class="text-muted">（已内置体重曲线、4 次训练和饮食样本，方便您提前熟悉所有图表与功能）</span>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -150,19 +151,19 @@
   <!-- Mobile Bottom Navigation Bar (<768px) -->
   <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="移动端快捷导航">
     <button type="button" class="mobile-nav-btn active" data-tab="dashboard">
-      <span class="mobile-nav-ico">🏠</span><span>总览</span>
+      <span class="mobile-nav-ico">🏠</span><span class="mobile-nav-lbl">总览</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="workout">
-      <span class="mobile-nav-ico">🏋️</span><span>训练</span>
+      <span class="mobile-nav-ico">🏋️</span><span class="mobile-nav-lbl">训练</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="nutrition">
-      <span class="mobile-nav-ico">🥗</span><span>饮食</span>
+      <span class="mobile-nav-ico">🥗</span><span class="mobile-nav-lbl">饮食</span>
     </button>
     <button type="button" class="mobile-nav-btn" data-tab="insights">
-      <span class="mobile-nav-ico">📊</span><span>复盘</span>
+      <span class="mobile-nav-ico">📊</span><span class="mobile-nav-lbl">复盘</span>
     </button>
     <button type="button" class="mobile-nav-btn" id="btn-mobile-more-nav">
-      <span class="mobile-nav-ico">⋯</span><span>更多</span>
+      <span class="mobile-nav-ico">⋯</span><span class="mobile-nav-lbl">更多</span>
     </button>
   </nav>
 
@@ -170,7 +171,7 @@
   <div id="mobile-more-drawer" class="mobile-more-drawer hidden" role="dialog" aria-modal="true" aria-label="全部功能入口">
     <div class="mobile-more-sheet">
       <div class="flex items-center justify-between">
-        <div class="fw-700 fs-14">全部工作台模块</div>
+        <div class="fw-700 fs-14" id="mobile-more-drawer-title">全部工作台模块</div>
         <button type="button" class="btn btn-xs btn-secondary" id="btn-close-mobile-more">关闭</button>
       </div>
       <div class="mobile-more-grid">
@@ -191,21 +192,21 @@
 
   <div id="print-report-root" class="print-only-root"></div>
 
-  <script src="./data/exercises.js?v=20261244"></script>
-  <script src="./data/plans.js?v=20261244"></script>
-  <script src="./data/foods.js?v=20261244"></script>
-  <script src="./modules/insights.js?v=20261244"></script>
-  <script src="./modules/pro_features.js?v=20261244"></script>
-  <script src="./modules/cloud_sync.js?v=20261244"></script>
-  <script src="./modules/photo_ai.js?v=20261244"></script>
-  <script src="./modules/suite_upgrades.js?v=20261244"></script>
-  <script src="./modules/charts.js?v=20261244"></script>
-  <script src="./modules/first_principles.js?v=20261244"></script>
-  <script src="./modules/watch_bridge.js?v=20261244"></script>
-  <script src="./modules/training_diet_v2.js?v=20261244"></script>
-  <script src="./modules/form_coach.js?v=20261244"></script>
-  <script src="./modules/themes.js?v=20261244"></script>
-  <script src="./modules/cultivation.js?v=20261244"></script>
-  <script src="./app.js?v=20261244"></script>
+  <script src="./data/exercises.js?v=20261245"></script>
+  <script src="./data/plans.js?v=20261245"></script>
+  <script src="./data/foods.js?v=20261245"></script>
+  <script src="./modules/insights.js?v=20261245"></script>
+  <script src="./modules/pro_features.js?v=20261245"></script>
+  <script src="./modules/cloud_sync.js?v=20261245"></script>
+  <script src="./modules/photo_ai.js?v=20261245"></script>
+  <script src="./modules/suite_upgrades.js?v=20261245"></script>
+  <script src="./modules/charts.js?v=20261245"></script>
+  <script src="./modules/first_principles.js?v=20261245"></script>
+  <script src="./modules/watch_bridge.js?v=20261245"></script>
+  <script src="./modules/training_diet_v2.js?v=20261245"></script>
+  <script src="./modules/form_coach.js?v=20261245"></script>
+  <script src="./modules/themes.js?v=20261245"></script>
+  <script src="./modules/cultivation.js?v=20261245"></script>
+  <script src="./app.js?v=20261245"></script>
 </body>
 </html>

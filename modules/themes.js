@@ -1,7 +1,7 @@
-/* FitCraft Module: 12-Skin Theme Engine & Smart Modes (v20261244)
+/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261245)
    - 8 classic/modern skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
    - 4 Zhetian cultivation skins: Nine Dragons Bronze, Lotus Ink Wash, Astral Starway, Ancient Saint Body
-   - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, CloudSync cross-device sync toggle, PWA theme-color sync
+   - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, 青莲渡 dynamic branding/splash, CloudSync sync toggle, PWA theme-color sync
 */
 (function (global) {
   'use strict';
@@ -172,8 +172,117 @@
     nightStartHour: 19,
     workoutFireEnabled: false,
     workoutFireTheme: 'ember',
+    brandingMode: 'auto_zhetian',
+    splashEnabled: true,
     syncToCloud: true,
     updatedAt: 0
+  };
+
+  const BRAND_MODES = ['auto_zhetian', 'always_zhetian', 'classic'];
+
+  const BRAND_CATALOG = {
+    classic: {
+      brandTitle: 'FitCraft 增肌减脂工作台',
+      docTitle: 'FitCraft · 增肌减脂个人健身工作台',
+      faviconHref: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E",
+      drawerTitle: '全部工作台模块',
+      demoTitle: '当前为 7 天示例体验模式',
+      demoOnboardBtn: '🚀 60秒快速建档',
+      demoClearBtn: '清空示例，开始我的真实记录',
+      moreNav: { ico: '⋯', lbl: '更多' },
+      fallbackPill: '工作台',
+      goalMarkerFrom: ' · 日需灵气 ',
+      goalMarkerTo: ' · 每日目标 ',
+      desktopTabs: {
+        dashboard: '总览仪表盘',
+        workout: '训练打卡',
+        nutrition: '饮食账本',
+        insights: '复盘与恢复',
+        calculator: '热量与评估',
+        plans: '方案推荐',
+        exercises: '动作百科',
+        sleep: '睡眠恢复',
+        posture: '体态评估',
+        body: '维度与备份'
+      },
+      pillTabs: {
+        dashboard: '总览',
+        workout: '训练打卡',
+        nutrition: '饮食账本',
+        insights: '复盘与恢复',
+        calculator: '热量与评估',
+        plans: '方案推荐',
+        exercises: '动作百科',
+        sleep: '睡眠恢复',
+        posture: '体态评估',
+        body: '维度与备份'
+      },
+      mobileTabs: {
+        dashboard: { ico: '🏠', lbl: '总览' },
+        workout: { ico: '🏋️', lbl: '训练' },
+        nutrition: { ico: '🥗', lbl: '饮食' },
+        insights: { ico: '📊', lbl: '复盘' }
+      },
+      drawerTabs: {
+        calculator: '🔥 热量与评估',
+        plans: '📋 方案推荐',
+        exercises: '📖 动作百科',
+        sleep: '😴 睡眠恢复',
+        posture: '🧍 体态评估',
+        body: '📏 维度与备份'
+      }
+    },
+    zhetian: {
+      brandTitle: '青莲渡',
+      docTitle: '青莲渡 · 肉身问道台',
+      faviconHref: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231e6b63'/%3E%3Crect x='2' y='2' width='20' height='20' rx='4.5' fill='none' stroke='%23e5b954' stroke-width='1.3'/%3E%3Cpath d='M12 5.2c1.8 2.4 2.8 4.7 2.8 7.2 0 2.3-1.2 4.1-2.8 5.2-1.6-1.1-2.8-2.9-2.8-5.2 0-2.5 1-4.8 2.8-7.2z' fill='%23f3d27a'/%3E%3Cpath d='M6.3 10.6c2.1.6 3.7 2.1 4.4 4.1-2.1.3-4-.4-5.1-1.9.1-.8.3-1.5.7-2.2zm11.4 0c.4.7.6 1.4.7 2.2-1.1 1.5-3 2.2-5.1 1.9.7-2 2.3-3.5 4.4-4.1z' fill='%23e5b954' opacity='0.9'/%3E%3C/svg%3E",
+      drawerTitle: '青莲渡 · 秘境全览',
+      demoTitle: '当前为七日演武示例',
+      demoOnboardBtn: '🪷 六十息筑基建档',
+      demoClearBtn: '散去示例，开启真实修行',
+      moreNav: { ico: '⋯', lbl: '秘境' },
+      fallbackPill: '道台',
+      goalMarkerFrom: ' · 每日目标 ',
+      goalMarkerTo: ' · 日需灵气 ',
+      desktopTabs: {
+        dashboard: '道台总览',
+        workout: '苦修打卡',
+        nutrition: '灵膳账本',
+        insights: '悟道复盘',
+        calculator: '灵气测算',
+        plans: '帝经课表',
+        exercises: '招式典籍',
+        sleep: '吐纳养神',
+        posture: '正骨塑形',
+        body: '肉身玉简'
+      },
+      pillTabs: {
+        dashboard: '道台',
+        workout: '苦修打卡',
+        nutrition: '灵膳账本',
+        insights: '悟道复盘',
+        calculator: '灵气测算',
+        plans: '帝经课表',
+        exercises: '招式典籍',
+        sleep: '吐纳养神',
+        posture: '正骨塑形',
+        body: '肉身玉简'
+      },
+      mobileTabs: {
+        dashboard: { ico: '🪷', lbl: '道台' },
+        workout: { ico: '🏋️', lbl: '苦修' },
+        nutrition: { ico: '🥗', lbl: '灵膳' },
+        insights: { ico: '📊', lbl: '悟道' }
+      },
+      drawerTabs: {
+        calculator: '🔥 灵气测算',
+        plans: '📜 帝经课表',
+        exercises: '📖 招式典籍',
+        sleep: '🌙 吐纳养神',
+        posture: '🧘 正骨塑形',
+        body: '📏 肉身玉简'
+      }
+    }
   };
 
   function pad2(n) {
@@ -203,6 +312,11 @@
     return THEME_MAP[fb] ? fb : 'light';
   }
 
+  function normalizeBrandingMode(mode) {
+    const m = String(mode || '');
+    return BRAND_MODES.indexOf(m) >= 0 ? m : 'auto_zhetian';
+  }
+
   function ensureThemeState(st) {
     if (!st || typeof st !== 'object') return Object.assign({}, DEFAULT_PREFS);
     st.theme = normalizeThemeId(st.theme, 'light');
@@ -215,6 +329,8 @@
       nightStartHour: clampHour(p.nightStartHour !== undefined ? p.nightStartHour : DEFAULT_PREFS.nightStartHour, DEFAULT_PREFS.nightStartHour),
       workoutFireEnabled: Boolean(p.workoutFireEnabled),
       workoutFireTheme: normalizeThemeId(p.workoutFireTheme, 'ember'),
+      brandingMode: normalizeBrandingMode(p.brandingMode),
+      splashEnabled: p.splashEnabled !== false,
       syncToCloud: p.syncToCloud !== false,
       updatedAt: Number(p.updatedAt) || 0
     };
@@ -265,6 +381,88 @@
     };
   }
 
+  function isZhetianBrandActive(ctx, nowDate, preResolved) {
+    const res = preResolved || resolveEffectiveTheme(ctx, nowDate);
+    const mode = res.prefs.brandingMode;
+    if (mode === 'always_zhetian') return true;
+    if (mode === 'classic') return false;
+    return Boolean(res.theme && res.theme.group === 'zhetian');
+  }
+
+  function getTabLabel(tabId, ctx) {
+    const isZt = isZhetianBrandActive(ctx);
+    const pack = isZt ? BRAND_CATALOG.zhetian : BRAND_CATALOG.classic;
+    return pack.pillTabs[tabId] || pack.fallbackPill;
+  }
+
+  function syncBrandingDOM(ctx, preResolved) {
+    if (typeof document === 'undefined') return false;
+    const isZt = isZhetianBrandActive(ctx, undefined, preResolved);
+    const pack = isZt ? BRAND_CATALOG.zhetian : BRAND_CATALOG.classic;
+    const getById = document.getElementById ? function (id) { return document.getElementById(id); } : function () { return null; };
+    const qAll = document.querySelectorAll ? function (sel) { return document.querySelectorAll(sel) || []; } : function () { return []; };
+
+    const brandEl = getById('brand-title');
+    if (brandEl) brandEl.textContent = pack.brandTitle;
+
+    if (typeof document.title === 'string' || 'title' in document) {
+      document.title = pack.docTitle;
+    }
+
+    const favEl = getById('app-favicon');
+    if (favEl && favEl.setAttribute) favEl.setAttribute('href', pack.faviconHref);
+
+    qAll('#main-nav [data-tab]').forEach(function (btn) {
+      const tab = btn.getAttribute('data-tab');
+      if (pack.desktopTabs[tab]) btn.textContent = pack.desktopTabs[tab];
+    });
+
+    qAll('#mobile-bottom-nav [data-tab]').forEach(function (btn) {
+      const tab = btn.getAttribute('data-tab');
+      const spec = pack.mobileTabs[tab];
+      if (!spec) return;
+      const icoEl = btn.querySelector ? btn.querySelector('.mobile-nav-ico') : null;
+      const lblEl = btn.querySelector ? btn.querySelector('.mobile-nav-lbl') : null;
+      if (icoEl) icoEl.textContent = spec.ico;
+      if (lblEl) lblEl.textContent = spec.lbl;
+    });
+
+    const moreBtn = getById('btn-mobile-more-nav');
+    if (moreBtn) {
+      const mIco = moreBtn.querySelector ? moreBtn.querySelector('.mobile-nav-ico') : null;
+      const mLbl = moreBtn.querySelector ? moreBtn.querySelector('.mobile-nav-lbl') : null;
+      if (mIco) mIco.textContent = pack.moreNav.ico;
+      if (mLbl) mLbl.textContent = pack.moreNav.lbl;
+    }
+
+    qAll('#mobile-more-drawer [data-tab]').forEach(function (btn) {
+      const tab = btn.getAttribute('data-tab');
+      if (pack.drawerTabs[tab]) btn.textContent = pack.drawerTabs[tab];
+    });
+
+    const drawerTitle = getById('mobile-more-drawer-title');
+    if (drawerTitle) drawerTitle.textContent = pack.drawerTitle;
+
+    const demoTitle = getById('demo-mode-title');
+    if (demoTitle) demoTitle.textContent = pack.demoTitle;
+    const demoOb = getById('btn-open-onboarding-banner');
+    if (demoOb) demoOb.textContent = pack.demoOnboardBtn;
+    const demoClr = getById('btn-clear-demo');
+    if (demoClr) demoClr.textContent = pack.demoClearBtn;
+
+    const goalEl = getById('header-goal-summary');
+    if (goalEl && typeof goalEl.textContent === 'string' && goalEl.textContent.indexOf(pack.goalMarkerFrom) !== -1) {
+      goalEl.textContent = goalEl.textContent.replace(pack.goalMarkerFrom, pack.goalMarkerTo);
+    }
+
+    const activeTab = (ctx && ctx.uiState && ctx.uiState.activeTab) || '';
+    const mobPill = getById('mobile-active-page-pill');
+    if (mobPill && activeTab) {
+      mobPill.textContent = pack.pillTabs[activeTab] || pack.fallbackPill;
+    }
+    return isZt;
+  }
+
   function applyTheme(ctx, nowDate) {
     const res = resolveEffectiveTheme(ctx, nowDate);
     if (typeof document !== 'undefined' && document.documentElement) {
@@ -282,6 +480,8 @@
       if (themeMeta && themeMeta.setAttribute) {
         themeMeta.setAttribute('content', res.theme.themeColor);
       }
+
+      syncBrandingDOM(ctx, res);
     }
     return res;
   }
@@ -449,6 +649,30 @@
             '</div>' +
 
             '<div class="theme-smart-row">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="min-w-0">' +
+                  '<div class="fw-600 fs-13">🪷 名称、标签与开屏联动（青莲渡 · 方案 A）</div>' +
+                  '<div class="fs-12 text-muted">当前生效：' + (isZhetianBrandActive(ctx, undefined, res) ? '青莲渡 · 道台标签' : 'FitCraft · 经典标签') + '</div>' +
+                '</div>' +
+                '<div class="flex flex-wrap items-center gap-1">' +
+                  '<button type="button" class="btn btn-xs ' + (prefs.splashEnabled ? 'btn-primary' : 'btn-secondary') + '" id="btn-theme-toggle-splash">' +
+                    (prefs.splashEnabled ? '开屏仪式:开' : '开屏仪式:关') +
+                  '</button>' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-zt-preview-splash">🪷 预览青莲渡开屏</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="mt-2">' +
+                '<label class="theme-field"><span class="fs-12 text-muted">名称与标签模式</span>' +
+                  '<select class="select input-sm" id="theme-brand-mode-select">' +
+                    '<option value="auto_zhetian"' + (prefs.brandingMode === 'auto_zhetian' ? ' selected' : '') + '>跟随遮天皮肤自动切换（默认）</option>' +
+                    '<option value="always_zhetian"' + (prefs.brandingMode === 'always_zhetian' ? ' selected' : '') + '>全皮肤固定「青莲渡」</option>' +
+                    '<option value="classic"' + (prefs.brandingMode === 'classic' ? ' selected' : '') + '>全皮肤保持经典原名</option>' +
+                  '</select>' +
+                '</label>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="theme-smart-row">' +
               '<div class="flex items-center justify-between gap-2">' +
                 '<div class="min-w-0">' +
                   '<div class="fw-600 fs-13">☁️ CloudSync 跨端同步主题偏好</div>' +
@@ -563,6 +787,18 @@
       return true;
     }
 
+    if (id === 'btn-theme-toggle-splash') {
+      const prefs = ensureThemeState(ctx.appState);
+      prefs.splashEnabled = !prefs.splashEnabled;
+      prefs.updatedAt = Date.now();
+      if (typeof ctx.persistState === 'function') ctx.persistState();
+      refreshModalBody(ctx);
+      if (typeof ctx.showToast === 'function') {
+        ctx.showToast(prefs.splashEnabled ? '已开启青莲渡开屏仪式（冷启动 1.25 秒可轻触跳过）' : '已关闭开屏仪式，下次直接进入道台');
+      }
+      return true;
+    }
+
     if (id === 'btn-theme-toggle-cloud') {
       const prefs = ensureThemeState(ctx.appState);
       prefs.syncToCloud = !prefs.syncToCloud;
@@ -581,7 +817,7 @@
   function handleChange(target, ctx) {
     if (!target || !ctx || !ctx.appState) return false;
     const id = target.id || '';
-    if (['theme-day-select', 'theme-night-select', 'theme-day-hour', 'theme-night-hour', 'theme-fire-select'].indexOf(id) === -1) {
+    if (['theme-day-select', 'theme-night-select', 'theme-day-hour', 'theme-night-hour', 'theme-fire-select', 'theme-brand-mode-select'].indexOf(id) === -1) {
       return false;
     }
     const prefs = ensureThemeState(ctx.appState);
@@ -590,22 +826,31 @@
     else if (id === 'theme-day-hour') prefs.dayStartHour = clampHour(target.value, 7);
     else if (id === 'theme-night-hour') prefs.nightStartHour = clampHour(target.value, 19);
     else if (id === 'theme-fire-select') prefs.workoutFireTheme = normalizeThemeId(target.value, 'ember');
+    else if (id === 'theme-brand-mode-select') prefs.brandingMode = normalizeBrandingMode(target.value);
     prefs.updatedAt = Date.now();
     applyTheme(ctx);
     if (typeof ctx.persistState === 'function') ctx.persistState();
     refreshModalBody(ctx);
+    if (id === 'theme-brand-mode-select' && typeof ctx.showToast === 'function') {
+      const labels = { auto_zhetian: '跟随遮天皮肤自动切换', always_zhetian: '全皮肤固定「青莲渡」', classic: '全皮肤保持经典原名' };
+      ctx.showToast('已切换名称模式：' + (labels[prefs.brandingMode] || prefs.brandingMode));
+    }
     return true;
   }
 
   global.FitCraftThemes = {
-    VERSION: 'v20261244',
+    VERSION: 'v20261245',
     THEMES: THEMES,
     THEME_MAP: THEME_MAP,
     FIRE_THEME_IDS: FIRE_THEME_IDS,
+    BRAND_CATALOG: BRAND_CATALOG,
     DEFAULT_PREFS: DEFAULT_PREFS,
     normalizeThemeId: normalizeThemeId,
     ensureThemeState: ensureThemeState,
     resolveEffectiveTheme: resolveEffectiveTheme,
+    isZhetianBrandActive: isZhetianBrandActive,
+    getTabLabel: getTabLabel,
+    syncBrandingDOM: syncBrandingDOM,
     applyTheme: applyTheme,
     applyManualSkin: applyManualSkin,
     isDarkActive: isDarkActive,

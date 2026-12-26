@@ -3344,5 +3344,103 @@ html[data-skin="zt_saint"] .aw-sticky-bar {
   padding-top: 6px;
 }
 
+/* Ethereal 青莲渡 Opening Splash Overlay (v20261245) */
+.zt-splash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  background: var(--background);
+  background-image:
+    radial-gradient(ellipse at 50% 30%, var(--accent), transparent 58%),
+    radial-gradient(ellipse at 50% 85%, rgba(184, 134, 36, 0.10), transparent 46%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.32s ease;
+}
+.zt-splash-overlay.hidden {
+  display: none;
+}
+.zt-splash-overlay.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.zt-splash-btn {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--foreground);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.zt-splash-card {
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.zt-splash-ring {
+  width: 82px;
+  height: 82px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 72%);
+  border: 1px solid var(--card-border);
+  box-shadow: 0 0 28px var(--accent);
+}
+.zt-splash-brand {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+.zt-splash-sub {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  padding-left: 0.26em;
+  color: var(--link);
+}
+.zt-splash-realm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--link);
+  border: 1px solid var(--card-border);
+}
+.zt-splash-quote {
+  font-size: 13px;
+  line-height: 1.65;
+  font-style: italic;
+  color: var(--muted-foreground);
+  max-width: 290px;
+}
+.zt-splash-hint {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--muted-foreground);
+  opacity: 0.78;
+}
+
 
 

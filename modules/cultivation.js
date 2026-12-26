@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261244';
+  const VERSION = 'v20261245';
   const PACING_LABEL = '长线苦修节奏';
 
   const DAILY_XP_CAP = 500;
@@ -646,9 +646,98 @@
     return ' · 🐉 +' + entry.xp + ' 修为';
   }
 
+  let _splashFadeTimer = null;
+  let _splashHideTimer = null;
+
+  function hideSplash() {
+    if (_splashFadeTimer) { clearTimeout(_splashFadeTimer); _splashFadeTimer = null; }
+    if (_splashHideTimer) { clearTimeout(_splashHideTimer); _splashHideTimer = null; }
+    if (typeof document === 'undefined' || !document.getElementById) return false;
+    const el = document.getElementById('zt-splash-overlay');
+    if (!el) return false;
+    if (el.classList) {
+      el.classList.add('hidden');
+      el.classList.remove('is-leaving');
+    }
+    el.innerHTML = '';
+    return true;
+  }
+
+  function maybeShowSplash(ctx, forcePreview) {
+    if (!ctx || !ctx.appState || typeof document === 'undefined' || !document.getElementById) return false;
+    const el = document.getElementById('zt-splash-overlay');
+    if (!el) return false;
+    const tCtx = typeof ctx.buildThemeCtx === 'function' ? ctx.buildThemeCtx() : { appState: ctx.appState };
+    const themesMod = ctx.THEMES || (typeof global !== 'undefined' ? global.FitCraftThemes : null);
+    const prefs = (themesMod && typeof themesMod.ensureThemeState === 'function')
+      ? themesMod.ensureThemeState(ctx.appState)
+      : (ctx.appState.themePrefs || {});
+    const isZtBrand = (themesMod && typeof themesMod.isZhetianBrandActive === 'function')
+      ? themesMod.isZhetianBrandActive(tCtx)
+      : false;
+
+    if (!forcePreview) {
+      if (!isZtBrand || prefs.splashEnabled === false) return false;
+      try {
+        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          return false;
+        }
+      } catch (e) {}
+      if (typeof sessionStorage === 'undefined') return false;
+      try {
+        if (sessionStorage.getItem('fitcraft_zt_splash_seen') === '1') return false;
+        sessionStorage.setItem('fitcraft_zt_splash_seen', '1');
+      } catch (e) {
+        return false;
+      }
+    }
+
+    hideSplash();
+    const sum = computeSummary(ctx.appState);
+    el.innerHTML =
+      '<button type="button" id="btn-zt-splash-skip" class="zt-splash-btn" aria-label="轻触进入青莲渡">' +
+        '<div class="zt-splash-card">' +
+          '<div class="zt-splash-ring">' +
+            '<div class="zt-seal" aria-hidden="true">' + esc(sum.current.seal) + '</div>' +
+          '</div>' +
+          '<div class="zt-splash-brand zt-serif">青莲渡</div>' +
+          '<div class="zt-splash-sub">肉身问道台</div>' +
+          '<div class="zt-splash-realm">' + esc(sum.current.chapterName) + ' · ' + esc(sum.current.name) + ' · Lv.' + sum.level + ' / ' + sum.totalRealms + ' 境</div>' +
+          '<div class="zt-splash-quote zt-serif">' + esc(sum.current.quote) + '</div>' +
+          '<div class="zt-splash-hint">轻触任意处进入道台</div>' +
+        '</div>' +
+      '</button>';
+    if (el.classList) {
+      el.classList.remove('hidden');
+      el.classList.remove('is-leaving');
+    }
+    if (typeof setTimeout === 'function') {
+      _splashFadeTimer = setTimeout(function () {
+        _splashFadeTimer = null;
+        if (el.classList) el.classList.add('is-leaving');
+        _splashHideTimer = setTimeout(function () {
+          hideSplash();
+        }, 320);
+      }, 1250);
+    }
+    return true;
+  }
+
   function handleClick(target, ctx) {
     if (!target || !ctx || !ctx.appState) return false;
     const id = target.id || '';
+
+    if (id === 'btn-zt-preview-splash') {
+      if (typeof ctx.closeModal === 'function') ctx.closeModal();
+      maybeShowSplash(ctx, true);
+      return true;
+    }
+
+    if (id === 'btn-zt-splash-skip') {
+      hideSplash();
+      return true;
+    }
 
     if (id === 'btn-cultivation-realm' || id === 'btn-cultivation-drawer-open' || id === 'btn-zt-dash-modal' || id === 'btn-zt-award-modal') {
       openModal(ctx);
@@ -730,6 +819,8 @@
     openModal: openModal,
     renderWorkoutAwardCardHtml: renderWorkoutAwardCardHtml,
     formatImportToastSuffix: formatImportToastSuffix,
+    maybeShowSplash: maybeShowSplash,
+    hideSplash: hideSplash,
     handleClick: handleClick
   };
 })(typeof window !== 'undefined' ? window : globalThis);

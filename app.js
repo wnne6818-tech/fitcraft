@@ -7109,7 +7109,7 @@
         const goalObj = GOAL_PRESETS[appState.profile.goal] || GOAL_PRESETS.recomp;
         const plan = getPlanWithOverrides(appState.activePlanId);
         document.getElementById('header-goal-summary').textContent =
-          goalObj.label.split(' ')[0] + ' · 每日目标 ' + targets.targetCalories + ' kcal（蛋白 ' + targets.proteinG + 'g）· ' + plan.name.split('·')[0].trim();
+          goalObj.label.split(' ')[0] + ((THEMES.isZhetianBrandActive && THEMES.isZhetianBrandActive(buildThemeCtx())) ? ' · 日需灵气 ' : ' · 每日目标 ') + targets.targetCalories + ' kcal（蛋白 ' + targets.proteinG + 'g）· ' + plan.name.split('·')[0].trim();
         if (CULT.syncHeaderDOM) CULT.syncHeaderDOM(appState);
       }
 
@@ -7138,7 +7138,7 @@
       }
 
       function buildThemeCtx() {
-        return { appState: appState, getLocalDateStr: getLocalDateStr, isDayTrainedInPlan: isDayTrainedInPlan, openModal: openModal, closeModal: closeModal, persistState: persistState, showToast: showToast };
+        return { appState: appState, uiState: uiState, getLocalDateStr: getLocalDateStr, isDayTrainedInPlan: isDayTrainedInPlan, openModal: openModal, closeModal: closeModal, persistState: persistState, showToast: showToast };
       }
       function buildCultCtx() { return { appState: appState, uiState: uiState, openModal: openModal, closeModal: closeModal, persistState: persistState, renderApp: renderApp, showToast: showToast, applyTheme: applyTheme, buildThemeCtx: buildThemeCtx, THEMES: THEMES }; }
       function applyTheme() {
@@ -7495,7 +7495,7 @@
             btn.classList.toggle('active', btn.getAttribute('data-tab') === uiState.activeTab);
           });
           const mobPill = document.getElementById('mobile-active-page-pill');
-          if (mobPill) mobPill.textContent = TAB_SHORT_LABELS[uiState.activeTab] || '工作台';
+          if (mobPill) mobPill.textContent = (THEMES.getTabLabel ? THEMES.getTabLabel(uiState.activeTab, buildThemeCtx()) : (TAB_SHORT_LABELS[uiState.activeTab] || '工作台'));
           const moreBtn = document.getElementById('btn-mobile-more-nav');
           if (moreBtn) moreBtn.classList.toggle('active', ['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1);
           const container = document.getElementById('tab-content');
@@ -12048,7 +12048,7 @@
       syncCustomExerciseMap();
       applyTheme();
       RestTimer.syncDOM();
-      renderApp();
+      renderApp(); if (CULT.maybeShowSplash) CULT.maybeShowSplash(buildCultCtx(), false);
       if (INSIGHTS.ProgressPhotoStore && INSIGHTS.ProgressPhotoStore.init) {
         INSIGHTS.ProgressPhotoStore.init(function () {
           if (uiState.activeTab === 'body') renderApp();
