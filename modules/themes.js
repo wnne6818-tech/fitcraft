@@ -1,4 +1,4 @@
-/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261245)
+/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261246)
    - 8 classic/modern skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
    - 4 Zhetian cultivation skins: Nine Dragons Bronze, Lotus Ink Wash, Astral Starway, Ancient Saint Body
    - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, 青莲渡 dynamic branding/splash, CloudSync sync toggle, PWA theme-color sync
@@ -185,6 +185,7 @@
       brandTitle: 'FitCraft 增肌减脂工作台',
       docTitle: 'FitCraft · 增肌减脂个人健身工作台',
       faviconHref: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E",
+      brandIconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5h11M6.5 17.5h11M4 10v4M20 10v4M7 8v8M17 8v8M12 6.5v11"/></svg>',
       drawerTitle: '全部工作台模块',
       demoTitle: '当前为 7 天示例体验模式',
       demoOnboardBtn: '🚀 60秒快速建档',
@@ -235,7 +236,8 @@
     zhetian: {
       brandTitle: '青莲渡',
       docTitle: '青莲渡 · 肉身问道台',
-      faviconHref: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231e6b63'/%3E%3Crect x='2' y='2' width='20' height='20' rx='4.5' fill='none' stroke='%23e5b954' stroke-width='1.3'/%3E%3Cpath d='M12 5.2c1.8 2.4 2.8 4.7 2.8 7.2 0 2.3-1.2 4.1-2.8 5.2-1.6-1.1-2.8-2.9-2.8-5.2 0-2.5 1-4.8 2.8-7.2z' fill='%23f3d27a'/%3E%3Cpath d='M6.3 10.6c2.1.6 3.7 2.1 4.4 4.1-2.1.3-4-.4-5.1-1.9.1-.8.3-1.5.7-2.2zm11.4 0c.4.7.6 1.4.7 2.2-1.1 1.5-3 2.2-5.1 1.9.7-2 2.3-3.5 4.4-4.1z' fill='%23e5b954' opacity='0.9'/%3E%3C/svg%3E",
+      faviconHref: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5.5' fill='%23f5efe2'/%3E%3Crect x='2' y='2' width='20' height='20' rx='4' fill='none' stroke='%231e6b63' stroke-width='1.8'/%3E%3Ccircle cx='12' cy='6.8' r='1.4' fill='%23c2342c'/%3E%3Cpath d='M12 9.2c2.1 2.4 2.4 4.8 0 7.2-2.4-2.4-2.1-4.8 0-7.2z' fill='%231e6b63'/%3E%3Cpath d='M6.8 12c2.1.3 3.5 1.7 4.1 3.9-2.2.1-3.7-1.3-4.1-3.9zM17.2 12c-2.1.3-3.5 1.7-4.1 3.9 2.2.1 3.7-1.3 4.1-3.9z' fill='%23b88928'/%3E%3C/svg%3E",
+      brandIconSvg: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="12" cy="7.6" r="1.15" fill="currentColor" stroke="none"/><path d="M12 9.8c1.9 2.2 2.2 4.3 0 6.5-2.2-2.2-1.9-4.3 0-6.5z" fill="currentColor" fill-opacity="0.22"/><path d="M7.2 12.2c1.9.3 3.2 1.5 3.8 3.6-2 .1-3.4-1.2-3.8-3.6z"/><path d="M16.8 12.2c-1.9.3-3.2 1.5-3.8 3.6 2 .1 3.4-1.2 3.8-3.6z"/><path d="M7.8 18h8.4"/></svg>',
       drawerTitle: '青莲渡 · 秘境全览',
       demoTitle: '当前为七日演武示例',
       demoOnboardBtn: '🪷 六十息筑基建档',
@@ -411,6 +413,9 @@
 
     const favEl = getById('app-favicon');
     if (favEl && favEl.setAttribute) favEl.setAttribute('href', pack.faviconHref);
+
+    const iconEl = getById('brand-icon');
+    if (iconEl && pack.brandIconSvg) iconEl.innerHTML = pack.brandIconSvg;
 
     qAll('#main-nav [data-tab]').forEach(function (btn) {
       const tab = btn.getAttribute('data-tab');
@@ -839,7 +844,7 @@
   }
 
   global.FitCraftThemes = {
-    VERSION: 'v20261245',
+    VERSION: 'v20261246',
     THEMES: THEMES,
     THEME_MAP: THEME_MAP,
     FIRE_THEME_IDS: FIRE_THEME_IDS,
