@@ -418,6 +418,10 @@
       .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
     merged.postureLogs = mergeArrayByKey(loc.postureLogs, rem.postureLogs, byId, deletedIds, localTs, remoteTs)
       .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    if (Array.isArray(loc.localPostureLogs) || Array.isArray(rem.localPostureLogs)) {
+      merged.localPostureLogs = mergeArrayByKey(loc.localPostureLogs, rem.localPostureLogs, byId, deletedIds, localTs, remoteTs)
+        .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+    }
     merged.customFoods = mergeArrayByKey(loc.customFoods, rem.customFoods, byId, deletedIds, localTs, remoteTs);
     merged.customExercises = mergeArrayByKey(loc.customExercises, rem.customExercises, byId, deletedIds, localTs, remoteTs);
     merged.customPlans = mergeArrayByKey(loc.customPlans, rem.customPlans, byId, deletedIds, localTs, remoteTs);
@@ -727,6 +731,7 @@
       merged.sleepPrefs = Object.assign({}, blank.sleepPrefs, remoteState.sleepPrefs || {});
       if (!Array.isArray(merged.sleepLogs)) merged.sleepLogs = [];
       if (!Array.isArray(merged.postureLogs)) merged.postureLogs = [];
+      if (!Array.isArray(merged.localPostureLogs)) merged.localPostureLogs = [];
       if (!Array.isArray(merged.workouts)) merged.workouts = [];
       if (!Array.isArray(merged.bodyLogs)) merged.bodyLogs = [];
       if (!Array.isArray(merged.customFoods)) merged.customFoods = [];

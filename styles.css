@@ -3744,5 +3744,164 @@ html[data-skin="zt_saint"] .aw-sticky-bar {
   opacity: 0.78;
 }
 
-
-
+/* =========================================================
+   Regional Standing & Seated Posture Workbench (v20261251)
+   ========================================================= */
+.lp-workbench-card {
+  border: 1.5px solid var(--primary);
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-score-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  flex-shrink: 0;
+}
+.lp-mode-region-bar {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-left-pane,
+.lp-right-pane {
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-shot-guide {
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--secondary);
+  border-left: 3px solid var(--primary);
+  overflow-wrap: anywhere;
+}
+.lp-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 8px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.lp-camera-box {
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--secondary);
+  border: 1px solid var(--primary);
+  min-width: 0;
+  max-width: 100%;
+}
+.lp-video-wrap {
+  display: flex;
+  justify-content: center;
+  background: #020617;
+  border-radius: 8px;
+  overflow: hidden;
+  max-height: 290px;
+}
+.lp-video-wrap video {
+  width: 100%;
+  max-height: 290px;
+  object-fit: contain;
+}
+.lp-video-wrap video.is-mirrored {
+  transform: scaleX(-1);
+}
+.lp-detect-banner {
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--link);
+  border: 1px solid var(--card-border);
+  overflow-wrap: anywhere;
+}
+.lp-metrics-card,
+.lp-finding-card,
+.lp-actions-footer {
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.lp-metric-row {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--secondary);
+}
+.lp-muscle-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  min-width: 0;
+}
+.lp-step-card {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  min-width: 0;
+}
+.lp-gym-guard {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--card);
+  border-left: 2.5px solid var(--warning);
+  line-height: 1.45;
+}
+.lp-ergo-box {
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--accent);
+  border: 1px solid var(--card-border);
+}
+.lp-ergo-list {
+  margin: 4px 0 0 0;
+  padding-left: 17px;
+  line-height: 1.6;
+}
+.lp-ergo-list li + li {
+  margin-top: 4px;
+}
+.lp-healthy-box {
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  line-height: 1.6;
+}
+.lp-ai-report-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--secondary);
+  border: 1px solid var(--primary);
+  overflow-wrap: anywhere;
+}
+.lp-error-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  background: var(--secondary);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  .lp-mode-region-bar,
+  .lp-metrics-card,
+  .lp-finding-card,
+  .lp-actions-footer {
+    padding: 9px;
+  }
+}

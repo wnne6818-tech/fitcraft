@@ -275,11 +275,11 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {}, LP = window.FitCraftLocalPosture || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; } function buildVgCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, getAllExercises: getAllExercises, getPlanWithOverrides: getPlanWithOverrides, getLocalDateStr: getLocalDateStr, getWeekdayIndex: getWeekdayIndex, openModal: openModal, closeModal: closeModal, showToast: showToast, renderApp: renderApp }; }
-
+      function buildLpCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, POSTURE_PROBLEMS: POSTURE_PROBLEMS, FoodPhotoAI: FoodPhotoAI, getLocalDateStr: getLocalDateStr, downloadTextFile: downloadTextFile, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, isDarkActive: function () { return THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark'; } }; }
       let _chartsInst = null;
       function CH() {
         if (!_chartsInst) {
@@ -6753,7 +6753,7 @@
                 '<div class="fs-12 text-muted mt-1" style="line-height:1.45;">借鉴 posture-assessment 6维阈值与肌肉失衡图谱 + 凯圣王 B站原版康复视频</div>' +
               '</div>' +
             '</div>' +
-
+            (LP.renderLocalPostureSectionHtml ? LP.renderLocalPostureSectionHtml(buildLpCtx()) : '') +
             // 2. Interactive Photo Landmark Measurement + 8-Item Clinical Self-Test
             '<div class="split-layout">' +
               // Left: Photo Plumb-Line Landmark Canvas
@@ -7499,7 +7499,7 @@
           const moreBtn = document.getElementById('btn-mobile-more-nav');
           if (moreBtn) moreBtn.classList.toggle('active', ['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1);
           const container = document.getElementById('tab-content');
-          if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
+          if (uiState.activeTab !== 'posture' && LP.onLeaveTab) LP.onLeaveTab(); if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
           else if (uiState.activeTab === 'calculator') {
             container.innerHTML = renderCalculator();
             bindCalculatorLiveHandlers();
@@ -7511,7 +7511,7 @@
           else if (uiState.activeTab === 'sleep') container.innerHTML = renderSleep();
           else if (uiState.activeTab === 'posture') {
             container.innerHTML = renderPosture();
-            PostureCanvas.bind();
+            PostureCanvas.bind(); if (LP.bindCanvas) LP.bindCanvas(buildLpCtx());
           }
           else if (uiState.activeTab === 'body') container.innerHTML = renderBody();
           else if (uiState.activeTab === 'insights') container.innerHTML = INSIGHTS.renderInsightsTab(buildInsightsContext());
@@ -7759,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (LP.handleClick && LP.handleClick(target, buildLpCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -11503,7 +11503,7 @@
           showToast(t.checked ? '已开启全自动双向云同步' : '已暂停自动云同步（仍可手动点击同步）');
           return;
         }
-        // Posture standing photo upload
+        if (LP.handleChange && LP.handleChange(t, buildLpCtx())) return;
         if (t.id === 'input-posture-photo' && t.files && t.files[0]) {
           const file = t.files[0];
           FoodPhotoAI.compressImageFile(file).then(function (imgData) {
@@ -11673,7 +11673,7 @@
               if (INSIGHTS.ensureExtendedState) INSIGHTS.ensureExtendedState(normalized);
               if (PRO.ensureProState) PRO.ensureProState(normalized);
               if (SUITE.ensureSuiteState) SUITE.ensureSuiteState(normalized);
-              if (FP.ensureFpState) FP.ensureFpState(normalized);
+              if (FP.ensureFpState) FP.ensureFpState(normalized); if (LP.ensureState) LP.ensureState(normalized);
               appState = normalized; uiState.calculatorPreview = null;
               syncCustomExerciseMap(); applyTheme(); persistState(); renderApp();
               showToast('备份恢复成功！');
@@ -11727,7 +11727,7 @@
       });
 
       document.addEventListener('input', function (ev) {
-        const t = ev.target; if (WATCH.handleInput && WATCH.handleInput(t, buildWatchCtx())) return;
+        const t = ev.target; if (WATCH.handleInput && WATCH.handleInput(t, buildWatchCtx())) return; if (LP.handleInput && LP.handleInput(t, buildLpCtx())) return;
         if (t.id === 'active-workout-note') {
           if (appState.activeWorkout) {
             appState.activeWorkout.note = t.value || '';

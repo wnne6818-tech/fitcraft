@@ -1,4 +1,4 @@
-/* FitCraft Module: 《遮天》22-Realm Fitness Cultivation System (v20261250)
+/* FitCraft Module: 《遮天》22-Realm Fitness Cultivation System (v20261251)
    - Slower pacing ("长线苦修节奏"): 0 → 500,000 EXP across 6 chapters / 22 realms
    - Deterministically derived from appState.workouts (strength, cardio, Watch Bridge imports)
    - Interactive lore modal with original novel lore, fitness mapping, breakthrough tips, quotes & skin matching
@@ -6,7 +6,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261250';
+  const VERSION = 'v20261251';
   const PACING_LABEL = '长线苦修节奏';
 
   const DAILY_XP_CAP = 500;
