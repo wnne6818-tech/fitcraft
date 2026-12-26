@@ -1,7 +1,10 @@
-/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261242)
+/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261247)
    - Local Edge: MediaPipe Pose Landmarker (Lite) lazy-loaded from ./vendor/mediapipe/
      (never precached on initial load; cached permanently in fitcraft-ml-v1 for offline use)
-   - Real-time camera coaching (skeleton overlay, angle HUD, rep FSM / plank hold timer, closed-loop earphone voice coach)
+   - Solo-Gym P0-P2: Gravity tilt de-rotation + 3D worldLandmarks + 45° oblique view,
+     multi-lens wide zoom + blind-placement voice sonar + auto-lock start,
+     multi-set standby loop + air salute gesture, numPoses=2 anti-passerby lock,
+     equipment occlusion tolerance, solo prop-placement cards, and camera-free audio coach
    - Post-set local video replay analysis (no video upload; frame-by-frame skeleton & issue timeline)
    - Optional 3-keyframe AI critique (Top + Bottom + Worst Issue strip) reusing FitCraftPhotoAI key
 */
@@ -222,6 +225,22 @@
     }
   };
 
+  // Solo tripod-free prop placement guide (P1-3) for all 12 profiles
+  const SOLO_PLACEMENT_GUIDE = {
+    squat: { prop: '靠水壶 / 2.5kg杠铃片', distance: '距身 1.5–2m', angle: '斜前 45° 仰拍', tip: '脚踝若被保护杠挡住，会自动启用髋膝容错追踪' },
+    hinge: { prop: '靠哑铃 / 水壶', distance: '距身 1.8m', angle: '正侧或斜前 45°', tip: '手机略仰拍露出髋膝肩；微幅圆腰可练后看 AI 三帧' },
+    pushup: { prop: '平放地面靠水壶/墙边', distance: '距身 1.5m', angle: '正侧面低机位', tip: '保持肩-髋-踝整条直线完整入镜' },
+    ohp: { prop: '靠水壶 / 器械凳', distance: '距身 1.5m', angle: '斜前 45° 或正面', tip: '预留头顶上方空间，防杠铃/手腕顶出画面' },
+    curl: { prop: '靠水壶 / 哑铃架', distance: '距身 1.2–1.5m', angle: '侧面或斜前 45°', tip: '上半身肩-肘-腕-髋入镜即可，无需拍到脚踝' },
+    lunge: { prop: '靠水壶 / 杠铃片', distance: '距身 1.6m', angle: '前腿侧 45°', tip: '前腿朝向镜头侧识别最稳，遮挡脚踝自动容错' },
+    plank: { prop: '平靠地板水壶', distance: '距身 1.6m', angle: '正侧面地面高度', tip: '手机摆正，系统自动计标准体线有效秒数' },
+    row: { prop: '靠哑铃凳 / 器械底座', distance: '距身 1.5m', angle: '侧面或斜前 45°', tip: '只需拍到耳-肩-肘-腕-髋，忽略下半身遮挡' },
+    glute: { prop: '平放地面靠水壶', distance: '距身 1.5m', angle: '正侧面地面高度', tip: '露出肩-髋-膝即可监控反弓与顶峰锁定' },
+    lat_raise: { prop: '靠水壶 / 器械边', distance: '距身 1.5m', angle: '正面平视', tip: '左右留白方便双臂平举完整入镜' },
+    bench: { prop: '靠邻凳 / 地板水壶', distance: '距身 1.3–1.6m', angle: '侧面齐胸或斜前 45°', tip: '确保肩-肘-腕垂直关系在画面中央' },
+    generic: { prop: '靠水壶 / 磁吸贴立柱', distance: '距身 1.5m', angle: '斜前 45° 万能机位', tip: '若机位太窄，可切「视频回放」或「免相机伴练」' }
+  };
+
   // Closed-loop earphone voice dictionary: explicit fault+fix + confirmation when resolved
   const ISSUE_VOICE_MAP = {
     knee_valgus: { fix: '膝盖内扣了，顺着脚尖方向往外顶开', resolved: '对了！膝盖已经打开对准脚尖，姿态标准', shortFix: '膝外顶', shortResolved: '膝正' },
@@ -311,12 +330,86 @@
     return Math.round((Math.acos(cosA) * 180 / Math.PI) * 10) / 10;
   }
 
-  function calcVerticalTiltDeg(top, bottom) {
+  function calcAngle3DDeg(a, b, c) {
+    if (!a || !b || !c) return null;
+    const az = Number(a.z) || 0, bz = Number(b.z) || 0, cz = Number(c.z) || 0;
+    const bax = a.x - b.x, bay = a.y - b.y, baz = az - bz;
+    const bcx = c.x - b.x, bcy = c.y - b.y, bcz = cz - bz;
+    const mag1 = Math.hypot(bax, bay, baz);
+    const mag2 = Math.hypot(bcx, bcy, bcz);
+    if (mag1 < 1e-5 || mag2 < 1e-5) return null;
+    const cosA = clamp((bax * bcx + bay * bcy + baz * bcz) / (mag1 * mag2), -1, 1);
+    return Math.round((Math.acos(cosA) * 180 / Math.PI) * 10) / 10;
+  }
+
+  function calcVerticalTiltDeg(top, bottom, pitchUpDeg) {
     if (!top || !bottom) return null;
     const dx = Math.abs(top.x - bottom.x);
     const dy = Math.abs(top.y - bottom.y);
     if (dx < 1e-5 && dy < 1e-5) return 0;
-    return Math.round((Math.atan2(dx, Math.max(dy, 1e-5)) * 180 / Math.PI) * 10) / 10;
+    let adjDy = dy;
+    if (typeof pitchUpDeg === 'number' && isFinite(pitchUpDeg) && pitchUpDeg > 0) {
+      const cosP = Math.cos(clamp(pitchUpDeg, 0, 35) * Math.PI / 180);
+      adjDy = dy / Math.max(0.75, cosP);
+    }
+    return Math.round((Math.atan2(dx, Math.max(adjDy, 1e-5)) * 180 / Math.PI) * 10) / 10;
+  }
+
+  function computeTiltFromGravity(ax, ay, az, facingMode, screenAngle) {
+    if (!isFinite(ax) || !isFinite(ay) || !isFinite(az)) return null;
+    if (Math.hypot(ax, ay, az) < 2) return null;
+    const ang = ((Math.round((Number(screenAngle) || 0) / 90) * 90) % 360 + 360) % 360;
+    let rx = ax, ry = ay;
+    if (ang === 90) { rx = -ay; ry = ax; }
+    else if (ang === 180) { rx = -ax; ry = -ay; }
+    else if (ang === 270) { rx = ay; ry = -ax; }
+    const sign = ry >= 0 ? 1 : -1;
+    const signedX = -sign * rx;
+    const signedZ = sign * az;
+    const rollDeg = round1(clamp(Math.atan2(signedX, Math.max(0.5, Math.abs(ry))) * 180 / Math.PI, -45, 45));
+    const planar = Math.max(0.5, Math.hypot(rx, ry));
+    const rawPitch = Math.atan2(facingMode === 'user' ? signedZ : -signedZ, planar) * 180 / Math.PI;
+    const pitchUpDeg = round1(clamp(rawPitch, -45, 60));
+    return { rollDeg: rollDeg, pitchUpDeg: pitchUpDeg };
+  }
+
+  function computeTiltFromOrientation(beta, gamma, facingMode) {
+    if (!isFinite(beta) || !isFinite(gamma)) return null;
+    const pitchUpDeg = round1(clamp(facingMode === 'user' ? (90 - beta) : (beta - 90), -45, 60));
+    // Avoid gimbal lock on DeviceOrientationEvent.gamma when phone stands nearly vertical (beta ≈ 90°)
+    const rollDeg = Math.abs(beta - 90) > 10 ? round1(clamp(facingMode === 'user' ? -gamma : gamma, -45, 45)) : 0;
+    return { rollDeg: rollDeg, pitchUpDeg: pitchUpDeg };
+  }
+
+  function derotateLandmarksForRoll(lms, rollDeg, facingMode, aspect) {
+    if (!Array.isArray(lms) || !isFinite(rollDeg) || Math.abs(rollDeg) < 1.5) return lms;
+    const clamped = clamp(rollDeg, -25, 25);
+    const effDeg = facingMode === 'user' ? -clamped : clamped;
+    const rad = effDeg * Math.PI / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+    const lHip = lms[LM.L_HIP], rHip = lms[LM.R_HIP];
+    let cx = 0.5 * (typeof aspect === 'number' && isFinite(aspect) && aspect > 0.2 && aspect < 5 ? aspect : 1);
+    let cy = 0.5;
+    if (lHip && rHip && visOk(lHip, 0.25) && visOk(rHip, 0.25)) {
+      cx = (lHip.x + rHip.x) / 2;
+      cy = (lHip.y + rHip.y) / 2;
+    } else if (lHip && visOk(lHip, 0.25)) {
+      cx = lHip.x; cy = lHip.y;
+    } else if (rHip && visOk(rHip, 0.25)) {
+      cx = rHip.x; cy = rHip.y;
+    }
+    return lms.map(function (pt) {
+      if (!pt) return pt;
+      const dx = pt.x - cx;
+      const dy = pt.y - cy;
+      return {
+        x: cx + dx * cosR - dy * sinR,
+        y: cy + dx * sinR + dy * cosR,
+        z: pt.z || 0,
+        visibility: pt.visibility
+      };
+    });
   }
 
   function smoothLandmarks(prev, next, alpha) {
@@ -350,19 +443,30 @@
     };
     const isLeft = scoreSide(lKeys) >= scoreSide(rKeys);
     return isLeft
-      ? { side: 'L', sh: lms[LM.L_SH], el: lms[LM.L_EL], wr: lms[LM.L_WR], hip: lms[LM.L_HIP], kn: lms[LM.L_KN], an: lms[LM.L_AN], foot: lms[LM.L_FOOT] }
-      : { side: 'R', sh: lms[LM.R_SH], el: lms[LM.R_EL], wr: lms[LM.R_WR], hip: lms[LM.R_HIP], kn: lms[LM.R_KN], an: lms[LM.R_AN], foot: lms[LM.R_FOOT] };
+      ? { side: 'L', shIdx: LM.L_SH, elIdx: LM.L_EL, wrIdx: LM.L_WR, hipIdx: LM.L_HIP, knIdx: LM.L_KN, anIdx: LM.L_AN, sh: lms[LM.L_SH], el: lms[LM.L_EL], wr: lms[LM.L_WR], hip: lms[LM.L_HIP], kn: lms[LM.L_KN], an: lms[LM.L_AN], foot: lms[LM.L_FOOT] }
+      : { side: 'R', shIdx: LM.R_SH, elIdx: LM.R_EL, wrIdx: LM.R_WR, hipIdx: LM.R_HIP, knIdx: LM.R_KN, anIdx: LM.R_AN, sh: lms[LM.R_SH], el: lms[LM.R_EL], wr: lms[LM.R_WR], hip: lms[LM.R_HIP], kn: lms[LM.R_KN], an: lms[LM.R_AN], foot: lms[LM.R_FOOT] };
+  }
+
+  function getShoulderTorsoRatio(lms) {
+    const lSh = lms && lms[LM.L_SH], rSh = lms && lms[LM.R_SH];
+    const lHip = lms && lms[LM.L_HIP], rHip = lms && lms[LM.R_HIP];
+    if (!lSh || !rSh || !lHip || !rHip) return null;
+    const shWidth = Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y);
+    const torsoLen = Math.hypot(((lSh.x + rSh.x) / 2) - ((lHip.x + rHip.x) / 2), ((lSh.y + rSh.y) / 2) - ((lHip.y + rHip.y) / 2));
+    if (torsoLen < 0.05) return 1.0;
+    return shWidth / torsoLen;
+  }
+
+  function isObliqueRatio(lms) {
+    const ratio = getShoulderTorsoRatio(lms);
+    return ratio !== null && ratio >= 0.34 && ratio <= 0.68;
   }
 
   function detectViewMode(lms, preferredView) {
-    if (preferredView === 'front' || preferredView === 'side') return preferredView;
-    const lSh = lms[LM.L_SH], rSh = lms[LM.R_SH];
-    const lHip = lms[LM.L_HIP], rHip = lms[LM.R_HIP];
-    if (!lSh || !rSh || !lHip || !rHip) return 'side';
-    const shWidth = Math.hypot(lSh.x - rSh.x, lSh.y - rSh.y);
-    const torsoLen = Math.hypot(((lSh.x + rSh.x) / 2) - ((lHip.x + rHip.x) / 2), ((lSh.y + rSh.y) / 2) - ((lHip.y + rHip.y) / 2));
-    if (torsoLen < 0.05) return 'front';
-    return (shWidth / torsoLen) >= 0.56 ? 'front' : 'side';
+    if (preferredView === 'front' || preferredView === 'side' || preferredView === 'oblique') return preferredView;
+    const ratio = getShoulderTorsoRatio(lms);
+    if (ratio === null) return 'side';
+    return ratio >= 0.56 ? 'front' : 'side';
   }
 
   function makeIssue(code, severity, voice, text, joints) {
@@ -380,14 +484,32 @@
     });
   }
 
-  // Evaluate single frame for any profile; returns { view, primaryAngle, secondaryLabel, secondaryVal, issues, score, metrics, jointHints }
+  // Evaluate single frame for any profile; returns { view, primaryAngle, secondaryLabel, secondaryVal, issues, score, metrics, badJoints, used3D, partialOcclusion }
   function evaluatePoseFrame(profile, rawLms, opts) {
     const o = opts || {};
     if (!Array.isArray(rawLms) || rawLms.length < 29) {
-      return { valid: false, view: 'side', primaryAngle: null, issues: [], score: 100, metrics: {}, badJoints: [] };
+      return { valid: false, view: 'side', primaryAngle: null, issues: [], score: 100, metrics: {}, badJoints: [], used3D: false, partialOcclusion: '' };
     }
-    const lms = scaleLandmarksForAspect(rawLms, o.aspect);
+    const scaledLms = scaleLandmarksForAspect(rawLms, o.aspect);
+    const lms = derotateLandmarksForRoll(scaledLms, o.rollDeg, o.facingMode, o.aspect);
     const view = detectViewMode(lms, o.viewMode || 'auto');
+    const shRatio = getShoulderTorsoRatio(lms) || 0;
+    const wLms = (Array.isArray(o.worldLandmarks) && o.worldLandmarks.length >= 29) ? o.worldLandmarks : null;
+    const pitchUp = (typeof o.pitchUpDeg === 'number' && isFinite(o.pitchUpDeg)) ? o.pitchUpDeg : 0;
+    const occTol = o.occlusionTolerant !== false;
+    let used3D = false;
+
+    function jointAngle(idxA, idxB, idxC) {
+      if (wLms && visOk(lms[idxA], 0.35) && visOk(lms[idxB], 0.35) && visOk(lms[idxC], 0.35)) {
+        const a3 = calcAngle3DDeg(wLms[idxA], wLms[idxB], wLms[idxC]);
+        if (a3 !== null) {
+          used3D = true;
+          return a3;
+        }
+      }
+      return calcAngleDeg(lms[idxA], lms[idxB], lms[idxC]);
+    }
+
     const s = pickBestSide(lms);
     const issues = [];
     const metrics = {};
@@ -404,40 +526,59 @@
     const lAn = lms[LM.L_AN], rAn = lms[LM.R_AN];
 
     if (profile === 'squat') {
-      const kneeAng = calcAngleDeg(s.hip, s.kn, s.an);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const hasAn = visOk(s.an, 0.35);
+      let kneeAng = hasAn ? jointAngle(s.hipIdx, s.knIdx, s.anIdx) : null;
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
+      if (!hasAn && occTol && visOk(s.hip) && visOk(s.kn)) {
+        const tLen = visOk(s.sh) ? Math.max(0.12, Math.hypot(s.sh.x - s.hip.x, s.sh.y - s.hip.y)) : 0.25;
+        const virtualAn = { x: s.kn.x, y: s.kn.y + tLen * 0.85, z: s.kn.z || 0, visibility: 0.8 };
+        kneeAng = calcAngleDeg(s.hip, s.kn, virtualAn);
+        metrics.partialOcclusion = 'ankle_occluded';
+        secondaryLabel = '容错模式';
+        secondaryVal = '髋膝追踪';
+        valid = true;
+      } else {
+        if (!visOk(s.hip) || !visOk(s.kn) || !visOk(s.an)) valid = false;
+        if (torsoTilt !== null) { secondaryLabel = '躯干前倾'; secondaryVal = torsoTilt + '°'; }
+      }
       primaryAngle = kneeAng;
       metrics.kneeAngle = kneeAng;
       metrics.torsoTilt = torsoTilt;
-      if (torsoTilt !== null) { secondaryLabel = '躯干前倾'; secondaryVal = torsoTilt + '°'; }
-      if (!visOk(s.hip) || !visOk(s.kn) || !visOk(s.an)) valid = false;
 
-      if (view === 'front' && visOk(lKn) && visOk(rKn) && visOk(lAn) && visOk(rAn)) {
+      if ((view === 'front' || (view === 'oblique' && shRatio >= 0.42)) && visOk(lKn) && visOk(rKn) && visOk(lAn) && visOk(rAn)) {
         const knW = Math.abs(lKn.x - rKn.x);
         const anW = Math.max(0.04, Math.abs(lAn.x - rAn.x));
         const ratio = knW / anW;
         metrics.kneeAnkleRatio = round1(ratio);
-        secondaryLabel = '膝踝比';
-        secondaryVal = round1(ratio);
+        if (!metrics.partialOcclusion) {
+          secondaryLabel = '膝踝比';
+          secondaryVal = round1(ratio);
+        }
         if (kneeAng !== null && kneeAng < 142 && ratio < 0.78) {
-          issues.push(makeIssue('knee_valgus', 'danger', getIssueFixVoice('knee_valgus'), '膝盖内扣！顺着脚尖方向外推打开', [LM.L_KN, LM.R_KN, LM.L_AN, LM.R_AN]));
+          issues.push(makeIssue('knee_valgus', 'danger', getIssueFixVoice('knee_valgus'), '膝盖内扣！顺着脚尖方向往外推打开', [LM.L_KN, LM.R_KN, LM.L_AN, LM.R_AN]));
         }
       }
-      if (view === 'side' && kneeAng !== null && torsoTilt !== null && kneeAng < 140 && torsoTilt > 48) {
+      const squatLeanLimit = view === 'oblique' ? 52 : 48;
+      if ((view === 'side' || view === 'oblique') && kneeAng !== null && torsoTilt !== null && kneeAng < 140 && torsoTilt > squatLeanLimit) {
         issues.push(makeIssue('squat_lean', 'warn', getIssueFixVoice('squat_lean'), '躯干前倾 ' + torsoTilt + '°（偏大），挺胸收紧腹压', [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP]));
       }
-      if (view === 'side' && kneeAng !== null && torsoTilt !== null && kneeAng < 145 && torsoTilt < 8) {
-        // Upright good
-      }
     } else if (profile === 'hinge') {
-      const hipAng = calcAngleDeg(s.sh, s.hip, s.kn);
-      const kneeAng = calcAngleDeg(s.hip, s.kn, s.an);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const hipAng = jointAngle(s.shIdx, s.hipIdx, s.knIdx);
+      const hasAn = visOk(s.an, 0.35);
+      const kneeAng = hasAn ? jointAngle(s.hipIdx, s.knIdx, s.anIdx) : null;
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
       primaryAngle = hipAng;
       metrics.hipAngle = hipAng;
       metrics.kneeAngle = kneeAng;
       metrics.torsoTilt = torsoTilt;
-      if (kneeAng !== null) { secondaryLabel = '膝角'; secondaryVal = kneeAng + '°'; }
+      if (!hasAn && occTol && visOk(s.sh) && visOk(s.hip) && visOk(s.kn)) {
+        metrics.partialOcclusion = 'ankle_occluded';
+        secondaryLabel = '容错模式';
+        secondaryVal = '髋膝追踪';
+      } else if (kneeAng !== null) {
+        secondaryLabel = '膝角';
+        secondaryVal = kneeAng + '°';
+      }
       if (!visOk(s.sh) || !visOk(s.hip) || !visOk(s.kn)) valid = false;
 
       if (hipAng !== null && hipAng < 142 && kneeAng !== null && kneeAng < 128) {
@@ -454,8 +595,8 @@
         }
       }
     } else if (profile === 'pushup') {
-      const bodyLine = calcAngleDeg(s.sh, s.hip, s.an);
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
+      const bodyLine = jointAngle(s.shIdx, s.hipIdx, s.anIdx);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
       primaryAngle = elbowAng;
       metrics.bodyLine = bodyLine;
       metrics.elbowAngle = elbowAng;
@@ -472,15 +613,16 @@
         }
       }
     } else if (profile === 'ohp') {
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
       primaryAngle = elbowAng;
       metrics.elbowAngle = elbowAng;
       metrics.torsoTilt = torsoTilt;
       if (torsoTilt !== null) { secondaryLabel = '躯干倾角'; secondaryVal = torsoTilt + '°'; }
       if (!visOk(s.sh) || !visOk(s.el) || !visOk(s.wr)) valid = false;
 
-      if (view === 'side' && torsoTilt !== null && torsoTilt > 20) {
+      const ohpLeanLimit = view === 'oblique' ? 24 : 20;
+      if ((view === 'side' || view === 'oblique') && torsoTilt !== null && torsoTilt > ohpLeanLimit) {
         issues.push(makeIssue('ohp_leanback', 'danger', getIssueFixVoice('ohp_leanback'), '躯干后仰/倾斜 ' + torsoTilt + '°！收紧核心与臀部防代偿', [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP]));
       }
       if (view === 'front' && visOk(lWr) && visOk(lEl) && visOk(rWr) && visOk(rEl) && visOk(lSh) && visOk(rSh)) {
@@ -496,9 +638,9 @@
         }
       }
     } else if (profile === 'curl') {
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
-      const upperArmTilt = calcVerticalTiltDeg(s.sh, s.el);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
+      const upperArmTilt = calcVerticalTiltDeg(s.sh, s.el, pitchUp);
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
       primaryAngle = elbowAng;
       metrics.elbowAngle = elbowAng;
       metrics.upperArmTilt = upperArmTilt;
@@ -509,21 +651,33 @@
       if (upperArmTilt !== null && upperArmTilt > 28) {
         issues.push(makeIssue('curl_elbow_swing', 'warn', getIssueFixVoice('curl_elbow_swing'), '大臂前甩/偏移 ' + upperArmTilt + '°，肘关节贴稳体侧', [LM.L_SH, LM.R_SH, LM.L_EL, LM.R_EL]));
       }
-      if (torsoTilt !== null && torsoTilt > 18) {
+      const curlSwingLimit = view === 'oblique' ? 22 : 18;
+      if (torsoTilt !== null && torsoTilt > curlSwingLimit) {
         issues.push(makeIssue('curl_body_swing', 'danger', getIssueFixVoice('curl_body_swing'), '躯干摆动借力 ' + torsoTilt + '°，可减重或靠墙固定', [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP]));
       }
     } else if (profile === 'lunge') {
-      const lKnAng = visOk(lHip) && visOk(lKn) && visOk(lAn) ? calcAngleDeg(lHip, lKn, lAn) : null;
-      const rKnAng = visOk(rHip) && visOk(rKn) && visOk(rAn) ? calcAngleDeg(rHip, rKn, rAn) : null;
-      const kneeAng = (lKnAng !== null && rKnAng !== null) ? Math.min(lKnAng, rKnAng) : (lKnAng !== null ? lKnAng : rKnAng);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const lKnAng = visOk(lHip) && visOk(lKn) && visOk(lAn) ? jointAngle(LM.L_HIP, LM.L_KN, LM.L_AN) : null;
+      const rKnAng = visOk(rHip) && visOk(rKn) && visOk(rAn) ? jointAngle(LM.R_HIP, LM.R_KN, LM.R_AN) : null;
+      let kneeAng = (lKnAng !== null && rKnAng !== null) ? Math.min(lKnAng, rKnAng) : (lKnAng !== null ? lKnAng : rKnAng);
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
+      if (kneeAng === null && occTol && visOk(s.hip) && visOk(s.kn) && !visOk(s.an, 0.35)) {
+        const tLen = visOk(s.sh) ? Math.max(0.12, Math.hypot(s.sh.x - s.hip.x, s.sh.y - s.hip.y)) : 0.25;
+        const virtualAn = { x: s.kn.x, y: s.kn.y + tLen * 0.85, z: s.kn.z || 0, visibility: 0.8 };
+        kneeAng = calcAngleDeg(s.hip, s.kn, virtualAn);
+        metrics.partialOcclusion = 'ankle_occluded';
+        secondaryLabel = '容错模式';
+        secondaryVal = '髋膝追踪';
+      } else if (torsoTilt !== null) {
+        secondaryLabel = '躯干倾角';
+        secondaryVal = torsoTilt + '°';
+      }
       primaryAngle = kneeAng;
       metrics.kneeAngle = kneeAng;
       metrics.torsoTilt = torsoTilt;
-      if (torsoTilt !== null) { secondaryLabel = '躯干倾角'; secondaryVal = torsoTilt + '°'; }
       if (kneeAng === null) valid = false;
 
-      if (torsoTilt !== null && kneeAng !== null && kneeAng < 140 && torsoTilt > 42) {
+      const lungeLeanLimit = view === 'oblique' ? 46 : 42;
+      if (torsoTilt !== null && kneeAng !== null && kneeAng < 140 && torsoTilt > lungeLeanLimit) {
         issues.push(makeIssue('lunge_lean', 'warn', getIssueFixVoice('lunge_lean'), '躯干前倾 ' + torsoTilt + '° 过大，收紧核心稳住骨盆', [LM.L_SH, LM.R_SH, LM.L_HIP, LM.R_HIP]));
       }
       if (view === 'front' && visOk(lKn) && visOk(lAn) && visOk(rKn) && visOk(rAn) && visOk(lHip) && visOk(rHip)) {
@@ -532,18 +686,15 @@
         const fKn = frontIsLeft ? lKn : rKn;
         const fAn = frontIsLeft ? lAn : rAn;
         const fHip = frontIsLeft ? lHip : rHip;
-        const inward = frontIsLeft ? (fAn.x - fKn.x) : (fKn.x - fAn.x);
-        // Note: mirror-agnostic check using relative to hip centerline
         const midHipX = (lHip.x + rHip.x) / 2;
         const knToMid = Math.abs(fKn.x - midHipX);
         const anToMid = Math.abs(fAn.x - midHipX);
         if (kneeAng !== null && kneeAng < 140 && fHip && (anToMid - knToMid) / hipW > 0.28) {
           issues.push(makeIssue('lunge_valgus', 'danger', getIssueFixVoice('lunge_valgus'), '前膝向内扣，发力外展对准第 2-3 脚趾', [frontIsLeft ? LM.L_KN : LM.R_KN, frontIsLeft ? LM.L_AN : LM.R_AN]));
         }
-        void inward;
       }
     } else if (profile === 'plank') {
-      const bodyLine = calcAngleDeg(s.sh, s.hip, s.an);
+      const bodyLine = jointAngle(s.shIdx, s.hipIdx, s.anIdx);
       primaryAngle = bodyLine;
       metrics.bodyLine = bodyLine;
       secondaryLabel = '标准体线';
@@ -560,8 +711,8 @@
         }
       }
     } else if (profile === 'row') {
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
-      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
+      const torsoTilt = calcVerticalTiltDeg(s.sh, s.hip, pitchUp);
       primaryAngle = elbowAng;
       metrics.elbowAngle = elbowAng;
       metrics.torsoTilt = torsoTilt;
@@ -585,8 +736,8 @@
         }
       }
     } else if (profile === 'glute') {
-      const hipAng = calcAngleDeg(s.sh, s.hip, s.kn);
-      const kneeAng = calcAngleDeg(s.hip, s.kn, s.an);
+      const hipAng = jointAngle(s.shIdx, s.hipIdx, s.knIdx);
+      const kneeAng = visOk(s.an, 0.35) ? jointAngle(s.hipIdx, s.knIdx, s.anIdx) : null;
       primaryAngle = hipAng;
       metrics.hipAngle = hipAng;
       metrics.kneeAngle = kneeAng;
@@ -604,10 +755,10 @@
         issues.push(makeIssue('glute_foot_close', 'warn', getIssueFixVoice('glute_foot_close'), '脚跟离臀太近（膝角 ' + kneeAng + '°），往前挪半脚掌', [LM.L_KN, LM.R_KN, LM.L_AN, LM.R_AN]));
       }
     } else if (profile === 'lat_raise') {
-      const lAbd = visOk(lHip) && visOk(lSh) && visOk(lEl) ? calcAngleDeg(lHip, lSh, lEl) : null;
-      const rAbd = visOk(rHip) && visOk(rSh) && visOk(rEl) ? calcAngleDeg(rHip, rSh, rEl) : null;
+      const lAbd = visOk(lHip) && visOk(lSh) && visOk(lEl) ? jointAngle(LM.L_HIP, LM.L_SH, LM.L_EL) : null;
+      const rAbd = visOk(rHip) && visOk(rSh) && visOk(rEl) ? jointAngle(LM.R_HIP, LM.R_SH, LM.R_EL) : null;
       const abdAng = (lAbd !== null && rAbd !== null) ? round1((lAbd + rAbd) / 2) : (lAbd !== null ? lAbd : rAbd);
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
       primaryAngle = abdAng;
       metrics.abductionAngle = abdAng;
       metrics.elbowAngle = elbowAng;
@@ -633,8 +784,8 @@
         }
       }
     } else if (profile === 'bench') {
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
-      const abdAng = visOk(s.hip) && visOk(s.sh) && visOk(s.el) ? calcAngleDeg(s.hip, s.sh, s.el) : null;
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
+      const abdAng = visOk(s.hip) && visOk(s.sh) && visOk(s.el) ? jointAngle(s.hipIdx, s.shIdx, s.elIdx) : null;
       primaryAngle = elbowAng;
       metrics.elbowAngle = elbowAng;
       metrics.shoulderAbduction = abdAng;
@@ -652,10 +803,10 @@
       }
     } else {
       // Generic skeleton overlay
-      const elbowAng = calcAngleDeg(s.sh, s.el, s.wr);
-      primaryAngle = elbowAng !== null ? elbowAng : calcAngleDeg(s.hip, s.kn, s.an);
+      const elbowAng = jointAngle(s.shIdx, s.elIdx, s.wrIdx);
+      primaryAngle = elbowAng !== null ? elbowAng : jointAngle(s.hipIdx, s.knIdx, s.anIdx);
       secondaryLabel = '视角';
-      secondaryVal = view === 'front' ? '正面' : '侧面';
+      secondaryVal = view === 'front' ? '正面' : (view === 'oblique' ? '斜角45°' : '侧面');
     }
 
     if (issues.length > 1) {
@@ -682,7 +833,9 @@
       issues: issues,
       score: score,
       metrics: metrics,
-      badJoints: Array.from(badSet)
+      badJoints: Array.from(badSet),
+      used3D: used3D,
+      partialOcclusion: metrics.partialOcclusion || ''
     };
   }
 
@@ -948,10 +1101,11 @@
     };
   }
 
-  // Body-part-specific framing diagnosis & camera-angle mismatch detection (P0-2)
-  function diagnoseFraming(profile, lms, preferredView, aspect) {
+  // Body-part-specific framing diagnosis & camera-angle mismatch detection (P0-2 + P1 occlusion tolerance)
+  function diagnoseFraming(profile, lms, preferredView, aspect, opts) {
     const meta = PROFILE_META[profile] || PROFILE_META.generic;
     const recView = meta.recommendedView || meta.defaultView || 'auto';
+    const occTol = !opts || opts.occlusionTolerant !== false;
     if (!Array.isArray(lms) || lms.length < 29) {
       return {
         ok: false,
@@ -1008,15 +1162,32 @@
       };
     }
 
+    const detView = detectViewMode(scaledLms, (preferredView === 'front' || preferredView === 'side' || preferredView === 'oblique') ? preferredView : 'auto');
     if (lowerBody) {
       const hasLeftLower = visOk(lHip, 0.35) && visOk(lKn, 0.35) && visOk(lAn, 0.35);
       const hasRightLower = visOk(rHip, 0.35) && visOk(rKn, 0.35) && visOk(rAn, 0.35);
       if (!hasLeftLower && !hasRightLower) {
+        if (occTol && (profile === 'squat' || profile === 'hinge' || profile === 'lunge')) {
+          const hasHipKnee = (visOk(lHip, 0.4) && visOk(lKn, 0.4) && lKn.y < 0.86) || (visOk(rHip, 0.4) && visOk(rKn, 0.4) && rKn.y < 0.86);
+          const hasShOk = profile !== 'hinge' || visOk(lSh, 0.4) || visOk(rSh, 0.4);
+          if (hasHipKnee && hasShOk) {
+            return {
+              ok: true,
+              code: 'ok_partial',
+              partial: true,
+              text: '',
+              banner: '🛡️ 脚踝被器械遮挡，已启用髋膝容错追踪',
+              viewMismatch: false,
+              detectedView: detView,
+              recommendedView: recView
+            };
+          }
+        }
         return {
           ok: false, code: 'missing_lower',
           text: '下半身未完全入镜，请往后退一步露出髋膝踝',
           banner: '⚠️ 下半身未入镜，请退后露出髋膝踝',
-          viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+          viewMismatch: false, detectedView: detView, recommendedView: recView
         };
       }
     } else {
@@ -1027,13 +1198,14 @@
           ok: false, code: 'missing_upper',
           text: '上半身未完全入镜，请确保肩肘腕在画面内',
           banner: '⚠️ 上半身未入镜，请露出肩肘腕',
-          viewMismatch: false, detectedView: detectViewMode(scaledLms, 'auto'), recommendedView: recView
+          viewMismatch: false, detectedView: detView, recommendedView: recView
         };
       }
     }
 
-    const detView = detectViewMode(scaledLms, (preferredView === 'front' || preferredView === 'side') ? preferredView : 'auto');
-    const viewMismatch = Boolean(preferredView !== 'front' && preferredView !== 'side' && recView !== 'auto' && detView !== recView);
+    const obliqueAllowedProfiles = (profile === 'squat' || profile === 'lunge' || profile === 'hinge' || profile === 'row' || profile === 'bench' || profile === 'curl' || profile === 'ohp');
+    const obliqueOk = preferredView === 'oblique' || (preferredView === 'auto' && isObliqueRatio(scaledLms) && obliqueAllowedProfiles);
+    const viewMismatch = Boolean(!obliqueOk && preferredView !== 'front' && preferredView !== 'side' && recView !== 'auto' && detView !== recView);
     if (viewMismatch) {
       const recLabel = recView === 'side' ? '侧面' : '正面';
       const detLabel = detView === 'side' ? '侧面' : '正面';
@@ -1052,11 +1224,349 @@
       ok: true,
       code: 'ok',
       text: '',
-      banner: '机位正常',
+      banner: obliqueOk && preferredView === 'oblique' ? '机位正常（斜角 45° 3D 校正）' : '机位正常',
       viewMismatch: false,
       detectedView: detView,
       recommendedView: recView
     };
+  }
+
+  // Anti-passerby protagonist target locker (P1-1, numPoses: 2)
+  function createTargetLocker() {
+    return {
+      anchor: null, // { cx, cy, h }
+      occludedSinceMs: -1,
+      lastStatus: 'empty'
+    };
+  }
+
+  function extractPoseSig(lms) {
+    if (!Array.isArray(lms) || lms.length < 25) return null;
+    const lHip = lms[LM.L_HIP], rHip = lms[LM.R_HIP];
+    const lSh = lms[LM.L_SH], rSh = lms[LM.R_SH];
+    const hasHip = lHip && rHip && visOk(lHip, 0.25) && visOk(rHip, 0.25);
+    const hasSh = lSh && rSh && visOk(lSh, 0.25) && visOk(rSh, 0.25);
+    let cx = 0.5, cy = 0.5, h = 0.25;
+    if (hasHip && hasSh) {
+      const midShX = (lSh.x + rSh.x) / 2, midShY = (lSh.y + rSh.y) / 2;
+      cx = (lHip.x + rHip.x) / 2;
+      cy = (lHip.y + rHip.y) / 2;
+      h = Math.max(0.08, Math.hypot(midShX - cx, midShY - cy));
+    } else if (hasHip) {
+      cx = (lHip.x + rHip.x) / 2;
+      cy = (lHip.y + rHip.y) / 2;
+      h = Math.max(0.08, Math.abs(lHip.x - rHip.x) * 1.6);
+    } else if (hasSh) {
+      cx = (lSh.x + rSh.x) / 2;
+      cy = (lSh.y + rSh.y) / 2;
+      h = Math.max(0.08, Math.abs(lSh.x - rSh.x) * 1.4);
+    } else {
+      return null;
+    }
+    return { cx: cx, cy: cy, h: h };
+  }
+
+  function selectLockedPose(locker, poses, worldPoses, nowMs, enabled) {
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    const list = Array.isArray(poses) ? poses : [];
+    const wList = Array.isArray(worldPoses) ? worldPoses : [];
+    if (!enabled) {
+      const has0 = Boolean(list[0]);
+      if (locker) { locker.lastStatus = has0 ? 'unlocked' : 'empty'; locker.occludedSinceMs = -1; }
+      return { landmarks: list[0] || null, worldLandmarks: wList[0] || null, status: has0 ? 'unlocked' : 'empty', passerbyCount: 0 };
+    }
+    if (!locker) locker = createTargetLocker();
+    if (list.length === 0) {
+      if (locker.anchor) {
+        if (locker.occludedSinceMs < 0) locker.occludedSinceMs = t;
+        if (t - locker.occludedSinceMs >= 2500) {
+          locker.anchor = null;
+          locker.occludedSinceMs = -1;
+        }
+      }
+      locker.lastStatus = 'empty';
+      return { landmarks: null, worldLandmarks: null, status: 'empty', passerbyCount: 0 };
+    }
+    const cands = [];
+    for (let i = 0; i < list.length; i++) {
+      const sig = extractPoseSig(list[i]);
+      if (sig) cands.push({ idx: i, sig: sig });
+    }
+    if (!cands.length) {
+      locker.lastStatus = 'empty';
+      return { landmarks: null, worldLandmarks: null, status: 'empty', passerbyCount: 0 };
+    }
+    if (!locker.anchor) {
+      let best = cands[0];
+      let bestScore = -1;
+      for (let i = 0; i < cands.length; i++) {
+        const sc = cands[i].sig.h * Math.max(0.2, 1 - 0.5 * Math.abs(cands[i].sig.cx - 0.5));
+        if (sc > bestScore) { bestScore = sc; best = cands[i]; }
+      }
+      locker.anchor = { cx: best.sig.cx, cy: best.sig.cy, h: best.sig.h };
+      locker.occludedSinceMs = -1;
+      locker.lastStatus = 'locked';
+      return {
+        landmarks: list[best.idx],
+        worldLandmarks: wList[best.idx] || null,
+        status: 'locked',
+        passerbyCount: Math.max(0, list.length - 1)
+      };
+    }
+
+    let match = null;
+    let bestCost = 1e9;
+    for (let i = 0; i < cands.length; i++) {
+      const sg = cands[i].sig;
+      const dist = Math.hypot(sg.cx - locker.anchor.cx, sg.cy - locker.anchor.cy);
+      const scaleRatio = sg.h / Math.max(0.05, locker.anchor.h);
+      if (dist < 0.28 && scaleRatio >= 0.55 && scaleRatio <= 1.75) {
+        const cost = dist + Math.abs(Math.log(scaleRatio)) * 0.25;
+        if (cost < bestCost) { bestCost = cost; match = cands[i]; }
+      }
+    }
+    if (match) {
+      locker.anchor.cx += (match.sig.cx - locker.anchor.cx) * 0.15;
+      locker.anchor.cy += (match.sig.cy - locker.anchor.cy) * 0.15;
+      locker.anchor.h += (match.sig.h - locker.anchor.h) * 0.15;
+      locker.occludedSinceMs = -1;
+      locker.lastStatus = 'locked';
+      return {
+        landmarks: list[match.idx],
+        worldLandmarks: wList[match.idx] || null,
+        status: 'locked',
+        passerbyCount: Math.max(0, list.length - 1)
+      };
+    }
+
+    if (locker.occludedSinceMs < 0) locker.occludedSinceMs = t;
+    if (t - locker.occludedSinceMs < 2500) {
+      locker.lastStatus = 'passerby_occluded';
+      return { landmarks: null, worldLandmarks: null, status: 'passerby_occluded', passerbyCount: list.length };
+    }
+    locker.anchor = null;
+    locker.occludedSinceMs = -1;
+    locker.lastStatus = 'relock';
+    return { landmarks: null, worldLandmarks: null, status: 'relock', passerbyCount: list.length };
+  }
+
+  // Blind-placement earphone sonar & 1.5s auto-lock detector (P0-2)
+  function createSonarState() {
+    return {
+      stableSinceMs: -1,
+      lastTiltSpokenAt: -1,
+      lastFramingSpokenAt: -1,
+      lastSpokenAt: -1
+    };
+  }
+
+  function stepPlacementSonar(sn, input, nowMs) {
+    if (!sn || !input) return { locked: false, progressPct: 0, text: '', bannerText: '', bannerLevel: 'warn' };
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    const tilt = input.tilt || { rollDeg: 0, pitchUpDeg: 0 };
+    const roll = Number(tilt.rollDeg) || 0;
+    const pitch = Number(tilt.pitchUpDeg) || 0;
+    const fHint = input.framingHint || { ok: false, code: 'no_body', text: '未检测到人体，请走到镜头中央' };
+    const detected = Boolean(input.detected);
+    const autoLockMode = Boolean(input.autoLockMode);
+
+    let cueText = '';
+    let cueKind = '';
+    if (Math.abs(roll) >= 7) {
+      cueText = '手机向' + (roll > 0 ? '右' : '左') + '歪了 ' + Math.round(Math.abs(roll)) + ' 度，扶正一点';
+      cueKind = 'tilt';
+    } else if (pitch > 38) {
+      cueText = '手机仰角太高，稍微立直一点';
+      cueKind = 'tilt';
+    } else if (pitch < -12) {
+      cueText = '手机往下低头了，略微后仰靠稳';
+      cueKind = 'tilt';
+    } else if (!detected || !fHint.ok) {
+      if (fHint.code === 'clip_side' && Array.isArray(input.lms)) {
+        const lSh = input.lms[LM.L_SH], rSh = input.lms[LM.R_SH];
+        const lHip = input.lms[LM.L_HIP], rHip = input.lms[LM.R_HIP];
+        const pts = [lSh, rSh, lHip, rHip].filter(function (p) { return p && visOk(p, 0.25); });
+        const cx = pts.length ? pts.reduce(function (acc, p) { return acc + p.x; }, 0) / pts.length : 0.5;
+        if (cx < 0.5) cueText = input.facingMode === 'user' ? '身体靠近屏幕左侧，往右侧移半步' : '身体偏左，往画面右侧站半步';
+        else cueText = input.facingMode === 'user' ? '身体靠近屏幕右侧，往左侧移半步' : '身体偏右，往画面左侧站半步';
+      } else {
+        cueText = fHint.text || '未检测到完整身体，请调整站位';
+      }
+      cueKind = 'framing';
+    }
+
+    let speakText = '';
+    const globalReady = sn.lastSpokenAt < 0 || t - sn.lastSpokenAt >= 2200;
+    if (cueKind === 'tilt' && globalReady && (sn.lastTiltSpokenAt < 0 || t - sn.lastTiltSpokenAt >= 4500)) {
+      speakText = cueText;
+      sn.lastTiltSpokenAt = t;
+      sn.lastSpokenAt = t;
+    } else if (cueKind === 'framing' && globalReady && (sn.lastFramingSpokenAt < 0 || t - sn.lastFramingSpokenAt >= 4500)) {
+      speakText = cueText;
+      sn.lastFramingSpokenAt = t;
+      sn.lastSpokenAt = t;
+    }
+
+    if (autoLockMode && detected && fHint.ok && Math.abs(roll) < 15 && pitch >= -12 && pitch <= 38) {
+      if (sn.stableSinceMs < 0) sn.stableSinceMs = t;
+      const elapsed = t - sn.stableSinceMs;
+      if (elapsed >= 1500) {
+        return {
+          locked: true,
+          progressPct: 100,
+          text: '机位锁定！随时开始动作',
+          bannerText: '✅ 机位锁定！随时开始动作',
+          bannerLevel: 'ok',
+          cueText: ''
+        };
+      }
+      return {
+        locked: false,
+        progressPct: clamp(Math.round((elapsed / 1500) * 100), 0, 99),
+        text: speakText,
+        cueText: cueText,
+        bannerText: cueText ? ('⚠️ ' + cueText) : ('🎯 机位稳定中 ' + ((elapsed / 1000).toFixed(1)) + 's / 1.5s，保持站姿...'),
+        bannerLevel: cueText ? 'warn' : 'ok'
+      };
+    }
+    sn.stableSinceMs = -1;
+    return {
+      locked: false,
+      progressPct: 0,
+      text: speakText,
+      cueText: cueText,
+      bannerText: cueText ? ('⚠️ ' + cueText) : (fHint.banner || '机位正常'),
+      bannerLevel: cueText ? 'warn' : 'ok'
+    };
+  }
+
+  // Zero-cost air salute gesture detector (P0-3: single arm straight overhead for 1.5s in ready phase)
+  function createGestureDetector() {
+    return {
+      holdSinceMs: -1,
+      cooldownUntilMs: 0,
+      lastHand: ''
+    };
+  }
+
+  function stepAirGesture(gd, lms, evalRes, tracker, nowMs) {
+    if (!gd || !Array.isArray(lms) || lms.length < 29) return { triggered: false, holding: false, progressPct: 0, action: '' };
+    const t = typeof nowMs === 'number' ? nowMs : Date.now();
+    if (tracker && tracker.phase && tracker.phase !== 'ready') {
+      gd.holdSinceMs = -1;
+      gd.lastHand = '';
+      return { triggered: false, holding: false, progressPct: 0, action: '' };
+    }
+    if (t < gd.cooldownUntilMs) {
+      gd.holdSinceMs = -1;
+      return { triggered: false, holding: false, progressPct: 0, action: '' };
+    }
+    const nose = lms[LM.NOSE];
+    const lSh = lms[LM.L_SH], lEl = lms[LM.L_EL], lWr = lms[LM.L_WR];
+    const rSh = lms[LM.R_SH], rEl = lms[LM.R_EL], rWr = lms[LM.R_WR];
+    const lAng = (lSh && lEl && lWr) ? calcAngleDeg(lSh, lEl, lWr) : 0;
+    const rAng = (rSh && rEl && rWr) ? calcAngleDeg(rSh, rEl, rWr) : 0;
+
+    const leftUp = visOk(lWr, 0.5) && visOk(lEl, 0.5) && visOk(lSh, 0.5) && visOk(nose, 0.4) &&
+      lWr.y < nose.y - 0.08 && lEl.y < lSh.y && lAng !== null && lAng > 135;
+    const rightDown = visOk(rWr, 0.4) && visOk(rSh, 0.4) && rWr.y > rSh.y + 0.06;
+
+    const rightUp = visOk(rWr, 0.5) && visOk(rEl, 0.5) && visOk(rSh, 0.5) && visOk(nose, 0.4) &&
+      rWr.y < nose.y - 0.08 && rEl.y < rSh.y && rAng !== null && rAng > 135;
+    const leftDown = visOk(lWr, 0.4) && visOk(lSh, 0.4) && lWr.y > lSh.y + 0.06;
+
+    const saluteLeft = leftUp && rightDown && !rightUp;
+    const saluteRight = rightUp && leftDown && !leftUp;
+    if (!saluteLeft && !saluteRight) {
+      gd.holdSinceMs = -1;
+      gd.lastHand = '';
+      return { triggered: false, holding: false, progressPct: 0, action: '' };
+    }
+    const hand = saluteLeft ? 'L' : 'R';
+    if (gd.holdSinceMs < 0 || gd.lastHand !== hand) {
+      gd.holdSinceMs = t;
+      gd.lastHand = hand;
+    }
+    const elapsed = t - gd.holdSinceMs;
+    if (elapsed >= 1500) {
+      gd.holdSinceMs = -1;
+      gd.lastHand = '';
+      gd.cooldownUntilMs = t + 5000;
+      return { triggered: true, holding: false, progressPct: 100, action: 'salute', hand: hand };
+    }
+    if (elapsed >= 550) {
+      return { triggered: false, holding: true, progressPct: clamp(Math.round((elapsed / 1500) * 100), 1, 99), action: 'salute', hand: hand };
+    }
+    return { triggered: false, holding: false, progressPct: 0, action: '' };
+  }
+
+  // Camera-free audio coach pure helpers (P2)
+  function buildAudioCoachPlan(tempo, isHold, targetVal) {
+    const tKey = (tempo === '201' || tempo === '212') ? tempo : '311';
+    if (isHold) {
+      return {
+        isHold: true,
+        target: clamp(Math.round(Number(targetVal) || 45), 10, 180),
+        tempo: tKey,
+        cycleSec: 1,
+        beats: [{ phase: 'hold', phaseLabel: '保持标准体线', text: '' }]
+      };
+    }
+    const map = {
+      '201': [
+        { phase: 'ecc', phaseLabel: '离心慢下', text: '慢下', earcon: 'tick' },
+        { phase: 'ecc', phaseLabel: '离心控制', text: '二', earcon: '' },
+        { phase: 'con', phaseLabel: '发力推起', text: '起', earcon: 'start' }
+      ],
+      '311': [
+        { phase: 'ecc', phaseLabel: '离心慢下', text: '慢下', earcon: 'tick' },
+        { phase: 'ecc', phaseLabel: '离心控制', text: '二', earcon: '' },
+        { phase: 'ecc', phaseLabel: '离心控制', text: '一', earcon: '' },
+        { phase: 'pause', phaseLabel: '底部停顿', text: '停', earcon: 'tick' },
+        { phase: 'con', phaseLabel: '发力推起', text: '起', earcon: 'start' }
+      ],
+      '212': [
+        { phase: 'ecc', phaseLabel: '离心慢下', text: '慢下', earcon: 'tick' },
+        { phase: 'ecc', phaseLabel: '离心控制', text: '二', earcon: '' },
+        { phase: 'pause', phaseLabel: '底部停顿', text: '停', earcon: 'tick' },
+        { phase: 'con', phaseLabel: '稳定推起', text: '起', earcon: 'start' },
+        { phase: 'con', phaseLabel: '顶峰控制', text: '稳', earcon: '' }
+      ]
+    };
+    const beats = map[tKey];
+    return {
+      isHold: false,
+      target: clamp(Math.round(Number(targetVal) || 10), 1, 50),
+      tempo: tKey,
+      cycleSec: beats.length,
+      beats: beats
+    };
+  }
+
+  function readWatchHrSnapshot(ctx) {
+    try {
+      const watch = (typeof window !== 'undefined' && window.FitCraftWatch) || (typeof global !== 'undefined' && global.FitCraftWatch) || null;
+      if (!watch || typeof watch.getRuntime !== 'function') {
+        return { connected: false, bpm: 0, readyHr: 0, recovered: false };
+      }
+      const rt = watch.getRuntime() || {};
+      const bpm = Number(rt.currentBpm) || 0;
+      const connected = Boolean(rt.connected && bpm > 30);
+      const appSt = ctx && ctx.appState;
+      const age = (appSt && appSt.profile && appSt.profile.age) || 28;
+      const wp = (appSt && appSt.watchPrefs) || {};
+      const mx = typeof watch.getMaxHr === 'function' ? watch.getMaxHr(age) : 188;
+      const rs = typeof watch.getRestingHr === 'function' ? watch.getRestingHr(appSt) : 60;
+      const readyHr = typeof watch.getReadyHrTarget === 'function' ? watch.getReadyHrTarget(mx, rs, wp.readyHrPct || 65) : 120;
+      return {
+        connected: connected,
+        bpm: bpm,
+        readyHr: readyHr,
+        recovered: Boolean(connected && bpm <= readyHr)
+      };
+    } catch (e) {
+      return { connected: false, bpm: 0, readyHr: 0, recovered: false };
+    }
   }
 
   // Hands-free auto-finish detector (P0-1)
@@ -1483,7 +1993,10 @@
     voiceStyle: 'detailed',
     earconEnabled: true,
     voiceRate: 1.05,
-    tempoMode: 'off'
+    tempoMode: 'off',
+    multiSetEnabled: true,
+    gestureEnabled: true,
+    antiPasserbyEnabled: true
   };
 
   function loadFcPrefs() {
@@ -1494,12 +2007,15 @@
       const p = JSON.parse(raw) || {};
       const prep = Number(p.prepCountdownSec);
       return {
-        prepCountdownSec: (prep === 0 || prep === 5 || prep === 8) ? prep : 5,
+        prepCountdownSec: (prep === -1 || prep === 0 || prep === 5 || prep === 8 || prep === 12) ? prep : 5,
         autoFinishEnabled: p.autoFinishEnabled !== false,
         voiceStyle: p.voiceStyle === 'concise' ? 'concise' : 'detailed',
         earconEnabled: p.earconEnabled !== false,
         voiceRate: Number(p.voiceRate) > 1.1 ? 1.25 : 1.05,
-        tempoMode: (p.tempoMode === '201' || p.tempoMode === '311') ? p.tempoMode : 'off'
+        tempoMode: (p.tempoMode === '201' || p.tempoMode === '311') ? p.tempoMode : 'off',
+        multiSetEnabled: p.multiSetEnabled !== false,
+        gestureEnabled: p.gestureEnabled !== false,
+        antiPasserbyEnabled: p.antiPasserbyEnabled !== false
       };
     } catch (e) {
       return Object.assign({}, DEFAULT_FC_PREFS);
@@ -1515,7 +2031,10 @@
           voiceStyle: state.voiceStyle,
           earconEnabled: state.earconEnabled,
           voiceRate: state.voiceRate,
-          tempoMode: state.tempoMode
+          tempoMode: state.tempoMode,
+          multiSetEnabled: state.multiSetEnabled,
+          gestureEnabled: state.gestureEnabled,
+          antiPasserbyEnabled: state.antiPasserbyEnabled
         }));
       }
     } catch (e) {}
@@ -1526,18 +2045,32 @@
   const state = {
     open: false,
     exerciseId: 'barbell_back_squat',
-    mode: 'camera', // camera | video
-    viewMode: 'auto', // auto | side | front
+    mode: 'camera', // camera | video | audio
+    viewMode: 'auto', // auto | oblique | side | front
     facingMode: 'environment', // user | environment
     voiceEnabled: true,
     prepCountdownSec: initPrefs.prepCountdownSec,
     prepLeftSec: 0,
     prepTimerId: 0,
+    awaitingLock: false,
     autoFinishEnabled: initPrefs.autoFinishEnabled,
     voiceStyle: initPrefs.voiceStyle,
     earconEnabled: initPrefs.earconEnabled,
     voiceRate: initPrefs.voiceRate,
     tempoMode: initPrefs.tempoMode,
+    multiSetEnabled: initPrefs.multiSetEnabled,
+    gestureEnabled: initPrefs.gestureEnabled,
+    antiPasserbyEnabled: initPrefs.antiPasserbyEnabled,
+    standbyActive: false,
+    standbySinceMs: 0,
+    standbyStableSinceMs: -1,
+    standbyHrNotified: false,
+    setCycleNum: 1,
+    videoDevices: [],
+    activeDeviceId: '',
+    activeLensLabel: '',
+    activeZoom: null,
+    tilt: { rollDeg: 0, pitchUpDeg: 0, active: false, simulated: false },
     loadingModel: false,
     modelReady: false,
     modelError: '',
@@ -1557,10 +2090,31 @@
     lastDetectMs: 0,
     lastVideoTime: -1,
     prevLandmarks: null,
+    prevWorldLandmarks: null,
+    targetLocker: createTargetLocker(),
+    sonar: createSonarState(),
+    gestureDetector: createGestureDetector(),
     tracker: createSessionTracker('squat'),
     voiceCoach: createVoiceCoach(),
     autoFinish: createAutoFinishState(),
     tempoCoach: createTempoCoach(),
+    audioCoach: {
+      running: false,
+      phase: 'idle',
+      rep: 0,
+      targetReps: 10,
+      targetHoldSec: 45,
+      tempo: '311',
+      restSec: 90,
+      restLeftSec: 0,
+      holdElapsedSec: 0,
+      stepIdx: 0,
+      timerId: 0,
+      hrReadyNotified: false,
+      peakBpm: 0,
+      completedSet: false,
+      syncedSetLabel: ''
+    },
     voiceLog: [],
     lastEval: null,
     lastVoiceAt: 0,
@@ -1755,7 +2309,7 @@
           det = await PoseLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath: taskUrl, delegate: 'GPU' },
             runningMode: 'VIDEO',
-            numPoses: 1,
+            numPoses: 2,
             minPoseDetectionConfidence: 0.5,
             minPosePresenceConfidence: 0.5,
             minTrackingConfidence: 0.5
@@ -1764,7 +2318,7 @@
           det = await PoseLandmarker.createFromOptions(vision, {
             baseOptions: { modelAssetPath: taskUrl, delegate: 'CPU' },
             runningMode: 'VIDEO',
-            numPoses: 1,
+            numPoses: 2,
             minPoseDetectionConfidence: 0.5,
             minPosePresenceConfidence: 0.5,
             minTrackingConfidence: 0.5
@@ -1969,6 +2523,180 @@
     el.textContent = text;
   }
 
+  // Gravity Tilt Sensor & Multi-Lens Wide-Zoom Runtime (P0-1 / P0-2)
+  let _motionHandler = null;
+  let _orientHandler = null;
+  let _gotMotionAt = 0;
+  const STANDBY_MIN_REST_MS = 8000;
+  const STANDBY_MAX_MS = 300000;
+
+  function getScreenAngle() {
+    try {
+      if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.angle === 'number') {
+        return screen.orientation.angle;
+      }
+      if (typeof window !== 'undefined' && typeof window.orientation === 'number') {
+        return window.orientation;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function requestTiltPermissionInGesture() {
+    try {
+      if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().catch(function () {});
+      } else if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
+  function updateSmoothedTilt(res) {
+    if (!res || state.tilt.simulated) return;
+    if (!state.tilt.active) {
+      state.tilt.rollDeg = res.rollDeg;
+      state.tilt.pitchUpDeg = res.pitchUpDeg;
+      state.tilt.active = true;
+    } else {
+      state.tilt.rollDeg = round1(state.tilt.rollDeg + (res.rollDeg - state.tilt.rollDeg) * 0.2);
+      state.tilt.pitchUpDeg = round1(state.tilt.pitchUpDeg + (res.pitchUpDeg - state.tilt.pitchUpDeg) * 0.2);
+    }
+  }
+
+  function startTiltSensors() {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    stopTiltSensors();
+    _motionHandler = function (ev) {
+      if (state.tilt.simulated) return;
+      const g = ev && ev.accelerationIncludingGravity;
+      if (!g) return;
+      const res = computeTiltFromGravity(Number(g.x), Number(g.y), Number(g.z), state.facingMode, getScreenAngle());
+      if (res) {
+        _gotMotionAt = Date.now();
+        updateSmoothedTilt(res);
+      }
+    };
+    _orientHandler = function (ev) {
+      if (state.tilt.simulated || (Date.now() - _gotMotionAt < 2000)) return;
+      if (!ev || !isFinite(ev.beta) || !isFinite(ev.gamma)) return;
+      const res = computeTiltFromOrientation(Number(ev.beta), Number(ev.gamma), state.facingMode);
+      if (res) updateSmoothedTilt(res);
+    };
+    try { window.addEventListener('devicemotion', _motionHandler); } catch (e) {}
+    try { window.addEventListener('deviceorientation', _orientHandler); } catch (e) {}
+  }
+
+  function stopTiltSensors() {
+    if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+      if (_motionHandler) { try { window.removeEventListener('devicemotion', _motionHandler); } catch (e) {} }
+      if (_orientHandler) { try { window.removeEventListener('deviceorientation', _orientHandler); } catch (e) {} }
+    }
+    _motionHandler = null;
+    _orientHandler = null;
+    if (!state.tilt.simulated) {
+      state.tilt.active = false;
+      state.tilt.rollDeg = 0;
+      state.tilt.pitchUpDeg = 0;
+    }
+  }
+
+  function setSimulatedTilt(rollDeg, pitchUpDeg) {
+    if (rollDeg === null || rollDeg === undefined) {
+      state.tilt = { rollDeg: 0, pitchUpDeg: 0, active: false, simulated: false };
+    } else {
+      state.tilt = { rollDeg: Number(rollDeg) || 0, pitchUpDeg: Number(pitchUpDeg) || 0, active: true, simulated: true };
+    }
+  }
+
+  function applyWidestZoom(stream) {
+    state.activeZoom = null;
+    try {
+      const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+      if (!track || typeof track.getCapabilities !== 'function') return;
+      const caps = track.getCapabilities();
+      if (caps && caps.zoom && typeof caps.zoom.min === 'number' && caps.zoom.min < 0.99) {
+        const minZ = caps.zoom.min;
+        if (typeof track.applyConstraints === 'function') {
+          track.applyConstraints({ advanced: [{ zoom: minZ }] }).then(function () {
+            state.activeZoom = round1(minZ);
+            syncTiltStripDOM(state.lastEval);
+          }).catch(function () {});
+        }
+      }
+    } catch (e) {}
+  }
+
+  function refreshVideoDevices(stream) {
+    try {
+      const track = stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+      const settings = (track && typeof track.getSettings === 'function') ? track.getSettings() : {};
+      state.activeDeviceId = (settings && settings.deviceId) || '';
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+      navigator.mediaDevices.enumerateDevices().then(function (devs) {
+        const vids = (devs || []).filter(function (d) { return d && d.kind === 'videoinput'; });
+        const scoreDev = function (d) {
+          const lbl = String(d.label || '').toLowerCase();
+          let sc = 0;
+          if (/ultra|0\.5|0\.6|超广角/.test(lbl)) sc += 30;
+          else if (/wide|广角/.test(lbl)) sc += 15;
+          if (/back|rear|environment|后/.test(lbl)) sc += 10;
+          return sc;
+        };
+        vids.sort(function (a, b) { return scoreDev(b) - scoreDev(a); });
+        state.videoDevices = vids.map(function (d, i) {
+          return { deviceId: d.deviceId, label: d.label || ('镜头 ' + (i + 1)) };
+        });
+        const cur = state.videoDevices.find(function (d) { return d.deviceId === state.activeDeviceId; });
+        state.activeLensLabel = cur ? cur.label : '';
+        if (state.open && state.mode === 'camera') renderModalControlsState();
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function renderTiltStripInnerHtml(evalRes) {
+    const pills = [];
+    const roll = Math.round(Math.abs(state.tilt.rollDeg || 0));
+    const pitch = Math.round(state.tilt.pitchUpDeg || 0);
+    if (state.tilt.active) {
+      pills.push('<span class="fc-chip' + (roll >= 7 ? ' is-warn' : '') + '">📐 倾角 ' + (state.tilt.rollDeg >= 0 ? '+' : '') + (Math.round(state.tilt.rollDeg || 0)) + '° · 仰角 ' + pitch + '°</span>');
+    } else {
+      pills.push('<span class="fc-chip">📐 倾角校正就绪</span>');
+    }
+    if (evalRes && evalRes.used3D) pills.push('<span class="fc-chip is-ok">🧊 3D骨架</span>');
+    if (state.activeZoom && state.activeZoom < 0.99) pills.push('<span class="fc-chip is-ok">🔭 ' + state.activeZoom + '×广角</span>');
+    if (state.antiPasserbyEnabled) {
+      const locked = Boolean(state.targetLocker && state.targetLocker.anchor);
+      pills.push('<span class="fc-chip' + (locked ? ' is-ok' : '') + '">' + (locked ? '🛡️ 主角锁定' : '🛡️ 防路人待机') + '</span>');
+    }
+    if (evalRes && evalRes.partialOcclusion) pills.push('<span class="fc-chip is-warn">🦾 髋膝容错</span>');
+    if (state.gestureEnabled) pills.push('<span class="fc-chip">✋ 单手高举1.5s</span>');
+    return pills.join('');
+  }
+
+  function syncTiltStripDOM(evalRes) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('fc-tilt-strip');
+    if (el) el.innerHTML = renderTiltStripInnerHtml(evalRes);
+  }
+
+  function renderReportWrapInPlace(ctx) {
+    if (typeof document === 'undefined') return;
+    const wrap = document.getElementById('fc-report-wrap');
+    if (wrap) wrap.innerHTML = renderReportHtml(ctx || state.lastCtx);
+  }
+
+  function syncStandbyOverlayDOM(text, show) {
+    if (typeof document === 'undefined') return;
+    const ov = document.getElementById('fc-standby-overlay');
+    const txt = document.getElementById('fc-standby-txt');
+    if (ov) {
+      if (show) ov.classList.remove('hidden');
+      else ov.classList.add('hidden');
+    }
+    if (txt && text !== undefined) txt.textContent = text;
+  }
+
   function syncHudDOM(evalRes) {
     if (typeof document === 'undefined') return;
     const tr = state.tracker;
@@ -1995,6 +2723,8 @@
         setStatusBanner((top.severity === 'danger' ? '⚠️ ' : '💡 ') + top.text, top.severity);
       } else if (state.voiceCoach && Date.now() < state.voiceCoach.confirmBannerUntilMs && state.voiceCoach.confirmBannerText) {
         setStatusBanner(state.voiceCoach.confirmBannerText, state.voiceCoach.stickyBannerLevel || 'ok');
+      } else if (evalRes.partialOcclusion) {
+        setStatusBanner('🛡️ 脚踝遮挡中，已启用髋膝容错追踪', 'ok');
       } else {
         setStatusBanner('✅ 姿态标准！保持呼吸与节奏', 'ok');
       }
@@ -2010,8 +2740,25 @@
   }
 
   // ==================================================================
-  // 5. Camera & Video Replay Analysis Loops
+  // 5. Camera, Standby Loop, Audio Coach & Video Replay Analysis
   // ==================================================================
+  function resumeNextSetFromStandby() {
+    state.standbyActive = false;
+    state.standbySinceMs = 0;
+    state.standbyStableSinceMs = -1;
+    state.standbyHrNotified = false;
+    state.setCycleNum += 1;
+    syncStandbyOverlayDOM('', false);
+    resetSessionTracker();
+    renderModalControlsState();
+    setStatusBanner('第 ' + state.setCycleNum + ' 组开始！语音教练继续陪练', 'ok');
+    if (state.voiceEnabled) {
+      speakFormText('第 ' + state.setCycleNum + ' 组开始，继续', state.lastCtx, { kind: 'status', earcon: 'start' });
+    } else {
+      playEarcon('start');
+    }
+  }
+
   function processVideoFrame(video, canvas, timestampMs, mirror, tSec) {
     const det = state.mockDetector || state.detector;
     if (!det || !video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
@@ -2023,13 +2770,97 @@
     } catch (e) {
       return;
     }
-    const rawLms = res && res.landmarks && res.landmarks[0];
+    const poses = (res && res.landmarks) || [];
+    const worldPoses = (res && res.worldLandmarks) || [];
+    const useAntiPasserby = Boolean(state.mode === 'camera' && state.antiPasserbyEnabled);
+    const lockRes = selectLockedPose(state.targetLocker, poses, worldPoses, timestampMs, useAntiPasserby);
+
+    // Passerby occlusion freeze: avoid false faults or premature auto-finish
+    if (state.mode === 'camera' && lockRes.status === 'passerby_occluded') {
+      if (!state.standbyActive) {
+        setStatusBanner('🚶 路人穿镜，已自动屏蔽干扰（保持动作即可）', 'warn');
+        syncTiltStripDOM(state.lastEval);
+      }
+      return;
+    }
+
+    const rawLms = lockRes.landmarks;
+    const rawWorld = lockRes.worldLandmarks;
+    const aspect = video.videoWidth / video.videoHeight;
+
+    // Standby power-saving loop (~2fps, P0-3)
+    if (state.standbyActive) {
+      const restMs = Date.now() - state.standbySinceMs;
+      if (restMs >= STANDBY_MAX_MS) {
+        finishCurrentSession();
+        return;
+      }
+      const hr = readWatchHrSnapshot(state.lastCtx);
+      if (restMs >= 15000 && hr.connected && hr.recovered && !state.standbyHrNotified) {
+        state.standbyHrNotified = true;
+        if (state.voiceEnabled) {
+          speakFormText('手表心率已回落至 ' + hr.bpm + '，可以准备下一组', state.lastCtx, { kind: 'status', earcon: 'tick' });
+        }
+      }
+      const restSec = Math.floor(restMs / 1000);
+      const hrHint = hr.connected ? (' · ❤️ ' + hr.bpm + (hr.recovered ? ' 已恢复' : '/' + hr.readyHr)) : '';
+      syncStandbyOverlayDOM('第 ' + state.setCycleNum + ' 组已记录 · 省电待机 ' + restSec + 's' + hrHint + '（走回机位稳住自动开练）', true);
+
+      if (rawLms) {
+        const sLms = smoothLandmarks(state.prevLandmarks, rawLms, 0.45);
+        state.prevLandmarks = sLms;
+        const fHintS = diagnoseFraming(state.tracker.profile, sLms, state.viewMode, aspect, { occlusionTolerant: true });
+        drawSkeletonOverlay(canvas, video, sLms, null, mirror);
+        if (restMs >= STANDBY_MIN_REST_MS) {
+          if (state.gestureEnabled) {
+            const gS = stepAirGesture(state.gestureDetector, sLms, null, null, timestampMs);
+            if (gS.triggered) {
+              resumeNextSetFromStandby();
+              return;
+            }
+          }
+          if (fHintS.ok) {
+            if (state.standbyStableSinceMs < 0) state.standbyStableSinceMs = timestampMs;
+            if (timestampMs - state.standbyStableSinceMs >= 1500) {
+              resumeNextSetFromStandby();
+              return;
+            }
+          } else {
+            state.standbyStableSinceMs = -1;
+          }
+        }
+      } else {
+        drawSkeletonOverlay(canvas, video, null, null, mirror);
+        state.standbyStableSinceMs = -1;
+      }
+      syncTiltStripDOM(state.lastEval);
+      return;
+    }
+
     const inPrep = state.mode === 'camera' && state.prepLeftSec > 0;
+    const inAwaitLock = state.mode === 'camera' && state.awaitingLock;
     if (!rawLms) {
       drawSkeletonOverlay(canvas, video, null, null, mirror);
       const missHint = diagnoseFraming(state.tracker.profile, null, state.viewMode);
-      setStatusBanner(inPrep ? ('准备倒计时 ' + state.prepLeftSec + 's · 请退后让身体入镜') : missHint.banner, 'warn');
-      if (state.mode === 'camera' && !inPrep) {
+      if (inAwaitLock || inPrep) {
+        const sRes = stepPlacementSonar(state.sonar, {
+          detected: false, framingHint: missHint, lms: null, tilt: state.tilt,
+          facingMode: state.facingMode, autoLockMode: inAwaitLock
+        }, timestampMs);
+        if (inAwaitLock) {
+          const nEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+          if (nEl) nEl.textContent = '🎯';
+          setStatusBanner(sRes.bannerText, sRes.bannerLevel);
+          if (sRes.text && state.voiceEnabled) speakFormText(sRes.text, state.lastCtx, { kind: 'status' });
+        } else {
+          setStatusBanner('准备倒计时 ' + state.prepLeftSec + 's · ' + (sRes.cueText || '请退后让身体入镜'), 'warn');
+          if (sRes.text && state.voiceEnabled && state.prepLeftSec > 3) speakFormText(sRes.text, state.lastCtx, { kind: 'status' });
+        }
+        syncTiltStripDOM(null);
+        return;
+      }
+      setStatusBanner(missHint.banner, 'warn');
+      if (state.mode === 'camera') {
         const missEv = stepVoiceCoach(state.voiceCoach, {
           detected: false, valid: false, issues: [], repEv: null, tracker: state.tracker, profile: state.tracker.profile,
           framingHint: missHint, voiceStyle: state.voiceStyle
@@ -2050,27 +2881,84 @@
         }, timestampMs);
         if (afRes && afRes.trigger) finishCurrentSession(afRes.reason);
       }
+      syncTiltStripDOM(null);
       return;
     }
+
     const lms = smoothLandmarks(state.prevLandmarks, rawLms, 0.45);
     state.prevLandmarks = lms;
-    const aspect = video.videoWidth / video.videoHeight;
-    const evalRes = evaluatePoseFrame(state.tracker.profile, lms, { viewMode: state.viewMode, aspect: aspect });
-    state.lastEval = evalRes;
-    const framingHint = diagnoseFraming(state.tracker.profile, lms, state.viewMode, aspect);
+    const wLms = rawWorld ? smoothLandmarks(state.prevWorldLandmarks, rawWorld, 0.45) : null;
+    if (rawWorld) state.prevWorldLandmarks = wLms;
 
-    if (inPrep) {
+    const evalRes = evaluatePoseFrame(state.tracker.profile, lms, {
+      viewMode: state.viewMode,
+      aspect: aspect,
+      worldLandmarks: wLms,
+      rollDeg: state.tilt.rollDeg,
+      pitchUpDeg: state.tilt.pitchUpDeg,
+      facingMode: state.facingMode,
+      occlusionTolerant: true
+    });
+    state.lastEval = evalRes;
+    const framingHint = diagnoseFraming(state.tracker.profile, lms, state.viewMode, aspect, { occlusionTolerant: true });
+
+    if (inAwaitLock || inPrep) {
       drawSkeletonOverlay(canvas, video, lms, evalRes, mirror);
-      if (!framingHint.ok) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + framingHint.banner, 'warn');
-      else if (framingHint.viewMismatch) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + framingHint.banner, 'warn');
-      else setStatusBanner('准备倒计时 ' + state.prepLeftSec + 's · ✅ 机位完美，准备开始', 'ok');
+      const sRes = stepPlacementSonar(state.sonar, {
+        detected: true, framingHint: framingHint, lms: lms, tilt: state.tilt,
+        facingMode: state.facingMode, autoLockMode: inAwaitLock
+      }, timestampMs);
+      if (inAwaitLock) {
+        if (sRes.locked) {
+          state.awaitingLock = false;
+          clearPrepCountdownDOM();
+          resetSessionTracker();
+          setStatusBanner('✅ 机位锁定！开始动作', 'ok');
+          if (state.voiceEnabled) speakFormText('机位锁定！开始动作', state.lastCtx, { kind: 'status', earcon: 'start' });
+          else playEarcon('start');
+        } else {
+          const nEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+          if (nEl) nEl.textContent = sRes.progressPct > 0 ? (sRes.progressPct + '%') : '🎯';
+          setStatusBanner(sRes.bannerText, sRes.bannerLevel);
+          if (sRes.text && state.voiceEnabled) speakFormText(sRes.text, state.lastCtx, { kind: 'status' });
+        }
+      } else {
+        if (!framingHint.ok || sRes.cueText) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + (sRes.cueText || framingHint.banner), 'warn');
+        else if (framingHint.viewMismatch) setStatusBanner('准备 ' + state.prepLeftSec + 's · ' + framingHint.banner, 'warn');
+        else setStatusBanner('准备倒计时 ' + state.prepLeftSec + 's · ✅ 机位完美，准备开始', 'ok');
+        if (sRes.text && state.voiceEnabled && state.prepLeftSec > 3) speakFormText(sRes.text, state.lastCtx, { kind: 'status' });
+      }
+      syncTiltStripDOM(evalRes);
       return;
+    }
+
+    // Air salute gesture check (only in ready phase, P0-3)
+    if (state.mode === 'camera' && state.gestureEnabled && state.tracker.phase === 'ready') {
+      const gRes = stepAirGesture(state.gestureDetector, lms, evalRes, state.tracker, timestampMs);
+      if (gRes.triggered) {
+        if (state.tracker.reps >= 1 || state.tracker.holdValidSec >= 5) {
+          finishCurrentSession('gesture');
+        } else {
+          resetSessionTracker();
+          playEarcon('tick');
+          speakFormText('已隔空清零重计', state.lastCtx, { kind: 'status' });
+          setStatusBanner('✋ 已隔空清零重计', 'ok');
+        }
+        return;
+      }
+      if (gRes.holding) {
+        drawSkeletonOverlay(canvas, video, lms, evalRes, mirror);
+        setStatusBanner('✋ 隔空手势识别中 ' + gRes.progressPct + '%（保持单手高举）', 'warn');
+        syncTiltStripDOM(evalRes);
+        return;
+      }
     }
 
     const trackTs = state.mode === 'video' ? Math.round((tSec || 0) * 1000) : timestampMs;
     const repEv = updateTracker(state.tracker, evalRes, trackTs);
     drawSkeletonOverlay(canvas, video, lms, evalRes, mirror);
     syncHudDOM(evalRes);
+    syncTiltStripDOM(evalRes);
     maybeCaptureKeyframes(video, canvas, evalRes, mirror, tSec);
 
     if (state.mode === 'camera') {
@@ -2126,19 +3014,20 @@
     if (!video || !canvas) { stop(); return; }
 
     const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const minInterval = state.standbyActive ? 500 : (state.mode === 'video' ? 65 : 55);
     if (state.mode === 'video') {
       if (video.ended || (state.videoDuration > 0 && video.currentTime >= state.videoDuration - 0.05)) {
         syncVideoProgressDOM(100);
         finishCurrentSession();
         return;
       }
-      if (video.currentTime !== state.lastVideoTime && now - state.lastDetectMs >= 65) {
+      if (video.currentTime !== state.lastVideoTime && now - state.lastDetectMs >= minInterval) {
         state.lastVideoTime = video.currentTime;
         state.lastDetectMs = now;
         processVideoFrame(video, canvas, now, false, video.currentTime);
         if (state.videoDuration > 0) syncVideoProgressDOM((video.currentTime / state.videoDuration) * 100);
       }
-    } else if (now - state.lastDetectMs >= 55) {
+    } else if (now - state.lastDetectMs >= minInterval) {
       state.lastDetectMs = now;
       processVideoFrame(video, canvas, now, state.facingMode === 'user', (now) / 1000);
     }
@@ -2147,11 +3036,14 @@
     }
   }
 
-  async function startCamera(ctx) {
+  async function startCamera(ctx, overrideDeviceId) {
     stopMediaOnly();
     const seq = ++state.mediaSeq;
     state.aiSeq += 1;
     state.startingCamera = true;
+    state.standbyActive = false;
+    state.awaitingLock = false;
+    state.setCycleNum = 1;
     const startWall = Date.now();
     state.lastCtx = ctx || state.lastCtx;
     state.mode = 'camera';
@@ -2179,15 +3071,20 @@
 
     try {
       let stream;
+      const vidConstraint = overrideDeviceId
+        ? { deviceId: { exact: overrideDeviceId }, width: { ideal: 640 }, height: { ideal: 480 } }
+        : { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } };
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        });
+        stream = await navigator.mediaDevices.getUserMedia({ video: vidConstraint, audio: false });
       } catch (cErr) {
         const cn = (cErr && cErr.name) || '';
-        if (cn === 'OverconstrainedError' || cn === 'ConstraintNotSatisfiedError') {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        if (cn === 'OverconstrainedError' || cn === 'ConstraintNotSatisfiedError' || overrideDeviceId) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: state.facingMode, width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          }).catch(function () {
+            return navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          });
         } else {
           throw cErr;
         }
@@ -2198,6 +3095,9 @@
       }
       state.stream = stream;
       acquireCoachWakeLock();
+      applyWidestZoom(stream);
+      refreshVideoDevices(stream);
+      startTiltSensors();
       const video = document.getElementById('fc-video');
       if (video) {
         video.srcObject = stream;
@@ -2226,12 +3126,28 @@
       state.startingCamera = false;
       state.running = true;
       renderModalControlsState();
-      if (state.prepCountdownSec > 0) {
-        state.prepLeftSec = state.prepCountdownSec;
+      if (state.prepCountdownSec === -1) {
+        state.awaitingLock = true;
+        state.sonar = createSonarState();
         const ov = typeof document !== 'undefined' ? document.getElementById('fc-prep-overlay') : null;
         const numEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+        const lblEl = ov ? ov.querySelector('.fc-prep-lbl') : null;
+        if (ov) ov.classList.remove('hidden');
+        if (numEl) numEl.textContent = '🎯';
+        if (lblEl) lblEl.textContent = '入镜站稳 1.5s 自动开练';
+        setStatusBanner('语音声呐已开启：请靠好手机走到动作位', 'warn');
+        if (state.voiceEnabled) {
+          speakFormText('语音声呐已开启，靠好手机走到动作位，机位稳住后自动开练', state.lastCtx, { kind: 'status', earcon: 'tick' });
+        }
+      } else if (state.prepCountdownSec > 0) {
+        state.prepLeftSec = state.prepCountdownSec;
+        state.sonar = createSonarState();
+        const ov = typeof document !== 'undefined' ? document.getElementById('fc-prep-overlay') : null;
+        const numEl = typeof document !== 'undefined' ? document.getElementById('fc-prep-num') : null;
+        const lblEl = ov ? ov.querySelector('.fc-prep-lbl') : null;
         if (ov) ov.classList.remove('hidden');
         if (numEl) numEl.textContent = String(state.prepLeftSec);
+        if (lblEl) lblEl.textContent = '请走到动作位准备';
         setStatusBanner('准备倒计时 ' + state.prepLeftSec + ' 秒，请走到动作位调整站姿', 'warn');
         if (state.voiceEnabled) {
           speakFormText('就绪，请走到动作位，' + state.prepLeftSec + ' 秒后开始', state.lastCtx, { kind: 'status', earcon: 'tick' });
@@ -2252,12 +3168,7 @@
             }
           } else {
             clearPrepCountdownDOM();
-            const exObj = getExercise(state.lastCtx, state.exerciseId);
-            const prof = resolveProfile(state.exerciseId, exObj);
-            state.tracker = createSessionTracker(prof);
-            state.voiceCoach = createVoiceCoach();
-            state.autoFinish = createAutoFinishState();
-            state.tempoCoach = createTempoCoach();
+            resetSessionTracker();
             setStatusBanner('开始动作！语音教练全程陪练', 'ok');
             if (state.voiceEnabled) speakFormText('开始动作', state.lastCtx, { kind: 'status', earcon: 'start' });
             else playEarcon('start');
@@ -2336,12 +3247,236 @@
     return true;
   }
 
+  // Camera-free Audio-Only Coach Runtime (P2)
+  function seedAudioTargetFromActiveSet(ctx) {
+    const c = ctx || state.lastCtx;
+    const ex = getExercise(c, state.exerciseId);
+    const prof = resolveProfile(state.exerciseId, ex);
+    const meta = PROFILE_META[prof] || PROFILE_META.generic;
+    const match = findMatchingActiveSet(c, state.exerciseId);
+    if (match && match.set) {
+      if (meta.isHold) state.audioCoach.targetHoldSec = clamp(Math.round(Number(match.set.reps) || 45), 10, 180);
+      else state.audioCoach.targetReps = clamp(Math.round(Number(match.set.reps) || parseInt(match.item.targetReps, 10) || 10), 1, 50);
+      if (match.item && Number(match.item.restSec) > 0) state.audioCoach.restSec = clamp(Math.round(Number(match.item.restSec)), 30, 300);
+    }
+  }
+
+  function syncAudioStageDOM(ctx) {
+    if (typeof document === 'undefined') return;
+    const ac = state.audioCoach;
+    const ex = getExercise(ctx || state.lastCtx, state.exerciseId);
+    const meta = PROFILE_META[resolveProfile(state.exerciseId, ex)] || PROFILE_META.generic;
+    const phaseEl = document.getElementById('fc-audio-phase');
+    const cntEl = document.getElementById('fc-audio-counter');
+    const hrEl = document.getElementById('fc-audio-hr');
+    const ctrlEl = document.getElementById('fc-audio-controls-row');
+    const phaseMap = {
+      idle: '待机',
+      prep: '准备就绪',
+      work: meta.isHold ? '保持体线' : '动作进行中',
+      ecc: '离心慢下',
+      pause: '底部停顿',
+      con: '发力推起',
+      hold: '保持标准体线',
+      rest: '组间休息'
+    };
+    if (phaseEl) phaseEl.textContent = phaseMap[ac.phase] || ac.phase;
+    if (cntEl) {
+      if (ac.phase === 'rest') cntEl.textContent = ac.restLeftSec + 's';
+      else if (meta.isHold) cntEl.textContent = ac.holdElapsedSec + ' / ' + ac.targetHoldSec + 's';
+      else cntEl.textContent = ac.rep + ' / ' + ac.targetReps + ' 次';
+    }
+    if (hrEl) {
+      const hr = readWatchHrSnapshot(ctx || state.lastCtx);
+      hrEl.textContent = hr.connected
+        ? ('❤️ ' + hr.bpm + ' bpm · 目标回落 ≤ ' + hr.readyHr + (hr.recovered ? ' ✅' : ''))
+        : '⌚ 连接手表可联动心率恢复提醒';
+    }
+    if (ctrlEl) ctrlEl.innerHTML = renderAudioControlsInnerHtml(ctx || state.lastCtx);
+  }
+
+  function renderAudioControlsInnerHtml(ctx) {
+    const ac = state.audioCoach;
+    const match = (!ac.syncedSetLabel && ac.completedSet) ? findMatchingActiveSet(ctx || state.lastCtx, state.exerciseId) : null;
+    return (
+      (!ac.running
+        ? '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-audio-start">▶ 开始纯音频伴练</button>'
+        : '<button type="button" class="btn btn-sm btn-danger" id="btn-fc-audio-stop">⏹ 停止伴练</button>') +
+      (ac.syncedSetLabel
+        ? '<span class="badge badge-success">✅ 已打卡 ' + esc(ac.syncedSetLabel) + '</span>'
+        : (match ? '<button type="button" class="btn btn-sm btn-secondary" id="btn-fc-audio-sync-set">✓ 打卡第 ' + (match.sIdx + 1) + ' 组</button>' : ''))
+    );
+  }
+
+  function syncAudioSetToActive(ctx) {
+    const c = ctx || state.lastCtx;
+    const ac = state.audioCoach;
+    const match = findMatchingActiveSet(c, state.exerciseId);
+    if (!match) {
+      if (c && c.showToast) c.showToast('当前训练中没有匹配该动作的未完成组');
+      return false;
+    }
+    const ex = getExercise(c, state.exerciseId);
+    const meta = PROFILE_META[resolveProfile(state.exerciseId, ex)] || PROFILE_META.generic;
+    match.set.reps = meta.isHold ? ac.targetHoldSec : ac.targetReps;
+    match.set.done = true;
+    ac.syncedSetLabel = '第 ' + (match.sIdx + 1) + ' 组';
+    if (typeof c.persistState === 'function') c.persistState();
+    if (typeof c.onSetCompleted === 'function') c.onSetCompleted(c.appState.activeWorkout, match.exIdx, match.sIdx, false);
+    if (typeof c.renderApp === 'function') c.renderApp();
+    syncAudioStageDOM(c);
+    if (c.showToast) c.showToast('已打卡第 ' + (match.sIdx + 1) + ' 组（免相机伴练）');
+    return true;
+  }
+
+  function stopAudioCoach() {
+    const ac = state.audioCoach;
+    if (ac.timerId) {
+      clearInterval(ac.timerId);
+      ac.timerId = 0;
+    }
+    ac.running = false;
+    if (ac.phase !== 'idle') ac.phase = 'idle';
+  }
+
+  function startAudioCoach(ctx) {
+    const c = ctx || state.lastCtx;
+    stopMediaOnly();
+    state.lastCtx = c;
+    state.mode = 'audio';
+    const ex = getExercise(c, state.exerciseId);
+    const meta = PROFILE_META[resolveProfile(state.exerciseId, ex)] || PROFILE_META.generic;
+    const plan = buildAudioCoachPlan(state.audioCoach.tempo, meta.isHold, meta.isHold ? state.audioCoach.targetHoldSec : state.audioCoach.targetReps);
+    const ac = state.audioCoach;
+    ac.running = true;
+    ac.phase = 'prep';
+    ac.rep = 0;
+    ac.holdElapsedSec = 0;
+    ac.stepIdx = 0;
+    ac.restLeftSec = ac.restSec;
+    ac.hrReadyNotified = false;
+    ac.peakBpm = 0;
+    ac.completedSet = false;
+    ac.syncedSetLabel = '';
+    let prepLeft = 3;
+    let restElapsed = 0;
+    acquireCoachWakeLock();
+    if (state.voiceEnabled) speakFormText('免相机伴练开始，' + ex.name + '，准备 3 秒', c, { kind: 'status', earcon: 'tick' });
+    syncAudioStageDOM(c);
+    setStatusBanner('🎧 免相机伴练准备中：3 秒后开始', 'ok');
+
+    ac.timerId = setInterval(function () {
+      if (!ac.running || !state.open || state.mode !== 'audio') {
+        stopAudioCoach();
+        return;
+      }
+      const hrSnap = readWatchHrSnapshot(c);
+      if (hrSnap.connected && hrSnap.bpm > ac.peakBpm) ac.peakBpm = hrSnap.bpm;
+
+      if (ac.phase === 'prep') {
+        prepLeft -= 1;
+        if (prepLeft > 0) {
+          if (state.voiceEnabled) speakFormText(String(prepLeft), c, { kind: 'status', earcon: 'tick' });
+          setStatusBanner('🎧 准备倒计时 ' + prepLeft + 's', 'ok');
+        } else {
+          ac.phase = meta.isHold ? 'hold' : plan.beats[0].phase;
+          ac.stepIdx = 0;
+          if (state.voiceEnabled) speakFormText('开始', c, { kind: 'status', earcon: 'start' });
+          setStatusBanner('🎧 开始伴练，跟随耳机节拍发力', 'ok');
+        }
+        syncAudioStageDOM(c);
+        return;
+      }
+
+      if (ac.phase === 'rest') {
+        restElapsed += 1;
+        ac.restLeftSec = Math.max(0, ac.restLeftSec - 1);
+        if (restElapsed >= 15 && hrSnap.connected && hrSnap.recovered && !ac.hrReadyNotified) {
+          ac.hrReadyNotified = true;
+          if (state.voiceEnabled) speakFormText('心率已回落至 ' + hrSnap.bpm + '，可以准备下一组', c, { kind: 'confirm', earcon: 'tick' });
+        }
+        if (ac.restLeftSec <= 0) {
+          if (state.voiceEnabled) speakFormText('休息结束，准备下一组', c, { kind: 'done', earcon: 'start' });
+          setStatusBanner('✅ 休息结束，点击开始可进行下一组', 'ok');
+          stopAudioCoach();
+        } else {
+          setStatusBanner('休息倒计时 ' + ac.restLeftSec + 's' + (hrSnap.connected ? (' · 心率 ' + hrSnap.bpm) : ''), 'ok');
+        }
+        syncAudioStageDOM(c);
+        return;
+      }
+
+      if (plan.isHold) {
+        ac.holdElapsedSec += 1;
+        if (ac.holdElapsedSec >= plan.target) {
+          ac.completedSet = true;
+          ac.phase = 'rest';
+          ac.restLeftSec = ac.restSec;
+          restElapsed = 0;
+          if (state.multiSetEnabled && findMatchingActiveSet(c, state.exerciseId)) syncAudioSetToActive(c);
+          if (state.voiceEnabled) speakFormText('保持 ' + plan.target + ' 秒完成！进入 ' + ac.restSec + ' 秒组间休息', c, { kind: 'done', earcon: 'done' });
+        } else if (ac.holdElapsedSec % 10 === 0 && state.voiceEnabled) {
+          speakFormText('已保持 ' + ac.holdElapsedSec + ' 秒，核心收紧', c, { kind: 'rep', earcon: 'tick' });
+        }
+        syncAudioStageDOM(c);
+        return;
+      }
+
+      const beat = plan.beats[ac.stepIdx % plan.beats.length];
+      ac.phase = beat.phase;
+      if (beat.text && state.voiceEnabled) {
+        speakFormText(beat.text, c, { kind: 'status', earcon: beat.earcon || '' });
+      }
+      ac.stepIdx += 1;
+      if (ac.stepIdx >= plan.beats.length) {
+        ac.stepIdx = 0;
+        ac.rep += 1;
+        if (ac.rep >= plan.target) {
+          ac.completedSet = true;
+          ac.phase = 'rest';
+          ac.restLeftSec = ac.restSec;
+          restElapsed = 0;
+          if (state.multiSetEnabled && findMatchingActiveSet(c, state.exerciseId)) syncAudioSetToActive(c);
+          if (state.voiceEnabled) speakFormText('本组 ' + plan.target + ' 次完成！进入 ' + ac.restSec + ' 秒组间休息', c, { kind: 'done', earcon: 'done' });
+          setStatusBanner('🎉 本组完成！进入组间休息 ' + ac.restSec + 's', 'ok');
+        } else if (ac.rep % 3 === 0 && state.voiceEnabled) {
+          const tip = ex.breathing || (ex.mistakes && ex.mistakes[0]) || '';
+          const msg = '第 ' + ac.rep + ' 次' + (tip ? ('，提醒：' + tip.slice(0, 18)) : '');
+          speakFormText(msg, c, { kind: 'rep' });
+        }
+      }
+      syncAudioStageDOM(c);
+    }, 1000);
+  }
+
   function finishCurrentSession(autoReason) {
     const wasCamera = state.mode === 'camera';
     const summary = summarizeTracker(state.tracker);
     summary.keyframes = state.tracker.keyframes;
     summary.autoReason = autoReason || '';
     state.lastReport = summary;
+
+    const enterStandby = Boolean(wasCamera && state.multiSetEnabled && autoReason && (summary.reps >= 1 || summary.holdValidSec >= 5));
+    if (enterStandby) {
+      state.standbyActive = true;
+      state.standbySinceMs = Date.now();
+      state.standbyStableSinceMs = -1;
+      state.standbyHrNotified = false;
+      const hadMatch = Boolean(findMatchingActiveSet(state.lastCtx, state.exerciseId));
+      if (hadMatch) syncReportToActiveSet(state.lastCtx);
+      renderReportWrapInPlace(state.lastCtx);
+      renderModalControlsState();
+      syncStandbyOverlayDOM('第 ' + state.setCycleNum + ' 组已记录 · 省电待机中（休息好走回机位自动开练）', true);
+      if (state.voiceEnabled) {
+        const topFix = (summary.topIssues && summary.topIssues[0]) ? ('，下组注意：' + (summary.topIssues[0].voice || summary.topIssues[0].text)) : '';
+        const core = summary.isHold
+          ? ('第 ' + state.setCycleNum + ' 组有效保持 ' + summary.holdValidSec + ' 秒，均分 ' + summary.avgScore)
+          : ('第 ' + state.setCycleNum + ' 组完成 ' + summary.reps + ' 次，均分 ' + summary.avgScore);
+        speakFormText(core + topFix + (hadMatch ? '，已自动打卡' : '') + '。进入省电待机，走回机位自动开练', state.lastCtx, { kind: 'done', earcon: 'done' });
+      }
+      return;
+    }
+
     stopMediaOnly();
     renderModalBodyInPlace();
     if (wasCamera && state.voiceEnabled) {
@@ -2379,7 +3514,14 @@
     state.mediaSeq += 1;
     state.startingCamera = false;
     state.videoNeedsPlay = false;
+    state.awaitingLock = false;
+    state.standbyActive = false;
+    state.standbySinceMs = 0;
+    state.standbyStableSinceMs = -1;
     clearPrepCountdownDOM();
+    stopAudioCoach();
+    stopTiltSensors();
+    syncStandbyOverlayDOM('', false);
     if (state.rafId && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(state.rafId);
       state.rafId = 0;
@@ -2416,6 +3558,10 @@
     const ex = getExercise(state.lastCtx, state.exerciseId);
     const prof = resolveProfile(state.exerciseId, ex);
     state.prevLandmarks = null;
+    state.prevWorldLandmarks = null;
+    state.targetLocker = createTargetLocker();
+    state.gestureDetector = createGestureDetector();
+    state.sonar = createSonarState();
     state.lastEval = null;
     state.lastVoiceAt = 0;
     state.voiceByCode = Object.create(null);
@@ -2522,7 +3668,8 @@
       c.onSetCompleted(c.appState.activeWorkout, match.exIdx, match.sIdx, false);
     }
     if (typeof c.renderApp === 'function') c.renderApp();
-    renderModalBodyInPlace();
+    if (state.running || state.standbyActive) renderReportWrapInPlace(c);
+    else renderModalBodyInPlace();
     if (c.showToast) {
       const msg = rep.isHold
         ? ('已回填第 ' + (match.sIdx + 1) + ' 组：' + st.reps + 's · 均分 ' + st.formScore)
@@ -2598,13 +3745,30 @@
     if (state.mode === 'camera') {
       const busy = Boolean(state.startingCamera || state.loadingModel);
       const flipLbl = state.facingMode === 'user' ? '🔄 前摄→切后摄' : '🔄 后摄→切前摄';
+      let lensBtn = '';
+      if (state.videoDevices && state.videoDevices.length > 1) {
+        const curIdx = Math.max(0, state.videoDevices.findIndex(function (d) { return d.deviceId === state.activeDeviceId; }));
+        lensBtn = '<button type="button" class="btn btn-sm btn-secondary" id="btn-fc-cycle-lens">🔭 切镜头 (' + (curIdx + 1) + '/' + state.videoDevices.length + ')</button>';
+      }
+      if (state.standbyActive) {
+        return (
+          '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-resume-next">▶ 立即下一组</button>' +
+          '<button type="button" class="btn btn-sm btn-danger" id="btn-fc-stop-report">⏹ 结束连练</button>' +
+          lensBtn +
+          '<button type="button" class="btn btn-sm btn-secondary" id="btn-fc-reset">↺ 清零重计</button>'
+        );
+      }
       return (
         (!state.running
           ? '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-start-cam"' + (busy ? ' disabled' : '') + '>' + (busy ? '⏳ 启动中...' : '▶ 开启实时纠错') + '</button>'
           : '<button type="button" class="btn btn-sm btn-danger" id="btn-fc-stop-report">⏹ 结束并生成报告</button>') +
+        lensBtn +
         '<button type="button" class="btn btn-sm btn-secondary" id="btn-fc-flip-cam">' + flipLbl + '</button>' +
         '<button type="button" class="btn btn-sm btn-secondary" id="btn-fc-reset">↺ 清零重计</button>'
       );
+    }
+    if (state.mode === 'audio') {
+      return '';
     }
     return (
       '<div class="flex flex-wrap items-center gap-2">' +
@@ -2612,9 +3776,63 @@
         (state.videoNeedsPlay ? '<button type="button" class="btn btn-sm btn-primary" id="btn-fc-play-video">▶ 点击播放并开始分析</button>' : '') +
         (state.analyzingVideo ? '<button type="button" class="btn btn-sm btn-danger" id="btn-fc-stop-report">⏹ 提前结束出报告</button>' : '') +
       '</div>' +
+      '<div class="fs-11 text-muted">💡 空间窄或浏览器未开放 0.5× 超广角？可用手机自带相机 0.5× 靠水壶录 15 秒，点上方导入极速复盘。</div>' +
       (state.analyzingVideo
         ? '<div class="flex items-center gap-2"><div class="progress-track" style="flex:1;"><div class="progress-fill" id="fc-video-progress-fill" style="width:0%;"></div></div><span class="fs-11 tabular text-muted" id="fc-video-progress-txt">0%</span></div>'
         : '')
+    );
+  }
+
+  function renderAudioStageHtml(ctx, meta) {
+    const ac = state.audioCoach;
+    const hr = readWatchHrSnapshot(ctx);
+    const phaseMap = {
+      idle: '待机',
+      prep: '准备就绪',
+      work: meta.isHold ? '保持体线' : '动作进行中',
+      ecc: '离心慢下',
+      pause: '底部停顿',
+      con: '发力推起',
+      hold: '保持标准体线',
+      rest: '组间休息'
+    };
+    const targetOpts = meta.isHold ? [30, 45, 60, 90] : [6, 8, 10, 12, 15];
+    const curTarget = meta.isHold ? ac.targetHoldSec : ac.targetReps;
+    const counterTxt = ac.phase === 'rest'
+      ? (ac.restLeftSec + 's')
+      : (meta.isHold ? (ac.holdElapsedSec + ' / ' + ac.targetHoldSec + 's') : (ac.rep + ' / ' + ac.targetReps + ' 次'));
+    return (
+      '<div class="fc-audio-stage" id="fc-audio-stage">' +
+        '<div class="flex items-center justify-between gap-2">' +
+          '<span class="badge badge-primary" id="fc-audio-phase">' + esc(phaseMap[ac.phase] || '待机') + '</span>' +
+          '<span class="fs-11 text-muted" id="fc-audio-hr">' +
+            (hr.connected ? ('❤️ ' + hr.bpm + ' bpm · 目标回落 ≤ ' + hr.readyHr + (hr.recovered ? ' ✅' : '')) : '⌚ 连接手表可联动心率恢复提醒') +
+          '</span>' +
+        '</div>' +
+        '<div class="fc-audio-counter tabular" id="fc-audio-counter">' + esc(counterTxt) + '</div>' +
+        '<div class="fc-audio-opts">' +
+          '<select id="fc-audio-target-select" class="input input-sm" aria-label="目标量">' +
+            targetOpts.map(function (v) {
+              return '<option value="' + v + '"' + (curTarget === v ? ' selected' : '') + '>' + v + (meta.isHold ? 's' : '次') + '</option>';
+            }).join('') +
+          '</select>' +
+          (!meta.isHold
+            ? '<select id="fc-audio-tempo-select" class="input input-sm" aria-label="节拍模式">' +
+                '<option value="201"' + (ac.tempo === '201' ? ' selected' : '') + '>2-0-1</option>' +
+                '<option value="311"' + (ac.tempo === '311' ? ' selected' : '') + '>3-1-1</option>' +
+                '<option value="212"' + (ac.tempo === '212' ? ' selected' : '') + '>2-1-2</option>' +
+              '</select>'
+            : '') +
+          '<select id="fc-audio-rest-select" class="input input-sm" aria-label="组间休息">' +
+            [60, 90, 120].map(function (v) {
+              return '<option value="' + v + '"' + (ac.restSec === v ? ' selected' : '') + '>休 ' + v + 's</option>';
+            }).join('') +
+          '</select>' +
+        '</div>' +
+        '<div class="flex flex-wrap justify-center gap-2" id="fc-audio-controls-row">' +
+          renderAudioControlsInnerHtml(ctx) +
+        '</div>' +
+      '</div>'
     );
   }
 
@@ -2623,6 +3841,7 @@
     const ex = getExercise(ctx, state.exerciseId);
     const prof = resolveProfile(state.exerciseId, ex);
     const meta = PROFILE_META[prof] || PROFILE_META.generic;
+    const guide = SOLO_PLACEMENT_GUIDE[prof] || SOLO_PLACEMENT_GUIDE.generic;
     const supportedFirst = allExs.slice().sort(function (a, b) {
       const sa = resolveProfile(a.id, a) !== 'generic' ? 0 : 1;
       const sb = resolveProfile(b.id, b) !== 'generic' ? 0 : 1;
@@ -2630,7 +3849,10 @@
     });
 
     const tr = state.tracker;
-    const showPrep = state.prepLeftSec > 0;
+    const showPrep = state.prepLeftSec > 0 || state.awaitingLock;
+    const prepNumTxt = state.awaitingLock ? '🎯' : (state.prepLeftSec > 0 ? String(state.prepLeftSec) : '');
+    const prepLblTxt = state.awaitingLock ? '入镜站稳 1.5s 自动开练' : '请走到动作位准备';
+    const isAudio = state.mode === 'audio';
     return (
       '<div class="fc-root space-y-2" id="fc-modal-root">' +
         '<div class="flex flex-wrap items-center gap-2">' +
@@ -2643,6 +3865,7 @@
           '</select>' +
           '<select class="input input-sm" id="fc-view-select" aria-label="机位角度" style="width:auto;">' +
             '<option value="auto"' + (state.viewMode === 'auto' ? ' selected' : '') + '>自动机位</option>' +
+            '<option value="oblique"' + (state.viewMode === 'oblique' ? ' selected' : '') + '>斜角45°(无支架推荐)</option>' +
             '<option value="side"' + (state.viewMode === 'side' ? ' selected' : '') + '>侧面</option>' +
             '<option value="front"' + (state.viewMode === 'front' ? ' selected' : '') + '>正面</option>' +
           '</select>' +
@@ -2651,7 +3874,8 @@
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="pill' + (state.mode === 'camera' ? ' active' : '') + '" data-fc-mode="camera">📷 实时摄像头</button>' +
-            '<button type="button" class="pill' + (state.mode === 'video' ? ' active' : '') + '" data-fc-mode="video">🎬 视频回放分析</button>' +
+            '<button type="button" class="pill' + (state.mode === 'video' ? ' active' : '') + '" data-fc-mode="video">🎬 视频回放</button>' +
+            '<button type="button" class="pill' + (state.mode === 'audio' ? ' active' : '') + '" data-fc-mode="audio">🎧 免相机伴练</button>' +
           '</div>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-test-voice">🎧 试听耳机</button>' +
@@ -2659,34 +3883,48 @@
           '</div>' +
         '</div>' +
 
-        '<div class="fs-11 text-muted" style="padding:6px 8px;border-radius:8px;background:var(--secondary);line-height:1.45;">' +
-          '<strong>' + esc(meta.label) + '：</strong>' + esc(meta.checksDesc) + ' · ' + esc(meta.viewHint) +
+        '<div class="fc-solo-guide" id="fc-solo-guide">' +
+          '<div><strong>📱 无支架放法：</strong>' + esc(guide.prop) + ' · ' + esc(guide.distance) + ' · ' + esc(guide.angle) + '</div>' +
+          '<div class="fc-solo-tip">' + esc(guide.tip) + ' · ' + esc(meta.checksDesc) + '</div>' +
         '</div>' +
 
-        '<div class="fc-stage">' +
-          '<video id="fc-video" class="fc-video' + (state.mode === 'camera' && state.facingMode === 'user' ? ' is-mirrored' : '') + '" playsinline muted webkit-playsinline></video>' +
-          '<canvas id="fc-canvas" class="fc-canvas"></canvas>' +
-          '<div id="fc-prep-overlay" class="fc-prep-overlay' + (showPrep ? '' : ' hidden') + '"><div id="fc-prep-num" class="fc-prep-num">' + (showPrep ? state.prepLeftSec : '') + '</div><div class="fc-prep-lbl">请走到动作位准备</div></div>' +
-        '</div>' +
+        (isAudio
+          ? renderAudioStageHtml(ctx, meta)
+          : (
+              '<div class="fc-stage">' +
+                '<video id="fc-video" class="fc-video' + (state.mode === 'camera' && state.facingMode === 'user' ? ' is-mirrored' : '') + '" playsinline muted webkit-playsinline></video>' +
+                '<canvas id="fc-canvas" class="fc-canvas"></canvas>' +
+                '<div id="fc-prep-overlay" class="fc-prep-overlay' + (showPrep ? '' : ' hidden') + '"><div id="fc-prep-num" class="fc-prep-num">' + esc(prepNumTxt) + '</div><div class="fc-prep-lbl">' + esc(prepLblTxt) + '</div></div>' +
+                '<div id="fc-standby-overlay" class="fc-standby-overlay' + (state.standbyActive ? '' : ' hidden') + '"><span class="fc-standby-dot"></span><span id="fc-standby-txt">第 ' + state.setCycleNum + ' 组已记录 · 省电待机中</span></div>' +
+              '</div>' +
+              (state.mode === 'camera' ? '<div id="fc-tilt-strip" class="fc-tilt-strip">' + renderTiltStripInnerHtml(state.lastEval) + '</div>' : '')
+            )
+        ) +
 
         '<div id="fc-cue-banner" class="fc-cue-banner is-ok">' +
-          (state.loadingModel ? '正在加载本地姿态模型...' : (state.running ? '已开启检测，请入镜开始动作' : (state.analyzingVideo ? '正在分析导入视频...' : '就绪：点击下方按钮开启实时纠错，或导入短视频回放分析'))) +
+          (isAudio
+            ? '就绪：无需摄像头，戴上耳机点击「开始纯音频伴练」跟随节拍训练'
+            : (state.loadingModel ? '正在加载本地姿态模型...' : (state.running ? '已开启检测，请入镜开始动作' : (state.analyzingVideo ? '正在分析导入视频...' : '就绪：点击下方按钮开启实时纠错，或导入短视频回放分析')))) +
         '</div>' +
 
-        '<div class="fc-hud-grid">' +
-          '<div class="fc-hud-item"><div class="fs-11 text-muted">' + (meta.isHold ? '有效保持' : '已计次数') + '</div><div class="fs-18 fw-700 tabular" id="fc-hud-reps">' + (meta.isHold ? (Math.round(tr.holdValidSec) + 's') : tr.reps) + '</div></div>' +
-          '<div class="fc-hud-item"><div class="fs-11 text-muted">姿态得分</div><div class="fs-18 fw-700 tabular" id="fc-hud-score">--</div></div>' +
-          '<div class="fc-hud-item"><div class="fs-11 text-muted">' + esc(meta.primaryAngleLabel) + '</div><div class="fs-18 fw-700 tabular" id="fc-hud-angle">--</div></div>' +
-          '<div class="fc-hud-item"><div class="fs-11 text-muted" id="fc-hud-secondary-lbl">状态</div><div class="fs-14 fw-600 tabular" id="fc-hud-secondary">待机</div></div>' +
-        '</div>' +
+        (!isAudio
+          ? '<div class="fc-hud-grid">' +
+              '<div class="fc-hud-item"><div class="fs-11 text-muted">' + (meta.isHold ? '有效保持' : '已计次数') + '</div><div class="fs-18 fw-700 tabular" id="fc-hud-reps">' + (meta.isHold ? (Math.round(tr.holdValidSec) + 's') : tr.reps) + '</div></div>' +
+              '<div class="fc-hud-item"><div class="fs-11 text-muted">姿态得分</div><div class="fs-18 fw-700 tabular" id="fc-hud-score">--</div></div>' +
+              '<div class="fc-hud-item"><div class="fs-11 text-muted">' + esc(meta.primaryAngleLabel) + '</div><div class="fs-18 fw-700 tabular" id="fc-hud-angle">--</div></div>' +
+              '<div class="fc-hud-item"><div class="fs-11 text-muted" id="fc-hud-secondary-lbl">状态</div><div class="fs-14 fw-600 tabular" id="fc-hud-secondary">待机</div></div>' +
+            '</div>'
+          : '') +
 
         '<div id="fc-voice-log" class="fc-voice-log" aria-live="polite">' + renderVoiceLogInnerHtml() + '</div>' +
 
         '<div id="fc-voice-opts" class="fc-voice-opts">' +
           '<select id="fc-prep-select" class="input input-sm" aria-label="准备倒计时">' +
+            '<option value="-1"' + (state.prepCountdownSec === -1 ? ' selected' : '') + '>入镜自动</option>' +
             '<option value="0"' + (state.prepCountdownSec === 0 ? ' selected' : '') + '>0s立即</option>' +
             '<option value="5"' + (state.prepCountdownSec === 5 ? ' selected' : '') + '>5s准备</option>' +
             '<option value="8"' + (state.prepCountdownSec === 8 ? ' selected' : '') + '>8s准备</option>' +
+            '<option value="12"' + (state.prepCountdownSec === 12 ? ' selected' : '') + '>12s准备</option>' +
           '</select>' +
           '<select id="fc-tempo-select" class="input input-sm" aria-label="离心节拍">' +
             '<option value="off"' + (state.tempoMode === 'off' ? ' selected' : '') + '>节拍:关</option>' +
@@ -2694,16 +3932,21 @@
             '<option value="311"' + (state.tempoMode === '311' ? ' selected' : '') + '>3-1-1</option>' +
           '</select>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-autofinish">' + (state.autoFinishEnabled ? '自动结组:开' : '自动结组:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-multiset">' + (state.multiSetEnabled ? '连练:开' : '连练:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-gesture">' + (state.gestureEnabled ? '手势:开' : '手势:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-antipasserby">' + (state.antiPasserbyEnabled ? '防路人:开' : '防路人:关') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-style">' + (state.voiceStyle === 'concise' ? '精简口令' : '详细教练') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-earcon">' + (state.earconEnabled ? '音效:开' : '音效:关') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-fc-toggle-rate">' + (state.voiceRate > 1.1 ? '1.25×' : '1.05×') + '</button>' +
         '</div>' +
 
-        '<div class="' + (state.mode === 'camera' ? 'flex flex-wrap gap-2' : 'space-y-2') + '" id="fc-controls-row">' +
-          renderControlsInnerHtml() +
-        '</div>' +
+        (!isAudio
+          ? '<div class="' + (state.mode === 'camera' ? 'flex flex-wrap gap-2' : 'space-y-2') + '" id="fc-controls-row">' +
+              renderControlsInnerHtml() +
+            '</div>'
+          : '') +
 
-        renderReportHtml(ctx) +
+        '<div id="fc-report-wrap">' + (isAudio ? '' : renderReportHtml(ctx)) + '</div>' +
 
         '<details class="aw-flex-pick" style="padding:8px 10px;border-radius:8px;background:var(--secondary);">' +
           '<summary class="fs-12 fw-600">📌 本动作官方常见易错点与呼吸参考 ▾</summary>' +
@@ -2741,10 +3984,11 @@
     state.aiResult = null;
     state.aiError = '';
     state.open = true;
+    state.setCycleNum = 1;
     resetSessionTracker();
     const ex = getExercise(state.lastCtx, exId);
     if (state.lastCtx && state.lastCtx.openModal) {
-      state.lastCtx.openModal('AI 动作实时纠错教练 · ' + ex.name, '端侧本地骨骼检测（视频不上传）+ 可选三帧视觉 AI 精评', renderModalBodyHtml(state.lastCtx));
+      state.lastCtx.openModal('AI 动作实时纠错教练 · ' + ex.name, '单人无支架 3D/倾角校正（视频不上传）+ 免相机伴练', renderModalBodyHtml(state.lastCtx));
     }
   }
 
@@ -2761,17 +4005,58 @@
       return false;
     }
     if (target.hasAttribute('data-fc-mode')) {
-      const m = target.getAttribute('data-fc-mode') === 'video' ? 'video' : 'camera';
+      const rawM = target.getAttribute('data-fc-mode');
+      const m = (rawM === 'video' || rawM === 'audio') ? rawM : 'camera';
       stopMediaOnly();
       state.mode = m;
       state.lastReport = null;
       state.aiSeq += 1;
+      if (m === 'audio') {
+        state.audioCoach.phase = 'idle';
+        state.audioCoach.rep = 0;
+        state.audioCoach.holdElapsedSec = 0;
+        state.audioCoach.completedSet = false;
+        state.audioCoach.syncedSetLabel = '';
+        seedAudioTargetFromActiveSet(ctx);
+      }
       renderModalBodyInPlace();
       return true;
     }
     if (id === 'btn-fc-start-cam') {
       unlockAudioCtx();
+      requestTiltPermissionInGesture();
       startCamera(ctx);
+      return true;
+    }
+    if (id === 'btn-fc-cycle-lens') {
+      if (state.videoDevices.length > 1) {
+        const curIdx = Math.max(0, state.videoDevices.findIndex(function (d) { return d.deviceId === state.activeDeviceId; }));
+        const nextDev = state.videoDevices[(curIdx + 1) % state.videoDevices.length];
+        state.activeDeviceId = nextDev.deviceId;
+        state.activeLensLabel = nextDev.label;
+        if (state.running) startCamera(ctx, nextDev.deviceId);
+        else renderModalControlsState();
+      }
+      return true;
+    }
+    if (id === 'btn-fc-resume-next') {
+      unlockAudioCtx();
+      resumeNextSetFromStandby();
+      return true;
+    }
+    if (id === 'btn-fc-audio-start') {
+      unlockAudioCtx();
+      startAudioCoach(ctx);
+      return true;
+    }
+    if (id === 'btn-fc-audio-stop') {
+      stopAudioCoach();
+      syncAudioStageDOM(ctx);
+      setStatusBanner('已停止免相机伴练', 'ok');
+      return true;
+    }
+    if (id === 'btn-fc-audio-sync-set') {
+      syncAudioSetToActive(ctx);
       return true;
     }
     if (id === 'btn-fc-play-video') {
@@ -2799,6 +4084,26 @@
       state.autoFinishEnabled = !state.autoFinishEnabled;
       saveFcPrefs();
       target.textContent = state.autoFinishEnabled ? '自动结组:开' : '自动结组:关';
+      return true;
+    }
+    if (id === 'btn-fc-toggle-multiset') {
+      state.multiSetEnabled = !state.multiSetEnabled;
+      saveFcPrefs();
+      target.textContent = state.multiSetEnabled ? '连练:开' : '连练:关';
+      return true;
+    }
+    if (id === 'btn-fc-toggle-gesture') {
+      state.gestureEnabled = !state.gestureEnabled;
+      saveFcPrefs();
+      target.textContent = state.gestureEnabled ? '手势:开' : '手势:关';
+      syncTiltStripDOM(state.lastEval);
+      return true;
+    }
+    if (id === 'btn-fc-toggle-antipasserby') {
+      state.antiPasserbyEnabled = !state.antiPasserbyEnabled;
+      saveFcPrefs();
+      target.textContent = state.antiPasserbyEnabled ? '防路人:开' : '防路人:关';
+      syncTiltStripDOM(state.lastEval);
       return true;
     }
     if (id === 'btn-fc-toggle-style') {
@@ -2852,6 +4157,7 @@
         if (angEl) angEl.textContent = '--';
         if (secEl) secEl.textContent = '待机';
         syncVoiceLogDOM();
+        renderReportWrapInPlace(ctx);
         setStatusBanner('已清零重计，请继续动作', 'ok');
       } else {
         renderModalBodyInPlace();
@@ -2888,7 +4194,13 @@
         state.aiResult = null;
         state.aiError = '';
         state.aiSeq += 1;
+        state.setCycleNum = 1;
         resetSessionTracker();
+        if (state.mode === 'audio') {
+          state.audioCoach.completedSet = false;
+          state.audioCoach.syncedSetLabel = '';
+          seedAudioTargetFromActiveSet(state.lastCtx);
+        }
         const ex = getExercise(state.lastCtx, state.exerciseId);
         const mt = document.getElementById('modal-title');
         if (mt) mt.textContent = 'AI 动作实时纠错教练 · ' + ex.name;
@@ -2897,11 +4209,22 @@
         state.viewMode = t.value || 'auto';
       } else if (t.id === 'fc-prep-select') {
         const pv = Number(t.value);
-        state.prepCountdownSec = (pv === 0 || pv === 8) ? pv : 5;
+        state.prepCountdownSec = (pv === -1 || pv === 0 || pv === 8 || pv === 12) ? pv : 5;
         saveFcPrefs();
       } else if (t.id === 'fc-tempo-select') {
         state.tempoMode = (t.value === '201' || t.value === '311') ? t.value : 'off';
         saveFcPrefs();
+      } else if (t.id === 'fc-audio-target-select') {
+        const ex = getExercise(state.lastCtx, state.exerciseId);
+        const meta = PROFILE_META[resolveProfile(state.exerciseId, ex)] || PROFILE_META.generic;
+        const val = Number(t.value);
+        if (meta.isHold) state.audioCoach.targetHoldSec = clamp(val || 45, 10, 180);
+        else state.audioCoach.targetReps = clamp(val || 10, 1, 50);
+        syncAudioStageDOM(state.lastCtx);
+      } else if (t.id === 'fc-audio-tempo-select') {
+        state.audioCoach.tempo = (t.value === '201' || t.value === '212') ? t.value : '311';
+      } else if (t.id === 'fc-audio-rest-select') {
+        state.audioCoach.restSec = clamp(Number(t.value) || 90, 30, 300);
       } else if (t.id === 'fc-video-input') {
         const file = t.files && t.files[0];
         t.value = '';
@@ -2909,7 +4232,7 @@
       }
     });
     document.addEventListener('visibilitychange', function () {
-      if (state.running && document.visibilityState === 'visible') {
+      if ((state.running || state.audioCoach.running) && document.visibilityState === 'visible') {
         acquireCoachWakeLock();
       }
     });
@@ -2917,17 +4240,32 @@
 
   global.FitCraftFormCoach = {
     PROFILE_META: PROFILE_META,
+    SOLO_PLACEMENT_GUIDE: SOLO_PLACEMENT_GUIDE,
     EXERCISE_PROFILE_MAP: EXERCISE_PROFILE_MAP,
     ISSUE_VOICE_MAP: ISSUE_VOICE_MAP,
     resolveMlUrl: resolveMlUrl,
     ensurePoseLandmarker: ensurePoseLandmarker,
     resolveProfile: resolveProfile,
     calcAngleDeg: calcAngleDeg,
+    calcAngle3DDeg: calcAngle3DDeg,
     calcVerticalTiltDeg: calcVerticalTiltDeg,
+    computeTiltFromGravity: computeTiltFromGravity,
+    computeTiltFromOrientation: computeTiltFromOrientation,
+    derotateLandmarksForRoll: derotateLandmarksForRoll,
+    isObliqueRatio: isObliqueRatio,
     smoothLandmarks: smoothLandmarks,
     detectViewMode: detectViewMode,
     diagnoseFraming: diagnoseFraming,
     evaluatePoseFrame: evaluatePoseFrame,
+    createTargetLocker: createTargetLocker,
+    selectLockedPose: selectLockedPose,
+    createSonarState: createSonarState,
+    stepPlacementSonar: stepPlacementSonar,
+    createGestureDetector: createGestureDetector,
+    stepAirGesture: stepAirGesture,
+    buildAudioCoachPlan: buildAudioCoachPlan,
+    readWatchHrSnapshot: readWatchHrSnapshot,
+    setSimulatedTilt: setSimulatedTilt,
     createSessionTracker: createSessionTracker,
     updateTracker: updateTracker,
     summarizeTracker: summarizeTracker,
@@ -2940,7 +4278,13 @@
     playEarcon: playEarcon,
     findMatchingActiveSet: findMatchingActiveSet,
     syncReportToActiveSet: syncReportToActiveSet,
+    renderReportWrapInPlace: renderReportWrapInPlace,
     renderModalControlsState: renderModalControlsState,
+    resumeNextSetFromStandby: resumeNextSetFromStandby,
+    finishCurrentSession: finishCurrentSession,
+    startAudioCoach: startAudioCoach,
+    stopAudioCoach: stopAudioCoach,
+    syncAudioSetToActive: syncAudioSetToActive,
     openFormCoachModal: openFormCoachModal,
     runAiCritique: runAiCritique,
     handleClick: handleClick,

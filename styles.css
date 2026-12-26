@@ -2205,6 +2205,122 @@ body.modal-open { overflow: hidden; }
   font-size: 11px;
   height: auto;
 }
+.fc-solo-guide {
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.fc-solo-tip {
+  margin-top: 2px;
+  opacity: 0.85;
+}
+.fc-tilt-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+}
+.fc-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 1.35;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+  color: var(--foreground);
+  white-space: nowrap;
+  max-width: 100%;
+}
+.fc-chip.is-ok {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+}
+.fc-chip.is-warn {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.16);
+}
+.fc-standby-overlay {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1px solid rgba(16, 185, 129, 0.55);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: none;
+  z-index: 5;
+  overflow-wrap: anywhere;
+}
+.fc-standby-overlay.hidden {
+  display: none;
+}
+.fc-standby-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #34d399;
+  flex-shrink: 0;
+  animation: fcPulse 1.6s ease-in-out infinite;
+}
+@keyframes fcPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+.fc-audio-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(13, 148, 136, 0.14), var(--secondary));
+  border: 1px solid var(--card-border);
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.fc-audio-counter {
+  text-align: center;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+.fc-audio-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.fc-audio-opts select {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  font-size: 12px;
+  height: auto;
+}
 
 /* ==================================================================
    8-Skin Theme Engine (v20261243) & Theme Picker Modal

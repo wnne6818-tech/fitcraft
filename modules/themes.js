@@ -1,4 +1,4 @@
-/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261246)
+/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261247)
    - 8 classic/modern skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
    - 4 Zhetian cultivation skins: Nine Dragons Bronze, Lotus Ink Wash, Astral Starway, Ancient Saint Body
    - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, 青莲渡 dynamic branding/splash, CloudSync sync toggle, PWA theme-color sync
@@ -844,7 +844,7 @@
   }
 
   global.FitCraftThemes = {
-    VERSION: 'v20261246',
+    VERSION: 'v20261247',
     THEMES: THEMES,
     THEME_MAP: THEME_MAP,
     FIRE_THEME_IDS: FIRE_THEME_IDS,
