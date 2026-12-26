@@ -1,15 +1,15 @@
-/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261249)
+/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261250)
    - Bespoke 6-dimension anatomical & biomechanical cue database for ALL 87 exercises
-   - Real-time plan/activeWorkout prescription, equipment notes & injury-guardrail fusion
-   - Chunked SpeechSynthesis queue (<= 85 chars/utterance) with watchdog & race guard
-   - Screen-off keepalive: Screen Wake Lock + silent PCM WAV <audio loop> + MediaSession + stall heartbeat + visibilitychange recovery
+   - Dual-engine playback: pre-synthesized neural Chinese HTML5 <audio> MP3 library (audio/vg/)
+     for true ColorOS/Android lock-screen MediaSession playback + Android-safe SpeechSynthesis fallback
+   - Upgraded 15s sub-bass keepalive WAV (>=5s Chrome AudioFocus threshold) + AMOLED pocket shield
    - Plan-linked lifecycle hooks: onSetCompleted, onRestTimerFinished, onWorkoutEnded
    - Silent-by-default: autoFollow starts false until user explicitly enables guidance
 */
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261249';
+  const VERSION = 'v20261250';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -570,7 +570,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261249';
+  const VERSION = 'v20261250';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -976,25 +976,31 @@
 
   function loadVgPrefs() {
     try {
-      if (typeof localStorage === 'undefined' || !localStorage.getItem) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
+      if (typeof localStorage === 'undefined' || !localStorage.getItem) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true, engineMode: 'auto' };
       const raw = localStorage.getItem(VG_PREFS_KEY);
-      if (!raw) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
+      if (!raw) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true, engineMode: 'auto' };
       const p = JSON.parse(raw) || {};
       const r = Number(p.rate);
       return {
         depth: p.depth === 'brief' ? 'brief' : 'detailed',
         rate: (r === 0.95 || r === 1.2) ? r : 1.05,
-        bgKeepAlive: p.bgKeepAlive !== false
+        bgKeepAlive: p.bgKeepAlive !== false,
+        engineMode: p.engineMode === 'tts' ? 'tts' : 'auto'
       };
     } catch (e) {
-      return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
+      return { depth: 'detailed', rate: 1.05, bgKeepAlive: true, engineMode: 'auto' };
     }
   }
 
   function saveVgPrefs() {
     try {
       if (typeof localStorage !== 'undefined' && localStorage.setItem) {
-        localStorage.setItem(VG_PREFS_KEY, JSON.stringify({ depth: state.depth, rate: state.rate, bgKeepAlive: state.bgKeepAlive }));
+        localStorage.setItem(VG_PREFS_KEY, JSON.stringify({
+          depth: state.depth,
+          rate: state.rate,
+          bgKeepAlive: state.bgKeepAlive,
+          engineMode: state.engineMode
+        }));
       }
     } catch (e) {}
   }
@@ -1010,9 +1016,22 @@
     previewDayIdx: -1,
     selectedExIdx: 0,
     singleExId: '',
-    depth: initPrefs.depth, // 'detailed' | 'brief'
-    rate: initPrefs.rate,   // 0.95 | 1.05 | 1.2
+    depth: initPrefs.depth,           // 'detailed' | 'brief'
+    rate: initPrefs.rate,             // 0.95 | 1.05 | 1.2
     bgKeepAlive: initPrefs.bgKeepAlive,
+    engineMode: initPrefs.engineMode, // 'auto' | 'tts'
+    activeEngine: 'idle',             // 'audio' | 'tts' | 'idle'
+    audioPlaylist: [],
+    audioIdx: 0,
+    audioStopAtSec: 0,
+    audioCurrentSec: 0,
+    audioDurationSec: 0,
+    manifest: null,
+    manifestLoading: false,
+    stalledWhileHidden: false,
+    pocketOpen: false,
+    pocketClockId: 0,
+    pocketLastTapAt: 0,
     wakeLock: null,
     bgAudioActive: false,
     queue: [],              // [{ key, label, text, exIdx }]
@@ -1269,13 +1288,54 @@
     }
   }
 
-  let silentWavUriCache = '';
-  let bgAudioEl = null;
+  function clearPocketClock() {
+    if (state.pocketClockId) {
+      clearInterval(state.pocketClockId);
+      state.pocketClockId = 0;
+    }
+  }
 
-  function buildSilentWavDataUri() {
-    if (silentWavUriCache) return silentWavUriCache;
+  function isAndroidUA() {
+    return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
+  }
+
+  function getAudioCtor() {
+    return (typeof window !== 'undefined' && window.Audio) || (typeof global !== 'undefined' && global.Audio) || null;
+  }
+
+  function resolveAssetUrl(relPath) {
+    const clean = String(relPath || '').replace(/^\/+/, '').replace(/^\.\//, '');
+    try {
+      let base = '';
+      if (typeof document !== 'undefined' && document.baseURI) base = document.baseURI;
+      else if (typeof window !== 'undefined' && window.location && window.location.href) base = window.location.href;
+      if (base && typeof URL === 'function') {
+        return new URL('./' + clean, base).href;
+      }
+    } catch (e) {}
+    return './' + clean;
+  }
+
+  function fmtSec(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  let silentWavBytesCache = null;
+  let silentWavUriCache = '';
+  let keepaliveBlobUrlCache = '';
+  let voiceAudioEl = null;
+  let voiceAudioCtor = null;
+  let audioIsKeepalive = false;
+  let manifestPromise = null;
+  let lastAudioUiSyncAt = 0;
+
+  function buildSilentWavBytes() {
+    if (silentWavBytesCache) return silentWavBytesCache;
     const sampleRate = 8000;
-    const dataSize = 8000; // 1.0s mono 8-bit unsigned PCM silence
+    const dataSize = 120000; // 15.0s mono 8-bit PCM (3x Chrome's 5s AudioFocus minimum)
     const bytes = new Uint8Array(44 + dataSize);
     const writeStr = function (off, s) {
       for (let i = 0; i < s.length; i++) bytes[off + i] = s.charCodeAt(i);
@@ -1298,12 +1358,22 @@
     writeU16(20, 1); // PCM
     writeU16(22, 1); // mono
     writeU32(24, sampleRate);
-    writeU32(28, sampleRate); // ByteRate = sampleRate * 1 * 1
-    writeU16(32, 1); // BlockAlign
-    writeU16(34, 8); // BitsPerSample
+    writeU32(28, sampleRate);
+    writeU16(32, 1);
+    writeU16(34, 8);
     writeStr(36, 'data');
     writeU32(40, dataSize);
-    bytes.fill(128, 44);
+    // Inaudible 19Hz sub-bass dither (+/-3) so Chromium IsAudible remains true
+    for (let i = 0; i < dataSize; i++) {
+      bytes[44 + i] = Math.round(128 + 3 * Math.sin((2 * Math.PI * 19 * i) / sampleRate));
+    }
+    silentWavBytesCache = bytes;
+    return bytes;
+  }
+
+  function buildSilentWavDataUri() {
+    if (silentWavUriCache) return silentWavUriCache;
+    const bytes = buildSilentWavBytes();
     let b64 = '';
     if (typeof btoa === 'function') {
       let bin = '';
@@ -1318,8 +1388,211 @@
     return silentWavUriCache;
   }
 
+  function getKeepaliveAudioUrl() {
+    if (keepaliveBlobUrlCache) return keepaliveBlobUrlCache;
+    try {
+      if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        const blob = new Blob([buildSilentWavBytes()], { type: 'audio/wav' });
+        const blobUrl = URL.createObjectURL(blob);
+        if (blobUrl) {
+          keepaliveBlobUrlCache = blobUrl;
+          return keepaliveBlobUrlCache;
+        }
+      }
+    } catch (e) {}
+    return buildSilentWavDataUri();
+  }
+
+  function applyManifestToActiveTrack() {
+    const m = state.manifest;
+    if (!m || !m.items || !state.audioPlaylist.length) return;
+    const track = state.audioPlaylist[state.audioIdx];
+    if (!track || track.kind !== 'exercise') return;
+    const meta = m.items[track.exId];
+    if (!meta) return;
+    if (!track.segs && meta.segs) track.segs = meta.segs;
+    if (!track.dur && meta.dur) {
+      track.dur = meta.dur;
+      if (!state.audioDurationSec) state.audioDurationSec = meta.dur;
+    }
+    if (track.pendingSegKey && track.segs && track.segs[track.pendingSegKey]) {
+      const range = track.segs[track.pendingSegKey];
+      track.startSec = range[0];
+      track.stopAtSec = range[1];
+      state.audioStopAtSec = range[1];
+      track.pendingSegKey = '';
+      if (voiceAudioEl && voiceAudioEl.readyState >= 1) {
+        try { voiceAudioEl.currentTime = range[0]; } catch (e) {}
+      } else {
+        track.pendingStartSeek = true;
+      }
+    }
+  }
+
+  function loadAudioManifest() {
+    if (state.manifest) return Promise.resolve(state.manifest);
+    if (manifestPromise) return manifestPromise;
+    if (typeof fetch !== 'function') return Promise.resolve(null);
+    state.manifestLoading = true;
+    manifestPromise = fetch(resolveAssetUrl('audio/vg/manifest.json?v=' + VERSION))
+      .then(function (res) { return res && res.ok ? res.json() : null; })
+      .then(function (data) {
+        state.manifestLoading = false;
+        if (data && typeof data === 'object' && data.items) {
+          state.manifest = data;
+          applyManifestToActiveTrack();
+        }
+        return state.manifest;
+      })
+      .catch(function () {
+        state.manifestLoading = false;
+        manifestPromise = null;
+        return null;
+      });
+    return manifestPromise;
+  }
+
+  function setAudioManifestForTest(m) {
+    state.manifest = m || null;
+    manifestPromise = null;
+    state.manifestLoading = false;
+  }
+
+  function resolveSegAtTime(segs, sec) {
+    if (!segs) return '';
+    const order = ['rx', 'target', 'setup', 'eccentric', 'concentric', 'breathing', 'fixes'];
+    const t = Number(sec) || 0;
+    for (let i = 0; i < order.length; i++) {
+      const k = order[i];
+      const r = segs[k];
+      if (Array.isArray(r) && t >= r[0] && t < r[1]) return k;
+    }
+    return t > 0 ? 'fixes' : 'rx';
+  }
+
+  function prefetchUrl(url) {
+    if (!url || typeof fetch !== 'function' || /^(data|blob):/i.test(url)) return;
+    try {
+      const p = fetch(url);
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (e) {}
+  }
+
+  function ensureVoiceAudio() {
+    const AudioCtor = getAudioCtor();
+    if (typeof AudioCtor !== 'function') return null;
+    if (voiceAudioEl && voiceAudioCtor === AudioCtor) return voiceAudioEl;
+    try {
+      const el = new AudioCtor();
+      el.playsInline = true;
+      el.preload = 'auto';
+      if (typeof el.setAttribute === 'function') {
+        el.setAttribute('playsinline', '');
+      }
+      if (typeof el.addEventListener === 'function') {
+        el.addEventListener('loadedmetadata', function () {
+          if (audioIsKeepalive || state.activeEngine !== 'audio') return;
+          const track = state.audioPlaylist[state.audioIdx];
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            state.audioDurationSec = el.duration;
+          }
+          if (track && track.pendingStartSeek && track.startSec > 0) {
+            track.pendingStartSeek = false;
+            try { el.currentTime = track.startSec; } catch (e) {}
+          }
+          syncMediaSessionPosition();
+          syncLiveDOM();
+          syncPocketDOM();
+        });
+        el.addEventListener('timeupdate', function () {
+          if (audioIsKeepalive || !state.playing || state.activeEngine !== 'audio' || state.paused) return;
+          const track = state.audioPlaylist[state.audioIdx];
+          if (!track) return;
+          const t = Number(el.currentTime) || 0;
+          state.audioCurrentSec = t;
+          if (Number.isFinite(el.duration) && el.duration > 0) {
+            state.audioDurationSec = el.duration;
+          } else if (track.dur > 0) {
+            state.audioDurationSec = track.dur;
+          }
+          if (track.stopAtSec > 0 && t >= track.stopAtSec) {
+            advanceAudioPlaylist(state.playSeq);
+            return;
+          }
+          let segChanged = false;
+          if (track.segs) {
+            if (track.depth === 'brief' && !track.stopAtSec) {
+              const sk = resolveSegAtTime(track.segs, t);
+              if (sk === 'target' && !track.briefSkips.target && track.segs.setup) {
+                track.briefSkips.target = true;
+                try { el.currentTime = track.segs.setup[0]; } catch (e) {}
+                return;
+              }
+              if (sk === 'eccentric' && !track.briefSkips.eccentric && track.segs.concentric) {
+                track.briefSkips.eccentric = true;
+                try { el.currentTime = track.segs.concentric[0]; } catch (e) {}
+                return;
+              }
+            }
+            const nextKey = resolveSegAtTime(track.segs, t);
+            if (nextKey && nextKey !== state.activeSegKey) {
+              state.activeSegKey = nextKey;
+              segChanged = true;
+            }
+          }
+          const now = Date.now();
+          if (segChanged || now - lastAudioUiSyncAt >= 400) {
+            lastAudioUiSyncAt = now;
+            if (segChanged) syncMediaSession();
+            else syncMediaSessionPosition();
+            syncLiveDOM();
+            syncPocketDOM();
+          }
+        });
+        el.addEventListener('ended', function () {
+          if (audioIsKeepalive || !state.playing || state.activeEngine !== 'audio') return;
+          advanceAudioPlaylist(state.playSeq);
+        });
+        el.addEventListener('error', function () {
+          if (audioIsKeepalive || !state.playing || state.activeEngine !== 'audio') return;
+          const mySeq = state.playSeq;
+          const track = state.audioPlaylist[state.audioIdx];
+          if (mySeq !== state.playSeq) return;
+          if (track && Array.isArray(track.fallbackSegments) && track.fallbackSegments.length) {
+            speakSegmentsTts(track.fallbackSegments, state.lastCtx, { fullPlanMode: state.fullPlanMode });
+            return;
+          }
+          advanceAudioPlaylist(mySeq);
+        });
+        el.addEventListener('pause', function () {
+          if (audioIsKeepalive) return;
+          if (state.activeEngine === 'audio' && state.playing && !state.paused && el.paused && !el.ended) {
+            state.paused = true;
+            syncMediaSession();
+            syncLiveDOM();
+            syncPocketDOM();
+          }
+        });
+        el.addEventListener('play', function () {
+          if (audioIsKeepalive) return;
+          if (state.activeEngine === 'audio' && state.playing && state.paused) {
+            state.paused = false;
+            syncMediaSession();
+            syncLiveDOM();
+            syncPocketDOM();
+          }
+        });
+      }
+      voiceAudioEl = el;
+      voiceAudioCtor = AudioCtor;
+      return el;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function acquireVgWakeLock() {
-    if (!state.bgKeepAlive) return null;
+    if (!state.bgKeepAlive && !state.pocketOpen) return null;
     const nav = (typeof navigator !== 'undefined') ? navigator : null;
     if (!nav || !nav.wakeLock || typeof nav.wakeLock.request !== 'function') return null;
     if (state.wakeLock && !state.wakeLock.released) return state.wakeLock;
@@ -1328,7 +1601,7 @@
       if (p && typeof p.then === 'function') {
         p.then(function (lock) {
           if (!lock) return;
-          if (!state.bgKeepAlive || (!state.playing && !state.autoFollow)) {
+          if ((!state.bgKeepAlive && !state.pocketOpen) || (!state.playing && !state.autoFollow && !state.pocketOpen)) {
             try {
               const rp = lock.release && lock.release();
               if (rp && typeof rp.catch === 'function') rp.catch(function () {});
@@ -1361,31 +1634,31 @@
 
   function startBgAudioKeepalive() {
     if (!state.bgKeepAlive) return false;
-    const AudioCtor = (typeof window !== 'undefined' && window.Audio) || (typeof global !== 'undefined' && global.Audio) || null;
-    if (typeof AudioCtor !== 'function') return false;
-    const uri = buildSilentWavDataUri();
+    // Never interrupt an active real HTML5 voice MP3 track!
+    if (state.playing && state.activeEngine === 'audio') {
+      state.bgAudioActive = true;
+      return true;
+    }
+    const el = ensureVoiceAudio();
+    if (!el) return false;
+    const uri = getKeepaliveAudioUrl();
     if (!uri) return false;
     try {
-      if (!bgAudioEl) {
-        bgAudioEl = new AudioCtor(uri);
-        bgAudioEl.loop = true;
-        bgAudioEl.volume = 0.01;
-        bgAudioEl.playsInline = true;
-        bgAudioEl.preload = 'auto';
-        if (typeof bgAudioEl.setAttribute === 'function') {
-          bgAudioEl.setAttribute('playsinline', '');
-        }
-      }
+      audioIsKeepalive = true;
+      if (el.src !== uri) el.src = uri;
+      el.loop = true;
+      el.volume = 0.08;
+      el.playbackRate = 1.0;
       state.bgAudioActive = true;
-      if (typeof bgAudioEl.play === 'function') {
-        const p = bgAudioEl.play();
+      if (typeof el.play === 'function') {
+        const p = el.play();
         if (p && typeof p.then === 'function') {
           p.then(function () {
             if (!state.bgKeepAlive || (!state.playing && !state.autoFollow)) {
               stopBgAudioKeepalive();
             }
           }).catch(function () {
-            state.bgAudioActive = false;
+            if (audioIsKeepalive) state.bgAudioActive = false;
           });
         }
       }
@@ -1398,8 +1671,42 @@
 
   function stopBgAudioKeepalive() {
     state.bgAudioActive = false;
-    if (bgAudioEl && typeof bgAudioEl.pause === 'function') {
-      try { bgAudioEl.pause(); } catch (e) {}
+    if (voiceAudioEl && audioIsKeepalive && typeof voiceAudioEl.pause === 'function') {
+      try { voiceAudioEl.pause(); } catch (e) {}
+    }
+  }
+
+  function syncMediaSessionPosition() {
+    const nav = (typeof navigator !== 'undefined') ? navigator : null;
+    if (!nav || !nav.mediaSession || typeof nav.mediaSession.setPositionState !== 'function') return;
+    if (state.activeEngine !== 'audio') return;
+    const dur = Number(state.audioDurationSec) || 0;
+    const pos = clamp(Number(state.audioCurrentSec) || 0, 0, dur);
+    if (Number.isFinite(dur) && dur > 0) {
+      try {
+        nav.mediaSession.setPositionState({
+          duration: dur,
+          playbackRate: clamp(Number(state.rate) || 1.05, 0.75, 1.5),
+          position: pos
+        });
+      } catch (e) {}
+    }
+  }
+
+  function seekAudioBy(deltaSec) {
+    if (state.activeEngine !== 'audio' || !voiceAudioEl || audioIsKeepalive) return false;
+    const cur = Number(voiceAudioEl.currentTime) || 0;
+    const dur = Number(state.audioDurationSec || voiceAudioEl.duration) || 0;
+    const target = dur > 0 ? clamp(cur + deltaSec, 0, Math.max(0, dur - 0.2)) : Math.max(0, cur + deltaSec);
+    try {
+      voiceAudioEl.currentTime = target;
+      state.audioCurrentSec = target;
+      syncMediaSessionPosition();
+      syncLiveDOM();
+      syncPocketDOM();
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -1421,8 +1728,12 @@
         } catch (e) {}
         ms.metadata = new MMCtor({
           title: exName,
-          artist: '青莲渡 · 科学动作指导',
-          album: SEG_LABELS[state.activeSegKey] || (state.autoFollow ? '随组自动待命' : '动作要点')
+          artist: state.activeEngine === 'audio' ? '青莲渡 · 锁屏真音指导' : '青莲渡 · 科学动作指导',
+          album: SEG_LABELS[state.activeSegKey] || (state.autoFollow ? '随组自动待命' : '动作要点'),
+          artwork: [
+            { src: resolveAssetUrl('icon-192.png'), sizes: '192x192', type: 'image/png' },
+            { src: resolveAssetUrl('icon-512.png'), sizes: '512x512', type: 'image/png' }
+          ]
         });
       }
     } catch (e) {}
@@ -1435,12 +1746,15 @@
         pause: function () { pause(); },
         previoustrack: function () { stepSegment(-1); },
         nexttrack: function () { stepSegment(1); },
+        seekbackward: function (d) { seekAudioBy(-(Number(d && d.seekOffset) || 10)); },
+        seekforward: function (d) { seekAudioBy(Number(d && d.seekOffset) || 10); },
         stop: function () { stop(); }
       };
       Object.keys(handlers).forEach(function (act) {
         try { ms.setActionHandler(act, handlers[act]); } catch (e) {}
       });
     }
+    syncMediaSessionPosition();
     return true;
   }
 
@@ -1454,7 +1768,7 @@
   function startBgHeartbeat(mySeq) {
     stopBgHeartbeat();
     state.heartbeatId = setInterval(function () {
-      if (mySeq !== state.playSeq || !state.playing || state.paused) {
+      if (mySeq !== state.playSeq || !state.playing || state.paused || state.activeEngine !== 'tts') {
         stopBgHeartbeat();
         return;
       }
@@ -1471,7 +1785,8 @@
         } else {
           advanceQueue(mySeq);
         }
-      } else if (state.bgKeepAlive && synth.speaking && typeof synth.pause === 'function' && typeof synth.resume === 'function' && elapsed >= 9000) {
+      } else if (!isAndroidUA() && state.bgKeepAlive && synth.speaking && typeof synth.pause === 'function' && typeof synth.resume === 'function' && elapsed >= 9000) {
+        // Desktop Chrome ~15s workaround ONLY (on Android Chrome pause() acts as stop()!)
         try { synth.pause(); synth.resume(); } catch (e) {}
       }
     }, 2500);
@@ -1481,10 +1796,8 @@
     const doc = (typeof document !== 'undefined') ? document : null;
     const isHidden = Boolean(doc && (doc.hidden || doc.visibilityState === 'hidden'));
     if (isHidden) {
-      if ((state.playing && !state.paused) || state.autoFollow) {
+      if (state.activeEngine === 'tts' && state.playing && !state.paused) {
         if (state.bgKeepAlive) startBgAudioKeepalive();
-      }
-      if (state.playing && !state.paused) {
         const mySeq = state.playSeq;
         if (state.visKickTimerId) {
           clearTimeout(state.visKickTimerId);
@@ -1492,7 +1805,7 @@
         }
         state.visKickTimerId = setTimeout(function () {
           state.visKickTimerId = 0;
-          if (mySeq !== state.playSeq || !state.playing || state.paused) return;
+          if (mySeq !== state.playSeq || !state.playing || state.paused || state.activeEngine !== 'tts') return;
           const synth = getSynth();
           if (!synth) return;
           try {
@@ -1504,19 +1817,22 @@
             }
           } catch (e) {}
         }, 220);
+      } else if (state.autoFollow && !state.playing && state.bgKeepAlive) {
+        startBgAudioKeepalive();
       }
       syncMediaSession();
     } else {
-      if ((state.playing && !state.paused) || state.autoFollow) {
-        if (state.bgKeepAlive) {
-          acquireVgWakeLock();
-          startBgAudioKeepalive();
-        }
+      if ((state.playing && !state.paused) || state.autoFollow || state.pocketOpen) {
+        if (state.bgKeepAlive || state.pocketOpen) acquireVgWakeLock();
+        if (state.bgKeepAlive && (!state.playing || state.activeEngine === 'tts')) startBgAudioKeepalive();
       }
-      if (state.playing && !state.paused) {
+      if (state.playing && !state.paused && state.activeEngine === 'tts') {
         const mySeq = state.playSeq;
         const synth = getSynth();
-        if (synth) {
+        if (state.stalledWhileHidden) {
+          state.stalledWhileHidden = false;
+          playQueueIndex(state.qIdx, mySeq, true);
+        } else if (synth) {
           try {
             if (synth.paused && typeof synth.resume === 'function') {
               synth.resume();
@@ -1532,12 +1848,248 @@
         }
       }
       syncMediaSession();
+      syncLiveDOM();
+      syncPocketDOM();
     }
   }
 
   if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !global.__fitcraftVgVisBound) {
     global.__fitcraftVgVisBound = true;
     document.addEventListener('visibilitychange', handleVisibilityChange);
+  }
+
+  function pickChineseVoice(synth) {
+    if (!synth || typeof synth.getVoices !== 'function') return null;
+    try {
+      const list = synth.getVoices() || [];
+      let localZh = null;
+      let anyZh = null;
+      for (let i = 0; i < list.length; i++) {
+        const v = list[i];
+        if (!v || !/^zh/i.test(String(v.lang || ''))) continue;
+        if (v.localService && !localZh) localZh = v;
+        if (!anyZh) anyZh = v;
+      }
+      return localZh || anyZh || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function canUseAudioForExercise(exId) {
+    return state.engineMode !== 'tts' && Boolean(exId && SCIENCE_GUIDE_DB[exId]) && typeof getAudioCtor() === 'function';
+  }
+
+  function canUseAudioCue(cueId) {
+    return state.engineMode !== 'tts' && Boolean(cueId) && typeof getAudioCtor() === 'function';
+  }
+
+  function buildExerciseAudioTrack(ctx, item, opts) {
+    const o = opts || {};
+    const exId = item.exerciseId;
+    const depth = o.depth || state.depth;
+    const meta = (state.manifest && state.manifest.items && state.manifest.items[exId]) || null;
+    const segs = meta && meta.segs ? meta.segs : null;
+    const dur = meta && meta.dur ? meta.dur : 0;
+    const segKey = o.segKey || '';
+    let startSec = 0;
+    let stopAtSec = 0;
+    let pendingSegKey = '';
+    if (segKey) {
+      if (segs && segs[segKey]) {
+        startSec = segs[segKey][0];
+        stopAtSec = segs[segKey][1];
+      } else {
+        pendingSegKey = segKey;
+      }
+    }
+    return {
+      url: resolveAssetUrl('audio/vg/' + exId + '.mp3'),
+      kind: 'exercise',
+      exId: exId,
+      exIdx: typeof item.idx === 'number' ? item.idx : state.selectedExIdx,
+      segs: segs,
+      dur: dur,
+      startSec: startSec,
+      stopAtSec: stopAtSec,
+      pendingStartSeek: startSec > 0,
+      pendingSegKey: pendingSegKey,
+      segKey: segKey || 'rx',
+      depth: depth,
+      fallbackSegments: o.fallbackSegments || buildExerciseSegments(ctx, item, { depth: depth }),
+      briefSkips: {}
+    };
+  }
+
+  function buildCueAudioTrack(cueId, exIdx, fallbackSegments) {
+    const meta = (state.manifest && state.manifest.cues && state.manifest.cues[cueId]) || null;
+    return {
+      url: resolveAssetUrl('audio/vg/_cue_' + cueId + '.mp3'),
+      kind: 'cue',
+      cueId: cueId,
+      exId: '',
+      exIdx: typeof exIdx === 'number' ? exIdx : state.selectedExIdx,
+      segs: null,
+      dur: (meta && meta.dur) || 0,
+      startSec: 0,
+      stopAtSec: 0,
+      pendingStartSeek: false,
+      segKey: 'rx',
+      depth: 'brief',
+      fallbackSegments: fallbackSegments || [],
+      briefSkips: {}
+    };
+  }
+
+  function startAudioTrack(idx, mySeq) {
+    if (mySeq !== state.playSeq || !state.playing) return false;
+    const track = state.audioPlaylist[idx];
+    if (!track) {
+      advanceAudioPlaylist(mySeq);
+      return false;
+    }
+    const el = ensureVoiceAudio();
+    if (!el) {
+      if (Array.isArray(track.fallbackSegments) && track.fallbackSegments.length) {
+        return speakSegmentsTts(track.fallbackSegments, state.lastCtx, { fullPlanMode: state.fullPlanMode });
+      }
+      state.playing = false;
+      state.activeEngine = 'idle';
+      syncLiveDOM();
+      syncPocketDOM();
+      return false;
+    }
+    audioIsKeepalive = false;
+    state.audioIdx = idx;
+    state.activeEngine = 'audio';
+    state.selectedExIdx = typeof track.exIdx === 'number' ? track.exIdx : state.selectedExIdx;
+    state.activeSegKey = track.segKey || 'rx';
+    state.audioStopAtSec = Number(track.stopAtSec) || 0;
+    state.audioDurationSec = Number(track.dur) || 0;
+    state.audioCurrentSec = Number(track.startSec) || 0;
+    state.stalledWhileHidden = false;
+    el.loop = false;
+    el.volume = 1.0;
+    try { el.playbackRate = clamp(Number(state.rate) || 1.05, 0.75, 1.5); } catch (e) {}
+    el.src = track.url;
+    if (track.startSec > 0 && el.readyState >= 1) {
+      track.pendingStartSeek = false;
+      try { el.currentTime = track.startSec; } catch (e) {}
+    } else if (track.startSec > 0) {
+      track.pendingStartSeek = true;
+    }
+    if (typeof el.play === 'function') {
+      try {
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.catch(function (err) {
+            if (mySeq !== state.playSeq || !state.playing || state.activeEngine !== 'audio') return;
+            const en = err && err.name;
+            if (en === 'AbortError') return;
+            if (en === 'NotAllowedError') {
+              state.paused = true;
+              syncMediaSession();
+              syncLiveDOM();
+              syncPocketDOM();
+              if (state.lastCtx && state.lastCtx.showToast) {
+                state.lastCtx.showToast('请点击「播放」按钮解锁音频播报');
+              }
+              return;
+            }
+            if (Array.isArray(track.fallbackSegments) && track.fallbackSegments.length) {
+              speakSegmentsTts(track.fallbackSegments, state.lastCtx, { fullPlanMode: state.fullPlanMode });
+            }
+          });
+        }
+      } catch (e) {
+        if (Array.isArray(track.fallbackSegments) && track.fallbackSegments.length) {
+          return speakSegmentsTts(track.fallbackSegments, state.lastCtx, { fullPlanMode: state.fullPlanMode });
+        }
+      }
+    }
+    // Prefetch upcoming track into fitcraft-audio-v1
+    if (idx + 1 < state.audioPlaylist.length) {
+      prefetchUrl(state.audioPlaylist[idx + 1].url);
+    } else if (state.fullPlanMode) {
+      const pCtx = resolvePlanContext(state.lastCtx);
+      const nextIt = pCtx.items && pCtx.items[state.selectedExIdx + 1];
+      if (nextIt && canUseAudioForExercise(nextIt.exerciseId)) {
+        prefetchUrl(resolveAssetUrl('audio/vg/' + nextIt.exerciseId + '.mp3'));
+      }
+    }
+    syncMediaSession();
+    syncLiveDOM();
+    syncPocketDOM();
+    if (state.modalOpen) renderModalInPlace(state.lastCtx);
+    return true;
+  }
+
+  function advanceAudioPlaylist(mySeq) {
+    if (mySeq !== state.playSeq || !state.playing || state.paused) return;
+    if (state.audioIdx + 1 < state.audioPlaylist.length) {
+      startAudioTrack(state.audioIdx + 1, mySeq);
+      return;
+    }
+    if (state.fullPlanMode) {
+      const pCtx = resolvePlanContext(state.lastCtx);
+      const nextExIdx = state.selectedExIdx + 1;
+      if (pCtx.items && nextExIdx < pCtx.items.length) {
+        const nextItem = pCtx.items[nextExIdx];
+        if (canUseAudioForExercise(nextItem.exerciseId)) {
+          state.selectedExIdx = nextExIdx;
+          const nextTrack = buildExerciseAudioTrack(state.lastCtx, nextItem, { depth: state.depth });
+          state.audioPlaylist = [nextTrack];
+          state.audioIdx = 0;
+          startAudioTrack(0, mySeq);
+          return;
+        }
+        state.selectedExIdx = nextExIdx;
+        speakSegmentsTts(buildExerciseSegments(state.lastCtx, nextItem, { depth: state.depth }), state.lastCtx, { fullPlanMode: true });
+        return;
+      }
+    }
+    clearTimers();
+    state.playing = false;
+    state.paused = false;
+    state.fullPlanMode = false;
+    state.activeEngine = 'idle';
+    state.activeSegKey = '';
+    if (state.autoFollow && state.bgKeepAlive) {
+      startBgAudioKeepalive();
+    } else {
+      state.bgAudioActive = false;
+      if (voiceAudioEl && typeof voiceAudioEl.pause === 'function') {
+        try { voiceAudioEl.pause(); } catch (e) {}
+      }
+      if (!state.pocketOpen) releaseVgWakeLock();
+    }
+    syncMediaSession();
+    syncLiveDOM();
+    syncPocketDOM();
+  }
+
+  function playAudioPlaylist(tracks, ctx, opts) {
+    const c = ctx || state.lastCtx;
+    state.lastCtx = c;
+    const o = opts || {};
+    const list = Array.isArray(tracks) ? tracks.filter(Boolean) : [];
+    if (!list.length) return false;
+    clearTimers();
+    const mySeq = ++state.playSeq;
+    const synth = getSynth();
+    if (synth && typeof synth.cancel === 'function') {
+      try { synth.cancel(); } catch (e) {}
+    }
+    state.audioPlaylist = list;
+    state.audioIdx = 0;
+    state.playing = true;
+    state.paused = false;
+    state.activeEngine = 'audio';
+    state.fullPlanMode = Boolean(o.fullPlanMode);
+    state.stalledWhileHidden = false;
+    loadAudioManifest();
+    if (state.bgKeepAlive || state.pocketOpen) acquireVgWakeLock();
+    return startAudioTrack(0, mySeq);
   }
 
   function advanceQueue(mySeq) {
@@ -1568,13 +2120,15 @@
     state.playing = false;
     state.paused = false;
     state.fullPlanMode = false;
+    state.activeEngine = 'idle';
     state.activeSegKey = '';
     if (!state.autoFollow) {
       stopBgAudioKeepalive();
-      releaseVgWakeLock();
+      if (!state.pocketOpen) releaseVgWakeLock();
     }
     syncMediaSession();
     syncLiveDOM();
+    syncPocketDOM();
   }
 
   function playQueueIndex(idx, mySeq, isRetry) {
@@ -1584,6 +2138,7 @@
       advanceQueue(mySeq);
       return;
     }
+    state.activeEngine = 'tts';
     state.qIdx = idx;
     state.activeSegKey = chunk.key || '';
     state.lastSpoken = chunk.text;
@@ -1591,6 +2146,7 @@
     if (!isRetry) state.chunkRetried = false;
     syncMediaSession();
     syncLiveDOM();
+    syncPocketDOM();
 
     const synth = getSynth();
     const Utter = getUtterCtor();
@@ -1598,16 +2154,18 @@
       clearTimers();
       state.playing = false;
       state.paused = false;
+      state.activeEngine = 'idle';
       state.activeSegKey = '';
       if (!state.autoFollow) {
         stopBgAudioKeepalive();
-        releaseVgWakeLock();
+        if (!state.pocketOpen) releaseVgWakeLock();
       }
       syncMediaSession();
       if (state.lastCtx && state.lastCtx.showToast) {
         state.lastCtx.showToast('当前浏览器不支持语音播报 (SpeechSynthesis)，请直接阅读科学精讲卡片');
       }
       syncLiveDOM();
+      syncPocketDOM();
       return;
     }
     try {
@@ -1615,8 +2173,27 @@
       u.lang = 'zh-CN';
       u.rate = clamp(Number(state.rate) || 1.05, 0.75, 1.5);
       u.pitch = 1.0;
-      u.onend = function () { advanceQueue(mySeq); };
-      u.onerror = function () { advanceQueue(mySeq); };
+      const chosenVoice = pickChineseVoice(synth);
+      if (chosenVoice) {
+        try { u.voice = chosenVoice; } catch (e) {}
+      }
+      u.onend = function () {
+        if (mySeq !== state.playSeq || state.activeEngine !== 'tts') return;
+        advanceQueue(mySeq);
+      };
+      u.onerror = function () {
+        if (mySeq !== state.playSeq || state.activeEngine !== 'tts') return;
+        const hidden = typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden');
+        if (hidden) {
+          // Do NOT burn through the whole queue when Android interrupts TTS on screen lock!
+          state.stalledWhileHidden = true;
+          clearTimers();
+          syncLiveDOM();
+          syncPocketDOM();
+          return;
+        }
+        advanceQueue(mySeq);
+      };
       synth.speak(u);
       const estMs = Math.max(4500, chunk.text.length * 360 + 2500);
       state.watchdogId = setTimeout(function () {
@@ -1627,23 +2204,29 @@
       clearTimers();
       state.playing = false;
       state.paused = false;
+      state.activeEngine = 'idle';
       state.activeSegKey = '';
       if (!state.autoFollow) {
         stopBgAudioKeepalive();
-        releaseVgWakeLock();
+        if (!state.pocketOpen) releaseVgWakeLock();
       }
       syncMediaSession();
       syncLiveDOM();
+      syncPocketDOM();
     }
   }
 
-  function speakSegments(segments, ctx, opts) {
+  function speakSegmentsTts(segments, ctx, opts) {
     const c = ctx || state.lastCtx;
     state.lastCtx = c;
     const o = opts || {};
     const list = Array.isArray(segments) ? segments.filter(function (x) { return x && x.text; }) : [];
     clearTimers();
     const mySeq = ++state.playSeq;
+    // Pause any active neural MP3 before switching to SpeechSynthesis
+    if (voiceAudioEl && !audioIsKeepalive && typeof voiceAudioEl.pause === 'function') {
+      try { voiceAudioEl.pause(); } catch (e) {}
+    }
     const synth = getSynth();
     if (synth && typeof synth.cancel === 'function') {
       try { synth.cancel(); } catch (e) {}
@@ -1651,20 +2234,24 @@
     if (!list.length) {
       state.playing = false;
       state.paused = false;
+      state.activeEngine = 'idle';
       state.activeSegKey = '';
       if (!state.autoFollow) {
         stopBgAudioKeepalive();
-        releaseVgWakeLock();
+        if (!state.pocketOpen) releaseVgWakeLock();
       }
       syncMediaSession();
       syncLiveDOM();
+      syncPocketDOM();
       return false;
     }
     state.queue = list;
     state.qIdx = 0;
     state.playing = true;
     state.paused = false;
+    state.activeEngine = 'tts';
     state.fullPlanMode = Boolean(o.fullPlanMode);
+    state.stalledWhileHidden = false;
     if (state.bgKeepAlive) {
       acquireVgWakeLock();
       startBgAudioKeepalive();
@@ -1674,23 +2261,37 @@
     return true;
   }
 
+  function speakSegments(segments, ctx, opts) {
+    return speakSegmentsTts(segments, ctx, opts);
+  }
+
   function stop() {
     state.playSeq += 1;
     clearTimers();
+    if (!state.pocketOpen) clearPocketClock();
+    const prevEngine = state.activeEngine;
+    state.playing = false;
+    state.paused = false;
+    state.fullPlanMode = false;
+    state.activeEngine = 'idle';
+    state.activeSegKey = '';
+    state.stalledWhileHidden = false;
     const synth = getSynth();
     if (synth && typeof synth.cancel === 'function') {
       try { synth.cancel(); } catch (e) {}
     }
-    state.playing = false;
-    state.paused = false;
-    state.fullPlanMode = false;
-    state.activeSegKey = '';
-    if (!state.autoFollow) {
-      stopBgAudioKeepalive();
-      releaseVgWakeLock();
+    if (state.autoFollow && state.bgKeepAlive) {
+      startBgAudioKeepalive();
+    } else {
+      state.bgAudioActive = false;
+      if (voiceAudioEl && (prevEngine === 'audio' || audioIsKeepalive) && typeof voiceAudioEl.pause === 'function') {
+        try { voiceAudioEl.pause(); } catch (e) {}
+      }
+      if (!state.pocketOpen) releaseVgWakeLock();
     }
     syncMediaSession();
     syncLiveDOM();
+    syncPocketDOM();
   }
 
   function pause() {
@@ -1698,26 +2299,49 @@
     state.paused = true;
     clearTimers();
     stopBgHeartbeat();
-    const synth = getSynth();
-    if (synth && typeof synth.pause === 'function') {
-      try { synth.pause(); } catch (e) {}
-    } else if (synth && typeof synth.cancel === 'function') {
-      try { synth.cancel(); } catch (e) {}
+    if (state.activeEngine === 'audio') {
+      if (voiceAudioEl && typeof voiceAudioEl.pause === 'function') {
+        try { voiceAudioEl.pause(); } catch (e) {}
+      }
+    } else {
+      const synth = getSynth();
+      if (isAndroidUA()) {
+        // Android Chrome implements pause() as stop(), corrupting subsequent resume()
+        if (synth && typeof synth.cancel === 'function') {
+          try { synth.cancel(); } catch (e) {}
+        }
+      } else if (synth && typeof synth.pause === 'function') {
+        try { synth.pause(); } catch (e) {}
+      } else if (synth && typeof synth.cancel === 'function') {
+        try { synth.cancel(); } catch (e) {}
+      }
     }
     syncMediaSession();
     syncLiveDOM();
+    syncPocketDOM();
   }
 
   function resume() {
     if (!state.playing || !state.paused) return;
     state.paused = false;
     const mySeq = ++state.playSeq;
-    if (state.bgKeepAlive) {
-      acquireVgWakeLock();
-      startBgAudioKeepalive();
+    if (state.bgKeepAlive || state.pocketOpen) acquireVgWakeLock();
+    if (state.activeEngine === 'audio') {
+      if (voiceAudioEl && !audioIsKeepalive && typeof voiceAudioEl.play === 'function') {
+        try {
+          voiceAudioEl.playbackRate = clamp(Number(state.rate) || 1.05, 0.75, 1.5);
+          const p = voiceAudioEl.play();
+          if (p && typeof p.catch === 'function') p.catch(function () {});
+        } catch (e) {}
+      }
+      syncMediaSession();
+      syncLiveDOM();
+      syncPocketDOM();
+      return;
     }
+    if (state.bgKeepAlive) startBgAudioKeepalive();
     const synth = getSynth();
-    if (synth && typeof synth.resume === 'function' && synth.paused) {
+    if (!isAndroidUA() && synth && typeof synth.resume === 'function' && synth.paused) {
       try {
         synth.resume();
         const cur = state.queue[state.qIdx];
@@ -1727,6 +2351,7 @@
         startBgHeartbeat(mySeq);
         syncMediaSession();
         syncLiveDOM();
+        syncPocketDOM();
         return;
       } catch (e) {}
     }
@@ -1735,6 +2360,33 @@
   }
 
   function stepSegment(delta) {
+    const dir = (Number(delta) || 0) >= 0 ? 1 : -1;
+    if (state.activeEngine === 'audio' && state.audioPlaylist.length) {
+      const track = state.audioPlaylist[state.audioIdx];
+      if (track && track.segs && !track.stopAtSec && voiceAudioEl) {
+        const order = ['rx', 'target', 'setup', 'eccentric', 'concentric', 'breathing', 'fixes'];
+        const curIdx = Math.max(0, order.indexOf(state.activeSegKey || 'rx'));
+        const nextIdx = curIdx + dir;
+        if (nextIdx >= 0 && nextIdx < order.length && track.segs[order[nextIdx]]) {
+          const targetT = track.segs[order[nextIdx]][0];
+          try { voiceAudioEl.currentTime = targetT; } catch (e) {}
+          state.audioCurrentSec = targetT;
+          state.activeSegKey = order[nextIdx];
+          syncMediaSession();
+          syncLiveDOM();
+          syncPocketDOM();
+          return true;
+        }
+      }
+      if (state.fullPlanMode) {
+        const pCtx = resolvePlanContext(state.lastCtx);
+        if (pCtx.items.length) {
+          const nextEx = clamp(state.selectedExIdx + dir, 0, pCtx.items.length - 1);
+          return speakExerciseAtIndex(state.lastCtx, nextEx, { fullPlanMode: true });
+        }
+      }
+      return false;
+    }
     if (!state.queue.length) return false;
     const targetIdx = clamp(state.qIdx + (Number(delta) || 0), 0, state.queue.length - 1);
     const mySeq = ++state.playSeq;
@@ -1756,8 +2408,13 @@
     const idx = clamp(Number(exIdx) || 0, 0, pCtx.items.length - 1);
     state.selectedExIdx = idx;
     state.singleExId = '';
-    const segs = buildExerciseSegments(c, pCtx.items[idx], opts);
-    return speakSegments(segs, c, opts);
+    const item = pCtx.items[idx];
+    const segs = buildExerciseSegments(c, item, opts);
+    if (canUseAudioForExercise(item.exerciseId)) {
+      const tr = buildExerciseAudioTrack(c, item, Object.assign({}, opts, { fallbackSegments: segs }));
+      return playAudioPlaylist([tr], c, opts);
+    }
+    return speakSegmentsTts(segs, c, opts);
   }
 
   function speakSingleExercise(ctx, exId, opts) {
@@ -1775,7 +2432,11 @@
       noteObj: (c && c.appState && c.appState.exerciseNotes && c.appState.exerciseNotes[exId]) || null
     };
     const segs = buildExerciseSegments(c, item, opts);
-    return speakSegments(segs, c, opts);
+    if (canUseAudioForExercise(exId)) {
+      const tr = buildExerciseAudioTrack(c, item, Object.assign({}, opts, { fallbackSegments: segs }));
+      return playAudioPlaylist([tr], c, opts);
+    }
+    return speakSegmentsTts(segs, c, opts);
   }
 
   function playFullPlan(ctx) {
@@ -1784,11 +2445,16 @@
     if (!pCtx.items.length) return false;
     state.singleExId = '';
     const startIdx = clamp(state.selectedExIdx || 0, 0, pCtx.items.length - 1);
-    const segs = buildExerciseSegments(c, pCtx.items[startIdx], { depth: state.depth });
+    const item = pCtx.items[startIdx];
+    const segs = buildExerciseSegments(c, item, { depth: state.depth });
     if (startIdx === 0 && pCtx.warmup) {
       segs.unshift({ key: 'rx', label: '热身先导', text: '整套方案共 ' + pCtx.items.length + ' 个动作。热身提醒：' + pCtx.warmup.slice(0, 50) + '。', exIdx: 0 });
     }
-    return speakSegments(segs, c, { fullPlanMode: true });
+    if (canUseAudioForExercise(item.exerciseId)) {
+      const tr = buildExerciseAudioTrack(c, item, { depth: state.depth, fallbackSegments: segs });
+      return playAudioPlaylist([tr], c, { fullPlanMode: true });
+    }
+    return speakSegmentsTts(segs, c, { fullPlanMode: true });
   }
 
   // ==================================================================
@@ -1816,7 +2482,15 @@
           const pNext = (pIt.sets || []).find(function (s) { return !s.done; });
           const pTxt = '超级组切换！立即进入' + pEx.name + (pNext && pNext.weight > 0 ? ('，' + pNext.weight + '公斤乘' + pNext.reps + '次') : '') + '。要点：' + pGuide.setup.split('；')[0] + '；口令：' + pGuide.concentric.split('；')[0];
           const chunks = splitSpeechText(pTxt, MAX_CHUNK_CHARS).map(function (t) { return { key: 'concentric', label: '超级组切换', text: t, exIdx: i }; });
-          return speakSegments(chunks, c);
+          if (canUseAudioCue('superset') && canUseAudioForExercise(pIt.exerciseId)) {
+            const pCtx = resolvePlanContext(c);
+            const targetItem = pCtx.items[i] || { idx: i, exerciseId: pIt.exerciseId, exObj: pEx, totalSets: (pIt.sets || []).length, targetReps: pIt.targetReps || '8-12', rpe: 8, restSec: pIt.restSec || 90 };
+            return playAudioPlaylist([
+              buildCueAudioTrack('superset', i, chunks),
+              buildExerciseAudioTrack(c, targetItem, { depth: 'brief', fallbackSegments: chunks })
+            ], c);
+          }
+          return speakSegmentsTts(chunks, c);
         }
       }
     }
@@ -1831,7 +2505,10 @@
       const brTip = guide.breathing.split('；')[0];
       const msg = '第 ' + (sIdx + 1) + ' 组完成！下一组第 ' + (nextSetIdx + 1) + ' 组，' + ex.name + '，' + wTxt + '乘' + ns.reps + '次。注意：' + fixTip + '；呼吸：' + brTip;
       const chunks = splitSpeechText(msg, MAX_CHUNK_CHARS).map(function (t) { return { key: 'fixes', label: '下组提醒', text: t, exIdx: exIdx }; });
-      return speakSegments(chunks, c);
+      if (canUseAudioCue('set_done')) {
+        return playAudioPlaylist([buildCueAudioTrack('set_done', exIdx, chunks)], c);
+      }
+      return speakSegmentsTts(chunks, c);
     }
 
     // 3. Exercise finished -> move to next unfinished exercise in plan!
@@ -1849,12 +2526,22 @@
         text: ex.name + '全部完成！接下来进入第 ' + (nextExIdx + 1) + ' 个动作：' + nextItem.exObj.name + '。',
         exIdx: nextExIdx
       });
-      return speakSegments(segs, c);
+      if (canUseAudioCue('next_ex') && canUseAudioForExercise(nextItem.exerciseId)) {
+        return playAudioPlaylist([
+          buildCueAudioTrack('next_ex', nextExIdx, segs.slice(0, 1)),
+          buildExerciseAudioTrack(c, nextItem, { depth: state.depth, fallbackSegments: segs })
+        ], c);
+      }
+      return speakSegmentsTts(segs, c);
     }
 
     // 4. Entire plan finished
     const endTxt = '今日方案全部力量动作已完成！别忘了做练后拉伸放松，然后点击完成训练保存记录。';
-    return speakSegments([{ key: 'rx', label: '训练收尾', text: endTxt, exIdx: exIdx }], c);
+    const endSegs = [{ key: 'rx', label: '训练收尾', text: endTxt, exIdx: exIdx }];
+    if (canUseAudioCue('workout_done')) {
+      return playAudioPlaylist([buildCueAudioTrack('workout_done', exIdx, endSegs)], c);
+    }
+    return speakSegmentsTts(endSegs, c);
   }
 
   function onRestTimerFinished(ctx) {
@@ -1869,10 +2556,14 @@
     const rTxt = item.nextSet ? (item.nextSet.reps + '次') : item.targetReps;
     const msg = '休息结束！准备第 ' + (item.nextSetIdx + 1) + ' 组，' + ex.name + '，' + wTxt + '乘' + rTxt + '。' + (inj ? ('护关节提醒：' + inj + '。') : '') + '呼吸：' + guide.breathing.split('；')[0] + '；口令：' + guide.concentric.split('；')[0];
     const chunks = splitSpeechText(msg, MAX_CHUNK_CHARS).map(function (t) { return { key: 'breathing', label: '开组提醒', text: t, exIdx: item.idx }; });
-    return speakSegments(chunks, ctx);
+    if (canUseAudioCue('rest_done')) {
+      return playAudioPlaylist([buildCueAudioTrack('rest_done', item.idx, chunks)], ctx);
+    }
+    return speakSegmentsTts(chunks, ctx);
   }
 
   function onWorkoutEnded() {
+    closePocketOverlay();
     state.autoFollow = false;
     state.selectedExIdx = 0;
     stop();
@@ -1886,21 +2577,145 @@
     return '<button type="button" class="btn btn-sm ' + (active ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-open-panel">🎙️ 语音指导' + (state.autoFollow ? '·自动' : '') + '</button>';
   }
 
+  function formatStatusText() {
+    if (state.playing) {
+      if (state.paused) return '⏸ 已暂停';
+      if (state.activeEngine === 'audio') {
+        const dur = Number(state.audioDurationSec) || 0;
+        const cur = Number(state.audioCurrentSec) || 0;
+        return '🔊 锁屏真音 · ' + (SEG_LABELS[state.activeSegKey] || '播报中') + (dur > 0 ? (' · ' + fmtSec(cur) + '/' + fmtSec(dur)) : '');
+      }
+      return '🗣️ 系统语音 · ' + (SEG_LABELS[state.activeSegKey] || '播报中') + ' · ' + (state.qIdx + 1) + '/' + state.queue.length;
+    }
+    if (state.autoFollow) return '🔄 随组自动提醒待命中';
+    return state.engineMode === 'auto' ? '点「听要点」播放锁屏真音（支持息屏/耳机控播）' : '点「听要点」播报解剖/轨迹/呼吸/纠偏';
+  }
+
+  function renderPocketInnerHtml() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    let exName = '青莲渡 · 听讲模式';
+    try {
+      const pCtx = resolvePlanContext(state.lastCtx);
+      const it = pCtx.items && pCtx.items[state.selectedExIdx];
+      if (it && it.exObj && it.exObj.name) exName = it.exObj.name;
+    } catch (e) {}
+    const playLbl = state.playing ? (state.paused ? '▶ 继续' : '⏸ 暂停') : '▶ 播报';
+    const exitLbl = (state.pocketLastTapAt && Date.now() - state.pocketLastTapAt < 850) ? '再点一次退出黑屏' : '双击此处退出黑屏';
+    return (
+      '<div class="vg-pocket-inner">' +
+        '<div class="vg-pocket-clock" id="vg-pocket-clock">' + hh + ':' + mm + '</div>' +
+        '<div class="vg-pocket-title" id="vg-pocket-title">' + esc(exName) + '</div>' +
+        '<div class="vg-pocket-meta" id="vg-pocket-meta">' + esc(formatStatusText()) + '</div>' +
+        '<div class="vg-pocket-controls">' +
+          '<button type="button" class="vg-pocket-btn" id="btn-vg-pocket-play">' + playLbl + '</button>' +
+          '<button type="button" class="vg-pocket-btn" id="btn-vg-pocket-next">⏭ 下段</button>' +
+        '</div>' +
+        '<button type="button" class="vg-pocket-exit" id="btn-vg-pocket-exit">' + exitLbl + '</button>' +
+      '</div>'
+    );
+  }
+
+  function syncPocketDOM() {
+    if (typeof document === 'undefined' || !state.pocketOpen) return;
+    const ov = document.getElementById('vg-pocket-overlay');
+    if (!ov) {
+      state.pocketOpen = false;
+      clearPocketClock();
+      return;
+    }
+    const clockEl = document.getElementById('vg-pocket-clock');
+    const titleEl = document.getElementById('vg-pocket-title');
+    const metaEl = document.getElementById('vg-pocket-meta');
+    const playEl = document.getElementById('btn-vg-pocket-play');
+    const exitEl = document.getElementById('btn-vg-pocket-exit');
+    if (clockEl) {
+      const now = new Date();
+      clockEl.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    }
+    if (titleEl) {
+      let exName = '青莲渡 · 听讲模式';
+      try {
+        const pCtx = resolvePlanContext(state.lastCtx);
+        const it = pCtx.items && pCtx.items[state.selectedExIdx];
+        if (it && it.exObj && it.exObj.name) exName = it.exObj.name;
+      } catch (e) {}
+      titleEl.textContent = exName;
+    }
+    if (metaEl) metaEl.textContent = formatStatusText();
+    if (playEl) playEl.textContent = state.playing ? (state.paused ? '▶ 继续' : '⏸ 暂停') : '▶ 播报';
+    if (exitEl) {
+      exitEl.textContent = (state.pocketLastTapAt && Date.now() - state.pocketLastTapAt < 850) ? '再点一次退出黑屏' : '双击此处退出黑屏';
+    }
+  }
+
+  function closePocketOverlay() {
+    clearPocketClock();
+    state.pocketOpen = false;
+    state.pocketLastTapAt = 0;
+    if (typeof document !== 'undefined') {
+      const existing = document.getElementById('vg-pocket-overlay');
+      if (existing) {
+        if (existing.parentNode && typeof existing.parentNode.removeChild === 'function') {
+          existing.parentNode.removeChild(existing);
+        } else if (typeof existing.remove === 'function') {
+          existing.remove();
+        }
+      }
+    }
+    if (!state.playing && !state.autoFollow) {
+      releaseVgWakeLock();
+    }
+  }
+
+  function openPocketOverlay(ctx) {
+    if (ctx) state.lastCtx = ctx;
+    if (typeof document === 'undefined' || !document.body || typeof document.createElement !== 'function') return false;
+    closePocketOverlay();
+    const ov = document.createElement('div');
+    ov.id = 'vg-pocket-overlay';
+    ov.className = 'vg-pocket-overlay';
+    if (typeof ov.setAttribute === 'function') {
+      ov.setAttribute('role', 'dialog');
+      ov.setAttribute('aria-modal', 'true');
+      ov.setAttribute('aria-label', '黑屏防误触听讲模式');
+    }
+    ov.innerHTML = renderPocketInnerHtml();
+    if (typeof ov.addEventListener === 'function') {
+      ov.addEventListener('click', function (ev) {
+        const t = ev && ev.target;
+        const btn = t && typeof t.closest === 'function' ? t.closest('button') : t;
+        if (!btn) return;
+        const bid = btn.id || '';
+        if (bid === 'btn-vg-pocket-play' || bid === 'btn-vg-pocket-next' || bid === 'btn-vg-pocket-exit') {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          handleClick(btn, state.lastCtx || {});
+        }
+      });
+    }
+    document.body.appendChild(ov);
+    state.pocketOpen = true;
+    state.pocketLastTapAt = 0;
+    acquireVgWakeLock();
+    clearPocketClock();
+    state.pocketClockId = setInterval(syncPocketDOM, 15000);
+    syncPocketDOM();
+    return true;
+  }
+
   function renderLiveGuideBarHtml(ctx) {
     const pCtx = resolvePlanContext(ctx);
     if (!pCtx.items.length) return '';
     const item = pCtx.items[pCtx.activeIdx] || pCtx.items[0];
     const wTxt = item.nextSet && Number(item.nextSet.weight) > 0 ? (item.nextSet.weight + 'kg×' + item.nextSet.reps) : item.targetReps;
     const curLine = '第 ' + (item.idx + 1) + '/' + pCtx.items.length + ' 项 · ' + esc((item.exObj.name || '').split('（')[0]) + ' · ' + (item.allDone ? '已完成' : ('第 ' + (item.nextSetIdx + 1) + '/' + item.totalSets + ' 组 · ' + esc(wTxt)));
-    const statusTxt = state.playing
-      ? (state.paused ? '⏸ 已暂停' : ('🔊 ' + (SEG_LABELS[state.activeSegKey] || '播报中') + ' · ' + (state.qIdx + 1) + '/' + state.queue.length))
-      : (state.autoFollow ? '🔄 随组自动提醒待命中' : '点「听要点」播报解剖/轨迹/呼吸/纠偏');
     return (
       '<div class="vg-live-bar mb-3" id="vg-live-bar">' +
         '<div class="vg-live-top">' +
           '<div style="min-width:0;flex:1;">' +
             '<div class="fs-12 fw-600" id="vg-live-title">🎙️ 方案语音指导 · ' + curLine + '</div>' +
-            '<div class="vg-live-status fs-11 text-muted" id="vg-live-status">' + esc(statusTxt) + '</div>' +
+            '<div class="vg-live-status fs-11 text-muted" id="vg-live-status">' + esc(formatStatusText()) + '</div>' +
           '</div>' +
         '</div>' +
         '<div class="flex flex-wrap gap-1 mt-2">' +
@@ -1908,6 +2723,7 @@
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-next-ex">⏭ 下个动作</button>' +
           '<button type="button" class="btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-auto">' + (state.autoFollow ? '🔄 随组自动提醒:开' : '🔄 随组自动提醒:关') + '</button>' +
           '<button type="button" class="btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-bgkeep">' + (state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-pocket-mode">🌑 黑屏听讲</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-open-modal">📖 科学精讲</button>' +
         '</div>' +
       '</div>'
@@ -1969,9 +2785,11 @@
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-toggle-depth">' + (state.depth === 'brief' ? '实战精简' : '精讲6维') + '</button>' +
           '<button type="button" class="btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-auto-modal">' + (state.autoFollow ? '随组自动:开' : '随组自动:关') + '</button>' +
           '<button type="button" class="btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-bgkeep-modal">' + (state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关') + '</button>' +
+          '<button type="button" class="btn btn-xs ' + (state.engineMode === 'auto' ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-engine">' + (state.engineMode === 'auto' ? '🔊 锁屏真音' : '🗣️ 系统TTS') + '</button>' +
+          '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-pocket-modal">🌑 黑屏防误触</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-cycle-rate">' + state.rate + '×</button>' +
         '</div>' +
-        '<div class="vg-bg-tip fs-11 text-muted">💡 已联动屏幕常亮锁 + 静音音频保活 + 锁屏控播。OPPO/安卓若手动锁屏后仍停播，请在「设置 → 应用 → 浏览器 → 耗电管理」开启允许后台运行 / 关闭电池优化。</div>' +
+        '<div class="vg-bg-tip fs-11 text-muted">💡 默认采用「锁屏真音」独立音频流（87个动作专属配音，走系统媒体播放器，OPPO/安卓直接锁屏也能像听歌一样后台播报，锁屏卡片/耳机键均可切段）；自定义动作或离线未缓存时自动回退系统语音，也可点「🌑 黑屏防误触」纯黑省电放口袋。</div>' +
 
         '<div class="card" style="background:var(--secondary);padding:10px 12px;">' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -2024,11 +2842,7 @@
         titleEl.textContent = '🎙️ 方案语音指导 · 第 ' + (item.idx + 1) + '/' + pCtx.items.length + ' 项 · ' + (item.exObj.name || '').split('（')[0] + ' · ' + (item.allDone ? '已完成' : ('第 ' + (item.nextSetIdx + 1) + '/' + item.totalSets + ' 组 · ' + wTxt));
       }
       const stEl = document.getElementById('vg-live-status');
-      if (stEl) {
-        stEl.textContent = state.playing
-          ? (state.paused ? '⏸ 已暂停' : ('🔊 ' + (SEG_LABELS[state.activeSegKey] || '播报中') + ' · ' + (state.qIdx + 1) + '/' + state.queue.length))
-          : (state.autoFollow ? '🔄 随组自动提醒待命中' : '点「听要点」播报解剖/轨迹/呼吸/纠偏');
-      }
+      if (stEl) stEl.textContent = formatStatusText();
       const playBtn = document.getElementById('btn-vg-play-current');
       if (playBtn) {
         playBtn.textContent = state.playing ? '⏹ 停止' : '▶ 听要点';
@@ -2063,6 +2877,11 @@
         mBg.textContent = state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关';
         mBg.className = 'btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary');
       }
+      const mEng = document.getElementById('btn-vg-toggle-engine');
+      if (mEng) {
+        mEng.textContent = state.engineMode === 'auto' ? '🔊 锁屏真音' : '🗣️ 系统TTS';
+        mEng.className = 'btn btn-xs ' + (state.engineMode === 'auto' ? 'btn-primary' : 'btn-secondary');
+      }
       const cards = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-vg-seg-card]') : [];
       for (let i = 0; i < cards.length; i++) {
         const card = cards[i];
@@ -2087,6 +2906,7 @@
       state.previewPlanId = '';
       state.previewDayIdx = -1;
     }
+    loadAudioManifest();
     const pCtx = resolvePlanContext(c);
     if (typeof o.exIdx === 'number') state.selectedExIdx = clamp(o.exIdx, 0, Math.max(0, pCtx.items.length - 1));
     else if (!state.singleExId) state.selectedExIdx = pCtx.activeIdx;
@@ -2114,6 +2934,37 @@
       state.previewPlanId = (ctx.appState && ctx.appState.activePlanId) || '';
       state.previewDayIdx = -1;
       openVoiceGuideModal(ctx, { planId: state.previewPlanId, dayIdx: -1 });
+      return true;
+    }
+    if (id === 'btn-vg-pocket-mode' || id === 'btn-vg-pocket-modal') {
+      openPocketOverlay(ctx);
+      return true;
+    }
+    if (id === 'btn-vg-pocket-play') {
+      if (state.playing && !state.paused) pause();
+      else if (state.playing && state.paused) resume();
+      else if (state.singleExId) speakSingleExercise(ctx, state.singleExId);
+      else speakExerciseAtIndex(ctx, state.selectedExIdx);
+      syncPocketDOM();
+      return true;
+    }
+    if (id === 'btn-vg-pocket-next') {
+      if (state.playing) stepSegment(1);
+      else {
+        const pCtx = resolvePlanContext(ctx);
+        if (pCtx.items.length) speakExerciseAtIndex(ctx, (state.selectedExIdx + 1) % pCtx.items.length);
+      }
+      syncPocketDOM();
+      return true;
+    }
+    if (id === 'btn-vg-pocket-exit') {
+      const now = Date.now();
+      if (state.pocketLastTapAt && now - state.pocketLastTapAt < 850) {
+        closePocketOverlay();
+      } else {
+        state.pocketLastTapAt = now;
+        syncPocketDOM();
+      }
       return true;
     }
     if (target.hasAttribute && target.hasAttribute('data-vg-open-plan-day')) {
@@ -2161,6 +3012,7 @@
       }
       syncMediaSession();
       syncLiveDOM();
+      syncPocketDOM();
       if (ctx.showToast) {
         ctx.showToast(state.autoFollow ? '已开启随组自动语音提醒：完成组/休息结束自动播报下组与下个动作要点' : '已关闭随组自动语音提醒');
       }
@@ -2176,14 +3028,28 @@
         }
       } else {
         stopBgAudioKeepalive();
-        releaseVgWakeLock();
+        if (!state.pocketOpen) releaseVgWakeLock();
       }
       syncMediaSession();
       syncLiveDOM();
+      syncPocketDOM();
       if (ctx.showToast) {
         ctx.showToast(state.bgKeepAlive
-          ? '已开启息屏保活（常亮锁+静音音频+锁屏控播）；若系统强杀后台，请允许浏览器后台运行'
+          ? '已开启息屏保活（常亮锁+15秒音频保活+锁屏控播）'
           : '已关闭息屏保活');
+      }
+      return true;
+    }
+    if (id === 'btn-vg-toggle-engine') {
+      state.engineMode = state.engineMode === 'auto' ? 'tts' : 'auto';
+      saveVgPrefs();
+      if (state.playing) stop();
+      renderModalInPlace(ctx);
+      syncLiveDOM();
+      if (ctx.showToast) {
+        ctx.showToast(state.engineMode === 'auto'
+          ? '已切换为「锁屏真音」模式（87动作专属MP3，锁屏不断）'
+          : '已切换为「系统TTS」模式（仅作兜底/自定义动作使用）');
       }
       return true;
     }
@@ -2211,6 +3077,10 @@
     if (id === 'btn-vg-cycle-rate') {
       state.rate = state.rate === 0.95 ? 1.05 : (state.rate === 1.05 ? 1.2 : 0.95);
       saveVgPrefs();
+      if (state.activeEngine === 'audio' && voiceAudioEl && !audioIsKeepalive) {
+        try { voiceAudioEl.playbackRate = state.rate; } catch (e) {}
+        syncMediaSessionPosition();
+      }
       renderModalInPlace(ctx);
       return true;
     }
@@ -2225,16 +3095,20 @@
       const segKey = target.getAttribute('data-vg-speak-seg') || '';
       const pCtx = resolvePlanContext(ctx);
       const exMap = getExMap(ctx);
-      const exId = state.singleExId || (pCtx.items[state.selectedExIdx] && pCtx.items[state.selectedExIdx].exerciseId) || '';
+      const exItem = pCtx.items[state.selectedExIdx];
+      const exId = state.singleExId || (exItem && exItem.exerciseId) || '';
       if (!exId) return true;
       const g = getScientificGuide(exId, exMap[exId]);
       const txt = g[segKey] || '';
-      if (txt) {
-        const chunks = splitSpeechText((SEG_LABELS[segKey] || '') + '：' + txt, MAX_CHUNK_CHARS).map(function (t) {
-          return { key: segKey, label: SEG_LABELS[segKey] || '', text: t, exIdx: state.selectedExIdx };
-        });
-        speakSegments(chunks, ctx);
+      const chunks = txt ? splitSpeechText((SEG_LABELS[segKey] || '') + '：' + txt, MAX_CHUNK_CHARS).map(function (t) {
+        return { key: segKey, label: SEG_LABELS[segKey] || '', text: t, exIdx: state.selectedExIdx };
+      }) : [];
+      if (canUseAudioForExercise(exId)) {
+        const segItem = exItem || { idx: 0, exerciseId: exId, exObj: exMap[exId] || { id: exId, name: exId } };
+        playAudioPlaylist([buildExerciseAudioTrack(ctx, segItem, { segKey: segKey, fallbackSegments: chunks })], ctx);
+        return true;
       }
+      if (chunks.length) speakSegmentsTts(chunks, ctx);
       return true;
     }
     return false;
@@ -2250,6 +3124,11 @@
     resolvePlanContext: resolvePlanContext,
     buildExerciseSegments: buildExerciseSegments,
     buildSilentWavDataUri: buildSilentWavDataUri,
+    resolveAssetUrl: resolveAssetUrl,
+    loadAudioManifest: loadAudioManifest,
+    setAudioManifestForTest: setAudioManifestForTest,
+    openPocketOverlay: openPocketOverlay,
+    closePocketOverlay: closePocketOverlay,
     acquireVgWakeLock: acquireVgWakeLock,
     releaseVgWakeLock: releaseVgWakeLock,
     startBgAudioKeepalive: startBgAudioKeepalive,

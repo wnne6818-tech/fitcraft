@@ -1,4 +1,4 @@
-/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261249)
+/* FitCraft Module: Dual-Core AI Exercise Form Coach (v20261250)
    - Local Edge: MediaPipe Pose Landmarker (Lite) lazy-loaded from ./vendor/mediapipe/
      (never precached on initial load; cached permanently in fitcraft-ml-v1 for offline use)
    - Solo-Gym P0-P2: Gravity tilt de-rotation + 3D worldLandmarks + 45° oblique view,

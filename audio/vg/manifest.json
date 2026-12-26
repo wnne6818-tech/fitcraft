@@ -1,0 +1,3080 @@
+{
+  "version": "v20261250",
+  "voice": "zh-CN-YunxiNeural",
+  "bitrateKbps": 24,
+  "sampleRate": 24000,
+  "cues": {
+    "next_ex": {
+      "file": "_cue_next_ex.mp3",
+      "dur": 6.91,
+      "size": 20973
+    },
+    "rest_done": {
+      "file": "_cue_rest_done.mp3",
+      "dur": 7.46,
+      "size": 22629
+    },
+    "set_done": {
+      "file": "_cue_set_done.mp3",
+      "dur": 5.86,
+      "size": 17805
+    },
+    "superset": {
+      "file": "_cue_superset.mp3",
+      "dur": 5.81,
+      "size": 17661
+    },
+    "workout_done": {
+      "file": "_cue_workout_done.mp3",
+      "dur": 7.75,
+      "size": 23493
+    }
+  },
+  "items": {
+    "ab_wheel_rollout": {
+      "file": "ab_wheel_rollout.mp3",
+      "dur": 83.9,
+      "size": 251949,
+      "segs": {
+        "rx": [
+          0.0,
+          8.09
+        ],
+        "target": [
+          8.09,
+          21.39
+        ],
+        "setup": [
+          21.39,
+          34.52
+        ],
+        "eccentric": [
+          34.52,
+          47.75
+        ],
+        "concentric": [
+          47.75,
+          59.9
+        ],
+        "breathing": [
+          59.9,
+          70.7
+        ],
+        "fixes": [
+          70.7,
+          83.9
+        ]
+      }
+    },
+    "back_extension_45": {
+      "file": "back_extension_45.mp3",
+      "dur": 84.7,
+      "size": 254325,
+      "segs": {
+        "rx": [
+          0.0,
+          9.24
+        ],
+        "target": [
+          9.24,
+          21.23
+        ],
+        "setup": [
+          21.23,
+          34.35
+        ],
+        "eccentric": [
+          34.35,
+          48.19
+        ],
+        "concentric": [
+          48.19,
+          60.69
+        ],
+        "breathing": [
+          60.69,
+          71.39
+        ],
+        "fixes": [
+          71.39,
+          84.7
+        ]
+      }
+    },
+    "band_pulldown": {
+      "file": "band_pulldown.mp3",
+      "dur": 76.94,
+      "size": 231069,
+      "segs": {
+        "rx": [
+          0.0,
+          7.94
+        ],
+        "target": [
+          7.94,
+          19.29
+        ],
+        "setup": [
+          19.29,
+          32.67
+        ],
+        "eccentric": [
+          32.67,
+          44.1
+        ],
+        "concentric": [
+          44.1,
+          55.14
+        ],
+        "breathing": [
+          55.14,
+          64.34
+        ],
+        "fixes": [
+          64.34,
+          76.94
+        ]
+      }
+    },
+    "barbell_back_squat": {
+      "file": "barbell_back_squat.mp3",
+      "dur": 99.65,
+      "size": 299181,
+      "segs": {
+        "rx": [
+          0.0,
+          7.39
+        ],
+        "target": [
+          7.39,
+          20.11
+        ],
+        "setup": [
+          20.11,
+          37.34
+        ],
+        "eccentric": [
+          37.34,
+          52.94
+        ],
+        "concentric": [
+          52.94,
+          66.95
+        ],
+        "breathing": [
+          66.95,
+          78.64
+        ],
+        "fixes": [
+          78.64,
+          99.65
+        ]
+      }
+    },
+    "barbell_bench_press": {
+      "file": "barbell_bench_press.mp3",
+      "dur": 99.43,
+      "size": 298533,
+      "segs": {
+        "rx": [
+          0.0,
+          7.83
+        ],
+        "target": [
+          7.83,
+          22.18
+        ],
+        "setup": [
+          22.18,
+          40.86
+        ],
+        "eccentric": [
+          40.86,
+          57.23
+        ],
+        "concentric": [
+          57.23,
+          71.96
+        ],
+        "breathing": [
+          71.96,
+          84.35
+        ],
+        "fixes": [
+          84.35,
+          99.43
+        ]
+      }
+    },
+    "barbell_deadlift": {
+      "file": "barbell_deadlift.mp3",
+      "dur": 92.5,
+      "size": 277725,
+      "segs": {
+        "rx": [
+          0.0,
+          7.21
+        ],
+        "target": [
+          7.21,
+          21.0
+        ],
+        "setup": [
+          21.0,
+          37.91
+        ],
+        "eccentric": [
+          37.91,
+          51.42
+        ],
+        "concentric": [
+          51.42,
+          65.05
+        ],
+        "breathing": [
+          65.05,
+          77.39
+        ],
+        "fixes": [
+          77.39,
+          92.5
+        ]
+      }
+    },
+    "barbell_front_squat": {
+      "file": "barbell_front_squat.mp3",
+      "dur": 82.75,
+      "size": 248493,
+      "segs": {
+        "rx": [
+          0.0,
+          7.06
+        ],
+        "target": [
+          7.06,
+          20.86
+        ],
+        "setup": [
+          20.86,
+          35.16
+        ],
+        "eccentric": [
+          35.16,
+          47.79
+        ],
+        "concentric": [
+          47.79,
+          59.39
+        ],
+        "breathing": [
+          59.39,
+          69.79
+        ],
+        "fixes": [
+          69.79,
+          82.75
+        ]
+      }
+    },
+    "barbell_row": {
+      "file": "barbell_row.mp3",
+      "dur": 83.04,
+      "size": 249357,
+      "segs": {
+        "rx": [
+          0.0,
+          7.86
+        ],
+        "target": [
+          7.86,
+          21.52
+        ],
+        "setup": [
+          21.52,
+          35.05
+        ],
+        "eccentric": [
+          35.05,
+          46.62
+        ],
+        "concentric": [
+          46.62,
+          58.15
+        ],
+        "breathing": [
+          58.15,
+          70.26
+        ],
+        "fixes": [
+          70.26,
+          83.04
+        ]
+      }
+    },
+    "bodyweight_squat": {
+      "file": "bodyweight_squat.mp3",
+      "dur": 83.64,
+      "size": 251157,
+      "segs": {
+        "rx": [
+          0.0,
+          7.41
+        ],
+        "target": [
+          7.41,
+          21.61
+        ],
+        "setup": [
+          21.61,
+          34.77
+        ],
+        "eccentric": [
+          34.77,
+          47.1
+        ],
+        "concentric": [
+          47.1,
+          57.79
+        ],
+        "breathing": [
+          57.79,
+          67.74
+        ],
+        "fixes": [
+          67.74,
+          83.64
+        ]
+      }
+    },
+    "brisk_walk_outdoor": {
+      "file": "brisk_walk_outdoor.mp3",
+      "dur": 83.09,
+      "size": 249501,
+      "segs": {
+        "rx": [
+          0.0,
+          8.8
+        ],
+        "target": [
+          8.8,
+          21.51
+        ],
+        "setup": [
+          21.51,
+          33.71
+        ],
+        "eccentric": [
+          33.71,
+          45.25
+        ],
+        "concentric": [
+          45.25,
+          59.2
+        ],
+        "breathing": [
+          59.2,
+          70.75
+        ],
+        "fixes": [
+          70.75,
+          83.09
+        ]
+      }
+    },
+    "bulgarian_split_squat": {
+      "file": "bulgarian_split_squat.mp3",
+      "dur": 86.9,
+      "size": 260949,
+      "segs": {
+        "rx": [
+          0.0,
+          7.86
+        ],
+        "target": [
+          7.86,
+          20.69
+        ],
+        "setup": [
+          20.69,
+          35.6
+        ],
+        "eccentric": [
+          35.6,
+          49.55
+        ],
+        "concentric": [
+          49.55,
+          61.64
+        ],
+        "breathing": [
+          61.64,
+          72.26
+        ],
+        "fixes": [
+          72.26,
+          86.9
+        ]
+      }
+    },
+    "cable_bar_pushdown": {
+      "file": "cable_bar_pushdown.mp3",
+      "dur": 82.01,
+      "size": 246261,
+      "segs": {
+        "rx": [
+          0.0,
+          8.95
+        ],
+        "target": [
+          8.95,
+          20.44
+        ],
+        "setup": [
+          20.44,
+          34.59
+        ],
+        "eccentric": [
+          34.59,
+          44.91
+        ],
+        "concentric": [
+          44.91,
+          56.96
+        ],
+        "breathing": [
+          56.96,
+          68.08
+        ],
+        "fixes": [
+          68.08,
+          82.01
+        ]
+      }
+    },
+    "cable_bicep_curl": {
+      "file": "cable_bicep_curl.mp3",
+      "dur": 82.46,
+      "size": 247629,
+      "segs": {
+        "rx": [
+          0.0,
+          8.04
+        ],
+        "target": [
+          8.04,
+          21.25
+        ],
+        "setup": [
+          21.25,
+          35.1
+        ],
+        "eccentric": [
+          35.1,
+          47.24
+        ],
+        "concentric": [
+          47.24,
+          57.67
+        ],
+        "breathing": [
+          57.67,
+          68.12
+        ],
+        "fixes": [
+          68.12,
+          82.46
+        ]
+      }
+    },
+    "cable_chest_fly": {
+      "file": "cable_chest_fly.mp3",
+      "dur": 85.58,
+      "size": 256989,
+      "segs": {
+        "rx": [
+          0.0,
+          7.86
+        ],
+        "target": [
+          7.86,
+          19.41
+        ],
+        "setup": [
+          19.41,
+          35.1
+        ],
+        "eccentric": [
+          35.1,
+          49.24
+        ],
+        "concentric": [
+          49.24,
+          61.24
+        ],
+        "breathing": [
+          61.24,
+          72.53
+        ],
+        "fixes": [
+          72.53,
+          85.58
+        ]
+      }
+    },
+    "cable_crunch": {
+      "file": "cable_crunch.mp3",
+      "dur": 80.9,
+      "size": 242949,
+      "segs": {
+        "rx": [
+          0.0,
+          8.1
+        ],
+        "target": [
+          8.1,
+          20.02
+        ],
+        "setup": [
+          20.02,
+          33.1
+        ],
+        "eccentric": [
+          33.1,
+          45.16
+        ],
+        "concentric": [
+          45.16,
+          56.65
+        ],
+        "breathing": [
+          56.65,
+          67.1
+        ],
+        "fixes": [
+          67.1,
+          80.9
+        ]
+      }
+    },
+    "cable_lateral_raise": {
+      "file": "cable_lateral_raise.mp3",
+      "dur": 82.56,
+      "size": 247917,
+      "segs": {
+        "rx": [
+          0.0,
+          7.89
+        ],
+        "target": [
+          7.89,
+          21.23
+        ],
+        "setup": [
+          21.23,
+          36.23
+        ],
+        "eccentric": [
+          36.23,
+          47.66
+        ],
+        "concentric": [
+          47.66,
+          59.44
+        ],
+        "breathing": [
+          59.44,
+          69.45
+        ],
+        "fixes": [
+          69.45,
+          82.56
+        ]
+      }
+    },
+    "cable_y_lateral_raise": {
+      "file": "cable_y_lateral_raise.mp3",
+      "dur": 82.87,
+      "size": 248853,
+      "segs": {
+        "rx": [
+          0.0,
+          8.86
+        ],
+        "target": [
+          8.86,
+          22.45
+        ],
+        "setup": [
+          22.45,
+          36.75
+        ],
+        "eccentric": [
+          36.75,
+          47.81
+        ],
+        "concentric": [
+          47.81,
+          59.58
+        ],
+        "breathing": [
+          59.58,
+          69.51
+        ],
+        "fixes": [
+          69.51,
+          82.87
+        ]
+      }
+    },
+    "chest_press_machine": {
+      "file": "chest_press_machine.mp3",
+      "dur": 81.94,
+      "size": 246045,
+      "segs": {
+        "rx": [
+          0.0,
+          8.46
+        ],
+        "target": [
+          8.46,
+          21.11
+        ],
+        "setup": [
+          21.11,
+          34.2
+        ],
+        "eccentric": [
+          34.2,
+          46.48
+        ],
+        "concentric": [
+          46.48,
+          57.59
+        ],
+        "breathing": [
+          57.59,
+          68.78
+        ],
+        "fixes": [
+          68.78,
+          81.94
+        ]
+      }
+    },
+    "chest_supported_row_machine": {
+      "file": "chest_supported_row_machine.mp3",
+      "dur": 84.38,
+      "size": 253389,
+      "segs": {
+        "rx": [
+          0.0,
+          8.62
+        ],
+        "target": [
+          8.62,
+          22.05
+        ],
+        "setup": [
+          22.05,
+          35.69
+        ],
+        "eccentric": [
+          35.69,
+          48.39
+        ],
+        "concentric": [
+          48.39,
+          60.75
+        ],
+        "breathing": [
+          60.75,
+          71.41
+        ],
+        "fixes": [
+          71.41,
+          84.38
+        ]
+      }
+    },
+    "crunch_bicycle": {
+      "file": "crunch_bicycle.mp3",
+      "dur": 76.8,
+      "size": 230637,
+      "segs": {
+        "rx": [
+          0.0,
+          8.41
+        ],
+        "target": [
+          8.41,
+          19.95
+        ],
+        "setup": [
+          19.95,
+          30.96
+        ],
+        "eccentric": [
+          30.96,
+          42.54
+        ],
+        "concentric": [
+          42.54,
+          53.14
+        ],
+        "breathing": [
+          53.14,
+          64.0
+        ],
+        "fixes": [
+          64.0,
+          76.8
+        ]
+      }
+    },
+    "db_bicep_curl": {
+      "file": "db_bicep_curl.mp3",
+      "dur": 79.18,
+      "size": 237765,
+      "segs": {
+        "rx": [
+          0.0,
+          7.69
+        ],
+        "target": [
+          7.69,
+          19.19
+        ],
+        "setup": [
+          19.19,
+          32.35
+        ],
+        "eccentric": [
+          32.35,
+          43.54
+        ],
+        "concentric": [
+          43.54,
+          56.19
+        ],
+        "breathing": [
+          56.19,
+          65.41
+        ],
+        "fixes": [
+          65.41,
+          79.18
+        ]
+      }
+    },
+    "db_lateral_raise": {
+      "file": "db_lateral_raise.mp3",
+      "dur": 83.83,
+      "size": 251733,
+      "segs": {
+        "rx": [
+          0.0,
+          7.47
+        ],
+        "target": [
+          7.47,
+          19.75
+        ],
+        "setup": [
+          19.75,
+          34.44
+        ],
+        "eccentric": [
+          34.44,
+          45.83
+        ],
+        "concentric": [
+          45.83,
+          59.77
+        ],
+        "breathing": [
+          59.77,
+          69.58
+        ],
+        "fixes": [
+          69.58,
+          83.83
+        ]
+      }
+    },
+    "db_overhead_tricep": {
+      "file": "db_overhead_tricep.mp3",
+      "dur": 84.86,
+      "size": 254829,
+      "segs": {
+        "rx": [
+          0.0,
+          7.94
+        ],
+        "target": [
+          7.94,
+          21.59
+        ],
+        "setup": [
+          21.59,
+          35.73
+        ],
+        "eccentric": [
+          35.73,
+          49.36
+        ],
+        "concentric": [
+          49.36,
+          60.69
+        ],
+        "breathing": [
+          60.69,
+          70.84
+        ],
+        "fixes": [
+          70.84,
+          84.86
+        ]
+      }
+    },
+    "db_romanian_deadlift": {
+      "file": "db_romanian_deadlift.mp3",
+      "dur": 78.98,
+      "size": 237189,
+      "segs": {
+        "rx": [
+          0.0,
+          8.35
+        ],
+        "target": [
+          8.35,
+          20.19
+        ],
+        "setup": [
+          20.19,
+          33.99
+        ],
+        "eccentric": [
+          33.99,
+          48.27
+        ],
+        "concentric": [
+          48.27,
+          59.26
+        ],
+        "breathing": [
+          59.26,
+          67.21
+        ],
+        "fixes": [
+          67.21,
+          78.98
+        ]
+      }
+    },
+    "db_shoulder_press": {
+      "file": "db_shoulder_press.mp3",
+      "dur": 84.38,
+      "size": 253389,
+      "segs": {
+        "rx": [
+          0.0,
+          7.33
+        ],
+        "target": [
+          7.33,
+          18.82
+        ],
+        "setup": [
+          18.82,
+          33.83
+        ],
+        "eccentric": [
+          33.83,
+          48.26
+        ],
+        "concentric": [
+          48.26,
+          60.62
+        ],
+        "breathing": [
+          60.62,
+          70.31
+        ],
+        "fixes": [
+          70.31,
+          84.38
+        ]
+      }
+    },
+    "dead_bug": {
+      "file": "dead_bug.mp3",
+      "dur": 85.13,
+      "size": 255621,
+      "segs": {
+        "rx": [
+          0.0,
+          7.91
+        ],
+        "target": [
+          7.91,
+          20.56
+        ],
+        "setup": [
+          20.56,
+          32.26
+        ],
+        "eccentric": [
+          32.26,
+          45.51
+        ],
+        "concentric": [
+          45.51,
+          58.25
+        ],
+        "breathing": [
+          58.25,
+          70.78
+        ],
+        "fixes": [
+          70.78,
+          85.13
+        ]
+      }
+    },
+    "dumbbell_bench_press": {
+      "file": "dumbbell_bench_press.mp3",
+      "dur": 87.89,
+      "size": 263901,
+      "segs": {
+        "rx": [
+          0.0,
+          8.01
+        ],
+        "target": [
+          8.01,
+          19.61
+        ],
+        "setup": [
+          19.61,
+          35.15
+        ],
+        "eccentric": [
+          35.15,
+          48.54
+        ],
+        "concentric": [
+          48.54,
+          62.0
+        ],
+        "breathing": [
+          62.0,
+          73.64
+        ],
+        "fixes": [
+          73.64,
+          87.89
+        ]
+      }
+    },
+    "ez_bar_curl": {
+      "file": "ez_bar_curl.mp3",
+      "dur": 81.17,
+      "size": 243741,
+      "segs": {
+        "rx": [
+          0.0,
+          8.28
+        ],
+        "target": [
+          8.28,
+          21.73
+        ],
+        "setup": [
+          21.73,
+          34.51
+        ],
+        "eccentric": [
+          34.51,
+          45.81
+        ],
+        "concentric": [
+          45.81,
+          57.34
+        ],
+        "breathing": [
+          57.34,
+          66.45
+        ],
+        "fixes": [
+          66.45,
+          81.17
+        ]
+      }
+    },
+    "face_pull": {
+      "file": "face_pull.mp3",
+      "dur": 77.69,
+      "size": 233301,
+      "segs": {
+        "rx": [
+          0.0,
+          7.49
+        ],
+        "target": [
+          7.49,
+          20.12
+        ],
+        "setup": [
+          20.12,
+          32.62
+        ],
+        "eccentric": [
+          32.62,
+          42.74
+        ],
+        "concentric": [
+          42.74,
+          55.56
+        ],
+        "breathing": [
+          55.56,
+          64.72
+        ],
+        "fixes": [
+          64.72,
+          77.69
+        ]
+      }
+    },
+    "flared_elbow_row": {
+      "file": "flared_elbow_row.mp3",
+      "dur": 77.09,
+      "size": 231501,
+      "segs": {
+        "rx": [
+          0.0,
+          7.74
+        ],
+        "target": [
+          7.74,
+          20.21
+        ],
+        "setup": [
+          20.21,
+          32.75
+        ],
+        "eccentric": [
+          32.75,
+          45.29
+        ],
+        "concentric": [
+          45.29,
+          55.9
+        ],
+        "breathing": [
+          55.9,
+          64.36
+        ],
+        "fixes": [
+          64.36,
+          77.09
+        ]
+      }
+    },
+    "glute_bridge": {
+      "file": "glute_bridge.mp3",
+      "dur": 81.48,
+      "size": 244677,
+      "segs": {
+        "rx": [
+          0.0,
+          7.46
+        ],
+        "target": [
+          7.46,
+          19.73
+        ],
+        "setup": [
+          19.73,
+          34.6
+        ],
+        "eccentric": [
+          34.6,
+          45.89
+        ],
+        "concentric": [
+          45.89,
+          58.08
+        ],
+        "breathing": [
+          58.08,
+          67.92
+        ],
+        "fixes": [
+          67.92,
+          81.48
+        ]
+      }
+    },
+    "goblet_squat": {
+      "file": "goblet_squat.mp3",
+      "dur": 82.85,
+      "size": 248781,
+      "segs": {
+        "rx": [
+          0.0,
+          7.33
+        ],
+        "target": [
+          7.33,
+          20.82
+        ],
+        "setup": [
+          20.82,
+          33.76
+        ],
+        "eccentric": [
+          33.76,
+          48.04
+        ],
+        "concentric": [
+          48.04,
+          59.94
+        ],
+        "breathing": [
+          59.94,
+          68.88
+        ],
+        "fixes": [
+          68.88,
+          82.85
+        ]
+      }
+    },
+    "hack_squat_machine": {
+      "file": "hack_squat_machine.mp3",
+      "dur": 78.46,
+      "size": 235605,
+      "segs": {
+        "rx": [
+          0.0,
+          7.28
+        ],
+        "target": [
+          7.28,
+          20.31
+        ],
+        "setup": [
+          20.31,
+          32.67
+        ],
+        "eccentric": [
+          32.67,
+          44.46
+        ],
+        "concentric": [
+          44.46,
+          55.74
+        ],
+        "breathing": [
+          55.74,
+          65.17
+        ],
+        "fixes": [
+          65.17,
+          78.46
+        ]
+      }
+    },
+    "hammer_curl": {
+      "file": "hammer_curl.mp3",
+      "dur": 75.62,
+      "size": 227109,
+      "segs": {
+        "rx": [
+          0.0,
+          7.62
+        ],
+        "target": [
+          7.62,
+          21.38
+        ],
+        "setup": [
+          21.38,
+          31.66
+        ],
+        "eccentric": [
+          31.66,
+          41.19
+        ],
+        "concentric": [
+          41.19,
+          52.83
+        ],
+        "breathing": [
+          52.83,
+          62.49
+        ],
+        "fixes": [
+          62.49,
+          75.62
+        ]
+      }
+    },
+    "hanging_leg_raise": {
+      "file": "hanging_leg_raise.mp3",
+      "dur": 84.46,
+      "size": 253605,
+      "segs": {
+        "rx": [
+          0.0,
+          8.97
+        ],
+        "target": [
+          8.97,
+          20.91
+        ],
+        "setup": [
+          20.91,
+          35.61
+        ],
+        "eccentric": [
+          35.61,
+          47.44
+        ],
+        "concentric": [
+          47.44,
+          59.99
+        ],
+        "breathing": [
+          59.99,
+          70.17
+        ],
+        "fixes": [
+          70.17,
+          84.46
+        ]
+      }
+    },
+    "hiit_burpee_tabata": {
+      "file": "hiit_burpee_tabata.mp3",
+      "dur": 84.7,
+      "size": 254325,
+      "segs": {
+        "rx": [
+          0.0,
+          8.06
+        ],
+        "target": [
+          8.06,
+          22.0
+        ],
+        "setup": [
+          22.0,
+          34.73
+        ],
+        "eccentric": [
+          34.73,
+          46.85
+        ],
+        "concentric": [
+          46.85,
+          58.62
+        ],
+        "breathing": [
+          58.62,
+          70.94
+        ],
+        "fixes": [
+          70.94,
+          84.7
+        ]
+      }
+    },
+    "incline_barbell_press": {
+      "file": "incline_barbell_press.mp3",
+      "dur": 84.34,
+      "size": 253245,
+      "segs": {
+        "rx": [
+          0.0,
+          7.36
+        ],
+        "target": [
+          7.36,
+          19.16
+        ],
+        "setup": [
+          19.16,
+          35.06
+        ],
+        "eccentric": [
+          35.06,
+          47.71
+        ],
+        "concentric": [
+          47.71,
+          59.4
+        ],
+        "breathing": [
+          59.4,
+          70.72
+        ],
+        "fixes": [
+          70.72,
+          84.34
+        ]
+      }
+    },
+    "incline_dumbbell_press": {
+      "file": "incline_dumbbell_press.mp3",
+      "dur": 88.56,
+      "size": 265917,
+      "segs": {
+        "rx": [
+          0.0,
+          7.5
+        ],
+        "target": [
+          7.5,
+          21.98
+        ],
+        "setup": [
+          21.98,
+          38.41
+        ],
+        "eccentric": [
+          38.41,
+          52.11
+        ],
+        "concentric": [
+          52.11,
+          64.4
+        ],
+        "breathing": [
+          64.4,
+          74.66
+        ],
+        "fixes": [
+          74.66,
+          88.56
+        ]
+      }
+    },
+    "incline_push_up": {
+      "file": "incline_push_up.mp3",
+      "dur": 80.21,
+      "size": 240861,
+      "segs": {
+        "rx": [
+          0.0,
+          7.4
+        ],
+        "target": [
+          7.4,
+          21.21
+        ],
+        "setup": [
+          21.21,
+          34.79
+        ],
+        "eccentric": [
+          34.79,
+          46.39
+        ],
+        "concentric": [
+          46.39,
+          57.9
+        ],
+        "breathing": [
+          57.9,
+          66.56
+        ],
+        "fixes": [
+          66.56,
+          80.21
+        ]
+      }
+    },
+    "incline_skull_crusher": {
+      "file": "incline_skull_crusher.mp3",
+      "dur": 85.44,
+      "size": 256557,
+      "segs": {
+        "rx": [
+          0.0,
+          8.44
+        ],
+        "target": [
+          8.44,
+          20.94
+        ],
+        "setup": [
+          20.94,
+          36.24
+        ],
+        "eccentric": [
+          36.24,
+          49.73
+        ],
+        "concentric": [
+          49.73,
+          61.3
+        ],
+        "breathing": [
+          61.3,
+          71.72
+        ],
+        "fixes": [
+          71.72,
+          85.44
+        ]
+      }
+    },
+    "lat_pulldown": {
+      "file": "lat_pulldown.mp3",
+      "dur": 81.22,
+      "size": 243885,
+      "segs": {
+        "rx": [
+          0.0,
+          7.42
+        ],
+        "target": [
+          7.42,
+          20.95
+        ],
+        "setup": [
+          20.95,
+          35.3
+        ],
+        "eccentric": [
+          35.3,
+          47.16
+        ],
+        "concentric": [
+          47.16,
+          59.95
+        ],
+        "breathing": [
+          59.95,
+          68.7
+        ],
+        "fixes": [
+          68.7,
+          81.22
+        ]
+      }
+    },
+    "leg_extension_machine": {
+      "file": "leg_extension_machine.mp3",
+      "dur": 83.88,
+      "size": 251877,
+      "segs": {
+        "rx": [
+          0.0,
+          7.66
+        ],
+        "target": [
+          7.66,
+          19.51
+        ],
+        "setup": [
+          19.51,
+          36.1
+        ],
+        "eccentric": [
+          36.1,
+          48.48
+        ],
+        "concentric": [
+          48.48,
+          60.62
+        ],
+        "breathing": [
+          60.62,
+          70.09
+        ],
+        "fixes": [
+          70.09,
+          83.88
+        ]
+      }
+    },
+    "leg_press": {
+      "file": "leg_press.mp3",
+      "dur": 84.46,
+      "size": 253605,
+      "segs": {
+        "rx": [
+          0.0,
+          7.89
+        ],
+        "target": [
+          7.89,
+          21.4
+        ],
+        "setup": [
+          21.4,
+          35.29
+        ],
+        "eccentric": [
+          35.29,
+          48.49
+        ],
+        "concentric": [
+          48.49,
+          59.92
+        ],
+        "breathing": [
+          59.92,
+          69.54
+        ],
+        "fixes": [
+          69.54,
+          84.46
+        ]
+      }
+    },
+    "neutral_grip_pulldown": {
+      "file": "neutral_grip_pulldown.mp3",
+      "dur": 74.69,
+      "size": 224301,
+      "segs": {
+        "rx": [
+          0.0,
+          8.36
+        ],
+        "target": [
+          8.36,
+          20.18
+        ],
+        "setup": [
+          20.18,
+          32.77
+        ],
+        "eccentric": [
+          32.77,
+          43.34
+        ],
+        "concentric": [
+          43.34,
+          54.12
+        ],
+        "breathing": [
+          54.12,
+          63.51
+        ],
+        "fixes": [
+          63.51,
+          74.69
+        ]
+      }
+    },
+    "ohp_barbell": {
+      "file": "ohp_barbell.mp3",
+      "dur": 86.23,
+      "size": 258933,
+      "segs": {
+        "rx": [
+          0.0,
+          7.75
+        ],
+        "target": [
+          7.75,
+          20.48
+        ],
+        "setup": [
+          20.48,
+          35.11
+        ],
+        "eccentric": [
+          35.11,
+          47.4
+        ],
+        "concentric": [
+          47.4,
+          62.39
+        ],
+        "breathing": [
+          62.39,
+          73.15
+        ],
+        "fixes": [
+          73.15,
+          86.23
+        ]
+      }
+    },
+    "pec_deck_fly": {
+      "file": "pec_deck_fly.mp3",
+      "dur": 79.9,
+      "size": 239925,
+      "segs": {
+        "rx": [
+          0.0,
+          8.35
+        ],
+        "target": [
+          8.35,
+          19.89
+        ],
+        "setup": [
+          19.89,
+          32.77
+        ],
+        "eccentric": [
+          32.77,
+          46.14
+        ],
+        "concentric": [
+          46.14,
+          57.39
+        ],
+        "breathing": [
+          57.39,
+          66.92
+        ],
+        "fixes": [
+          66.92,
+          79.9
+        ]
+      }
+    },
+    "pike_push_up": {
+      "file": "pike_push_up.mp3",
+      "dur": 86.52,
+      "size": 259797,
+      "segs": {
+        "rx": [
+          0.0,
+          7.29
+        ],
+        "target": [
+          7.29,
+          21.16
+        ],
+        "setup": [
+          21.16,
+          35.48
+        ],
+        "eccentric": [
+          35.48,
+          50.34
+        ],
+        "concentric": [
+          50.34,
+          62.2
+        ],
+        "breathing": [
+          62.2,
+          70.97
+        ],
+        "fixes": [
+          70.97,
+          86.52
+        ]
+      }
+    },
+    "plank_hold": {
+      "file": "plank_hold.mp3",
+      "dur": 86.38,
+      "size": 259365,
+      "segs": {
+        "rx": [
+          0.0,
+          7.83
+        ],
+        "target": [
+          7.83,
+          19.95
+        ],
+        "setup": [
+          19.95,
+          33.59
+        ],
+        "eccentric": [
+          33.59,
+          47.54
+        ],
+        "concentric": [
+          47.54,
+          60.04
+        ],
+        "breathing": [
+          60.04,
+          72.14
+        ],
+        "fixes": [
+          72.14,
+          86.38
+        ]
+      }
+    },
+    "pull_up": {
+      "file": "pull_up.mp3",
+      "dur": 83.28,
+      "size": 250077,
+      "segs": {
+        "rx": [
+          0.0,
+          7.96
+        ],
+        "target": [
+          7.96,
+          21.04
+        ],
+        "setup": [
+          21.04,
+          33.25
+        ],
+        "eccentric": [
+          33.25,
+          47.14
+        ],
+        "concentric": [
+          47.14,
+          59.8
+        ],
+        "breathing": [
+          59.8,
+          69.81
+        ],
+        "fixes": [
+          69.81,
+          83.28
+        ]
+      }
+    },
+    "push_up": {
+      "file": "push_up.mp3",
+      "dur": 83.95,
+      "size": 252093,
+      "segs": {
+        "rx": [
+          0.0,
+          7.89
+        ],
+        "target": [
+          7.89,
+          20.46
+        ],
+        "setup": [
+          20.46,
+          35.71
+        ],
+        "eccentric": [
+          35.71,
+          49.08
+        ],
+        "concentric": [
+          49.08,
+          60.96
+        ],
+        "breathing": [
+          60.96,
+          71.44
+        ],
+        "fixes": [
+          71.44,
+          83.95
+        ]
+      }
+    },
+    "reverse_db_fly": {
+      "file": "reverse_db_fly.mp3",
+      "dur": 77.86,
+      "size": 233805,
+      "segs": {
+        "rx": [
+          0.0,
+          7.21
+        ],
+        "target": [
+          7.21,
+          18.4
+        ],
+        "setup": [
+          18.4,
+          33.19
+        ],
+        "eccentric": [
+          33.19,
+          44.4
+        ],
+        "concentric": [
+          44.4,
+          56.31
+        ],
+        "breathing": [
+          56.31,
+          65.19
+        ],
+        "fixes": [
+          65.19,
+          77.86
+        ]
+      }
+    },
+    "reverse_lunge": {
+      "file": "reverse_lunge.mp3",
+      "dur": 77.57,
+      "size": 232941,
+      "segs": {
+        "rx": [
+          0.0,
+          7.04
+        ],
+        "target": [
+          7.04,
+          19.84
+        ],
+        "setup": [
+          19.84,
+          31.64
+        ],
+        "eccentric": [
+          31.64,
+          45.26
+        ],
+        "concentric": [
+          45.26,
+          55.81
+        ],
+        "breathing": [
+          55.81,
+          66.11
+        ],
+        "fixes": [
+          66.11,
+          77.57
+        ]
+      }
+    },
+    "romanian_deadlift": {
+      "file": "romanian_deadlift.mp3",
+      "dur": 87.89,
+      "size": 263901,
+      "segs": {
+        "rx": [
+          0.0,
+          7.66
+        ],
+        "target": [
+          7.66,
+          20.25
+        ],
+        "setup": [
+          20.25,
+          34.33
+        ],
+        "eccentric": [
+          34.33,
+          50.44
+        ],
+        "concentric": [
+          50.44,
+          63.23
+        ],
+        "breathing": [
+          63.23,
+          73.1
+        ],
+        "fixes": [
+          73.1,
+          87.89
+        ]
+      }
+    },
+    "rowing_machine": {
+      "file": "rowing_machine.mp3",
+      "dur": 84.14,
+      "size": 252669,
+      "segs": {
+        "rx": [
+          0.0,
+          7.8
+        ],
+        "target": [
+          7.8,
+          22.01
+        ],
+        "setup": [
+          22.01,
+          35.69
+        ],
+        "eccentric": [
+          35.69,
+          47.44
+        ],
+        "concentric": [
+          47.44,
+          59.81
+        ],
+        "breathing": [
+          59.81,
+          71.12
+        ],
+        "fixes": [
+          71.12,
+          84.14
+        ]
+      }
+    },
+    "scapular_push_up": {
+      "file": "scapular_push_up.mp3",
+      "dur": 80.9,
+      "size": 242949,
+      "segs": {
+        "rx": [
+          0.0,
+          7.35
+        ],
+        "target": [
+          7.35,
+          20.21
+        ],
+        "setup": [
+          20.21,
+          33.48
+        ],
+        "eccentric": [
+          33.48,
+          46.74
+        ],
+        "concentric": [
+          46.74,
+          57.29
+        ],
+        "breathing": [
+          57.29,
+          68.67
+        ],
+        "fixes": [
+          68.67,
+          80.9
+        ]
+      }
+    },
+    "seated_cable_bicep_curl": {
+      "file": "seated_cable_bicep_curl.mp3",
+      "dur": 79.2,
+      "size": 237837,
+      "segs": {
+        "rx": [
+          0.0,
+          8.39
+        ],
+        "target": [
+          8.39,
+          20.02
+        ],
+        "setup": [
+          20.02,
+          33.16
+        ],
+        "eccentric": [
+          33.16,
+          45.92
+        ],
+        "concentric": [
+          45.92,
+          57.51
+        ],
+        "breathing": [
+          57.51,
+          67.2
+        ],
+        "fixes": [
+          67.2,
+          79.2
+        ]
+      }
+    },
+    "seated_cable_row": {
+      "file": "seated_cable_row.mp3",
+      "dur": 78.05,
+      "size": 234381,
+      "segs": {
+        "rx": [
+          0.0,
+          7.44
+        ],
+        "target": [
+          7.44,
+          19.9
+        ],
+        "setup": [
+          19.9,
+          32.65
+        ],
+        "eccentric": [
+          32.65,
+          44.58
+        ],
+        "concentric": [
+          44.58,
+          56.29
+        ],
+        "breathing": [
+          56.29,
+          65.88
+        ],
+        "fixes": [
+          65.88,
+          78.05
+        ]
+      }
+    },
+    "seated_leg_curl_machine": {
+      "file": "seated_leg_curl_machine.mp3",
+      "dur": 80.18,
+      "size": 240789,
+      "segs": {
+        "rx": [
+          0.0,
+          8.31
+        ],
+        "target": [
+          8.31,
+          19.89
+        ],
+        "setup": [
+          19.89,
+          34.1
+        ],
+        "eccentric": [
+          34.1,
+          46.36
+        ],
+        "concentric": [
+          46.36,
+          56.79
+        ],
+        "breathing": [
+          56.79,
+          66.49
+        ],
+        "fixes": [
+          66.49,
+          80.18
+        ]
+      }
+    },
+    "shoulder_press_machine": {
+      "file": "shoulder_press_machine.mp3",
+      "dur": 83.23,
+      "size": 249933,
+      "segs": {
+        "rx": [
+          0.0,
+          8.85
+        ],
+        "target": [
+          8.85,
+          21.73
+        ],
+        "setup": [
+          21.73,
+          35.29
+        ],
+        "eccentric": [
+          35.29,
+          47.38
+        ],
+        "concentric": [
+          47.38,
+          59.79
+        ],
+        "breathing": [
+          59.79,
+          69.95
+        ],
+        "fixes": [
+          69.95,
+          83.23
+        ]
+      }
+    },
+    "single_arm_cable_pulldown": {
+      "file": "single_arm_cable_pulldown.mp3",
+      "dur": 78.82,
+      "size": 236685,
+      "segs": {
+        "rx": [
+          0.0,
+          7.66
+        ],
+        "target": [
+          7.66,
+          19.04
+        ],
+        "setup": [
+          19.04,
+          32.94
+        ],
+        "eccentric": [
+          32.94,
+          45.79
+        ],
+        "concentric": [
+          45.79,
+          56.71
+        ],
+        "breathing": [
+          56.71,
+          66.55
+        ],
+        "fixes": [
+          66.55,
+          78.82
+        ]
+      }
+    },
+    "single_arm_db_lateral_raise": {
+      "file": "single_arm_db_lateral_raise.mp3",
+      "dur": 82.54,
+      "size": 247845,
+      "segs": {
+        "rx": [
+          0.0,
+          8.22
+        ],
+        "target": [
+          8.22,
+          21.09
+        ],
+        "setup": [
+          21.09,
+          34.46
+        ],
+        "eccentric": [
+          34.46,
+          47.64
+        ],
+        "concentric": [
+          47.64,
+          60.29
+        ],
+        "breathing": [
+          60.29,
+          70.56
+        ],
+        "fixes": [
+          70.56,
+          82.54
+        ]
+      }
+    },
+    "single_arm_db_row": {
+      "file": "single_arm_db_row.mp3",
+      "dur": 79.99,
+      "size": 240213,
+      "segs": {
+        "rx": [
+          0.0,
+          7.94
+        ],
+        "target": [
+          7.94,
+          18.36
+        ],
+        "setup": [
+          18.36,
+          32.2
+        ],
+        "eccentric": [
+          32.2,
+          45.36
+        ],
+        "concentric": [
+          45.36,
+          56.99
+        ],
+        "breathing": [
+          56.99,
+          67.97
+        ],
+        "fixes": [
+          67.97,
+          79.99
+        ]
+      }
+    },
+    "single_arm_machine_row": {
+      "file": "single_arm_machine_row.mp3",
+      "dur": 79.46,
+      "size": 238629,
+      "segs": {
+        "rx": [
+          0.0,
+          7.49
+        ],
+        "target": [
+          7.49,
+          20.8
+        ],
+        "setup": [
+          20.8,
+          32.65
+        ],
+        "eccentric": [
+          32.65,
+          44.34
+        ],
+        "concentric": [
+          44.34,
+          55.74
+        ],
+        "breathing": [
+          55.74,
+          67.28
+        ],
+        "fixes": [
+          67.28,
+          79.46
+        ]
+      }
+    },
+    "single_leg_rdl": {
+      "file": "single_leg_rdl.mp3",
+      "dur": 82.58,
+      "size": 247989,
+      "segs": {
+        "rx": [
+          0.0,
+          7.62
+        ],
+        "target": [
+          7.62,
+          19.89
+        ],
+        "setup": [
+          19.89,
+          33.6
+        ],
+        "eccentric": [
+          33.6,
+          47.61
+        ],
+        "concentric": [
+          47.61,
+          59.38
+        ],
+        "breathing": [
+          59.38,
+          70.0
+        ],
+        "fixes": [
+          70.0,
+          82.58
+        ]
+      }
+    },
+    "st_calf_release": {
+      "file": "st_calf_release.mp3",
+      "dur": 82.51,
+      "size": 247773,
+      "segs": {
+        "rx": [
+          0.0,
+          8.88
+        ],
+        "target": [
+          8.88,
+          21.43
+        ],
+        "setup": [
+          21.43,
+          32.91
+        ],
+        "eccentric": [
+          32.91,
+          48.35
+        ],
+        "concentric": [
+          48.35,
+          59.29
+        ],
+        "breathing": [
+          59.29,
+          69.05
+        ],
+        "fixes": [
+          69.05,
+          82.51
+        ]
+      }
+    },
+    "st_chest_doorway": {
+      "file": "st_chest_doorway.mp3",
+      "dur": 83.45,
+      "size": 250581,
+      "segs": {
+        "rx": [
+          0.0,
+          10.36
+        ],
+        "target": [
+          10.36,
+          20.99
+        ],
+        "setup": [
+          20.99,
+          33.55
+        ],
+        "eccentric": [
+          33.55,
+          45.66
+        ],
+        "concentric": [
+          45.66,
+          58.17
+        ],
+        "breathing": [
+          58.17,
+          70.5
+        ],
+        "fixes": [
+          70.5,
+          83.45
+        ]
+      }
+    },
+    "st_foam_roller": {
+      "file": "st_foam_roller.mp3",
+      "dur": 85.58,
+      "size": 256989,
+      "segs": {
+        "rx": [
+          0.0,
+          8.95
+        ],
+        "target": [
+          8.95,
+          21.79
+        ],
+        "setup": [
+          21.79,
+          34.86
+        ],
+        "eccentric": [
+          34.86,
+          47.51
+        ],
+        "concentric": [
+          47.51,
+          59.74
+        ],
+        "breathing": [
+          59.74,
+          71.9
+        ],
+        "fixes": [
+          71.9,
+          85.58
+        ]
+      }
+    },
+    "st_fullbody_cooldown": {
+      "file": "st_fullbody_cooldown.mp3",
+      "dur": 83.98,
+      "size": 252165,
+      "segs": {
+        "rx": [
+          0.0,
+          8.82
+        ],
+        "target": [
+          8.82,
+          22.07
+        ],
+        "setup": [
+          22.07,
+          34.7
+        ],
+        "eccentric": [
+          34.7,
+          46.99
+        ],
+        "concentric": [
+          46.99,
+          59.62
+        ],
+        "breathing": [
+          59.62,
+          71.69
+        ],
+        "fixes": [
+          71.69,
+          83.98
+        ]
+      }
+    },
+    "st_hamstring_glute": {
+      "file": "st_hamstring_glute.mp3",
+      "dur": 78.26,
+      "size": 235029,
+      "segs": {
+        "rx": [
+          0.0,
+          7.8
+        ],
+        "target": [
+          7.8,
+          18.98
+        ],
+        "setup": [
+          18.98,
+          31.15
+        ],
+        "eccentric": [
+          31.15,
+          42.96
+        ],
+        "concentric": [
+          42.96,
+          54.95
+        ],
+        "breathing": [
+          54.95,
+          65.89
+        ],
+        "fixes": [
+          65.89,
+          78.26
+        ]
+      }
+    },
+    "st_lat_back": {
+      "file": "st_lat_back.mp3",
+      "dur": 80.18,
+      "size": 240789,
+      "segs": {
+        "rx": [
+          0.0,
+          8.55
+        ],
+        "target": [
+          8.55,
+          20.91
+        ],
+        "setup": [
+          20.91,
+          33.5
+        ],
+        "eccentric": [
+          33.5,
+          43.69
+        ],
+        "concentric": [
+          43.69,
+          56.33
+        ],
+        "breathing": [
+          56.33,
+          67.6
+        ],
+        "fixes": [
+          67.6,
+          80.18
+        ]
+      }
+    },
+    "st_quad_hipflexor": {
+      "file": "st_quad_hipflexor.mp3",
+      "dur": 82.63,
+      "size": 248133,
+      "segs": {
+        "rx": [
+          0.0,
+          9.21
+        ],
+        "target": [
+          9.21,
+          22.0
+        ],
+        "setup": [
+          22.0,
+          33.91
+        ],
+        "eccentric": [
+          33.91,
+          46.06
+        ],
+        "concentric": [
+          46.06,
+          58.46
+        ],
+        "breathing": [
+          58.46,
+          69.35
+        ],
+        "fixes": [
+          69.35,
+          82.63
+        ]
+      }
+    },
+    "st_tricep_shoulder": {
+      "file": "st_tricep_shoulder.mp3",
+      "dur": 77.69,
+      "size": 233301,
+      "segs": {
+        "rx": [
+          0.0,
+          8.4
+        ],
+        "target": [
+          8.4,
+          20.0
+        ],
+        "setup": [
+          20.0,
+          33.02
+        ],
+        "eccentric": [
+          33.02,
+          45.3
+        ],
+        "concentric": [
+          45.3,
+          55.48
+        ],
+        "breathing": [
+          55.48,
+          64.91
+        ],
+        "fixes": [
+          64.91,
+          77.69
+        ]
+      }
+    },
+    "standing_calf_raise": {
+      "file": "standing_calf_raise.mp3",
+      "dur": 79.42,
+      "size": 238485,
+      "segs": {
+        "rx": [
+          0.0,
+          7.91
+        ],
+        "target": [
+          7.91,
+          20.48
+        ],
+        "setup": [
+          20.48,
+          32.51
+        ],
+        "eccentric": [
+          32.51,
+          45.31
+        ],
+        "concentric": [
+          45.31,
+          57.62
+        ],
+        "breathing": [
+          57.62,
+          66.85
+        ],
+        "fixes": [
+          66.85,
+          79.42
+        ]
+      }
+    },
+    "stationary_bike": {
+      "file": "stationary_bike.mp3",
+      "dur": 82.32,
+      "size": 247197,
+      "segs": {
+        "rx": [
+          0.0,
+          9.38
+        ],
+        "target": [
+          9.38,
+          21.99
+        ],
+        "setup": [
+          21.99,
+          34.9
+        ],
+        "eccentric": [
+          34.9,
+          45.75
+        ],
+        "concentric": [
+          45.75,
+          57.64
+        ],
+        "breathing": [
+          57.64,
+          68.78
+        ],
+        "fixes": [
+          68.78,
+          82.32
+        ]
+      }
+    },
+    "treadmill_incline_walk": {
+      "file": "treadmill_incline_walk.mp3",
+      "dur": 83.38,
+      "size": 250365,
+      "segs": {
+        "rx": [
+          0.0,
+          8.51
+        ],
+        "target": [
+          8.51,
+          21.44
+        ],
+        "setup": [
+          21.44,
+          34.08
+        ],
+        "eccentric": [
+          34.08,
+          46.06
+        ],
+        "concentric": [
+          46.06,
+          58.95
+        ],
+        "breathing": [
+          58.95,
+          69.66
+        ],
+        "fixes": [
+          69.66,
+          83.38
+        ]
+      }
+    },
+    "tricep_rope_pushdown": {
+      "file": "tricep_rope_pushdown.mp3",
+      "dur": 81.05,
+      "size": 243381,
+      "segs": {
+        "rx": [
+          0.0,
+          7.83
+        ],
+        "target": [
+          7.83,
+          20.27
+        ],
+        "setup": [
+          20.27,
+          33.9
+        ],
+        "eccentric": [
+          33.9,
+          46.29
+        ],
+        "concentric": [
+          46.29,
+          58.54
+        ],
+        "breathing": [
+          58.54,
+          68.24
+        ],
+        "fixes": [
+          68.24,
+          81.05
+        ]
+      }
+    },
+    "underhand_lat_pulldown": {
+      "file": "underhand_lat_pulldown.mp3",
+      "dur": 77.88,
+      "size": 233877,
+      "segs": {
+        "rx": [
+          0.0,
+          7.83
+        ],
+        "target": [
+          7.83,
+          20.81
+        ],
+        "setup": [
+          20.81,
+          32.42
+        ],
+        "eccentric": [
+          32.42,
+          44.4
+        ],
+        "concentric": [
+          44.4,
+          56.21
+        ],
+        "breathing": [
+          56.21,
+          65.44
+        ],
+        "fixes": [
+          65.44,
+          77.88
+        ]
+      }
+    },
+    "wall_supported_db_row": {
+      "file": "wall_supported_db_row.mp3",
+      "dur": 81.65,
+      "size": 245181,
+      "segs": {
+        "rx": [
+          0.0,
+          7.58
+        ],
+        "target": [
+          7.58,
+          20.11
+        ],
+        "setup": [
+          20.11,
+          34.25
+        ],
+        "eccentric": [
+          34.25,
+          46.11
+        ],
+        "concentric": [
+          46.11,
+          57.49
+        ],
+        "breathing": [
+          57.49,
+          68.34
+        ],
+        "fixes": [
+          68.34,
+          81.65
+        ]
+      }
+    },
+    "weighted_dip": {
+      "file": "weighted_dip.mp3",
+      "dur": 83.78,
+      "size": 251589,
+      "segs": {
+        "rx": [
+          0.0,
+          8.01
+        ],
+        "target": [
+          8.01,
+          20.95
+        ],
+        "setup": [
+          20.95,
+          35.45
+        ],
+        "eccentric": [
+          35.45,
+          49.33
+        ],
+        "concentric": [
+          49.33,
+          60.6
+        ],
+        "breathing": [
+          60.6,
+          70.45
+        ],
+        "fixes": [
+          70.45,
+          83.78
+        ]
+      }
+    },
+    "wu_cat_cow": {
+      "file": "wu_cat_cow.mp3",
+      "dur": 80.47,
+      "size": 241653,
+      "segs": {
+        "rx": [
+          0.0,
+          8.2
+        ],
+        "target": [
+          8.2,
+          20.99
+        ],
+        "setup": [
+          20.99,
+          32.05
+        ],
+        "eccentric": [
+          32.05,
+          43.77
+        ],
+        "concentric": [
+          43.77,
+          57.0
+        ],
+        "breathing": [
+          57.0,
+          67.38
+        ],
+        "fixes": [
+          67.38,
+          80.47
+        ]
+      }
+    },
+    "wu_dynamic_full": {
+      "file": "wu_dynamic_full.mp3",
+      "dur": 77.4,
+      "size": 232437,
+      "segs": {
+        "rx": [
+          0.0,
+          8.11
+        ],
+        "target": [
+          8.11,
+          20.01
+        ],
+        "setup": [
+          20.01,
+          32.27
+        ],
+        "eccentric": [
+          32.27,
+          42.5
+        ],
+        "concentric": [
+          42.5,
+          55.17
+        ],
+        "breathing": [
+          55.17,
+          65.1
+        ],
+        "fixes": [
+          65.1,
+          77.4
+        ]
+      }
+    },
+    "wu_glute_activation": {
+      "file": "wu_glute_activation.mp3",
+      "dur": 76.87,
+      "size": 230853,
+      "segs": {
+        "rx": [
+          0.0,
+          7.9
+        ],
+        "target": [
+          7.9,
+          20.07
+        ],
+        "setup": [
+          20.07,
+          32.7
+        ],
+        "eccentric": [
+          32.7,
+          41.67
+        ],
+        "concentric": [
+          41.67,
+          53.95
+        ],
+        "breathing": [
+          53.95,
+          64.53
+        ],
+        "fixes": [
+          64.53,
+          76.87
+        ]
+      }
+    },
+    "wu_hip_ankle_mobility": {
+      "file": "wu_hip_ankle_mobility.mp3",
+      "dur": 80.98,
+      "size": 243165,
+      "segs": {
+        "rx": [
+          0.0,
+          8.86
+        ],
+        "target": [
+          8.86,
+          22.04
+        ],
+        "setup": [
+          22.04,
+          33.54
+        ],
+        "eccentric": [
+          33.54,
+          45.66
+        ],
+        "concentric": [
+          45.66,
+          57.67
+        ],
+        "breathing": [
+          57.67,
+          68.67
+        ],
+        "fixes": [
+          68.67,
+          80.98
+        ]
+      }
+    },
+    "wu_scapular_band": {
+      "file": "wu_scapular_band.mp3",
+      "dur": 77.02,
+      "size": 231285,
+      "segs": {
+        "rx": [
+          0.0,
+          8.41
+        ],
+        "target": [
+          8.41,
+          20.96
+        ],
+        "setup": [
+          20.96,
+          32.23
+        ],
+        "eccentric": [
+          32.23,
+          43.55
+        ],
+        "concentric": [
+          43.55,
+          54.27
+        ],
+        "breathing": [
+          54.27,
+          64.35
+        ],
+        "fixes": [
+          64.35,
+          77.02
+        ]
+      }
+    },
+    "wu_science_warmup": {
+      "file": "wu_science_warmup.mp3",
+      "dur": 87.26,
+      "size": 262029,
+      "segs": {
+        "rx": [
+          0.0,
+          8.69
+        ],
+        "target": [
+          8.69,
+          22.57
+        ],
+        "setup": [
+          22.57,
+          38.33
+        ],
+        "eccentric": [
+          38.33,
+          49.84
+        ],
+        "concentric": [
+          49.84,
+          63.34
+        ],
+        "breathing": [
+          63.34,
+          73.83
+        ],
+        "fixes": [
+          73.83,
+          87.26
+        ]
+      }
+    },
+    "wu_shoulder_cuff": {
+      "file": "wu_shoulder_cuff.mp3",
+      "dur": 80.69,
+      "size": 242301,
+      "segs": {
+        "rx": [
+          0.0,
+          8.14
+        ],
+        "target": [
+          8.14,
+          21.86
+        ],
+        "setup": [
+          21.86,
+          33.88
+        ],
+        "eccentric": [
+          33.88,
+          45.39
+        ],
+        "concentric": [
+          45.39,
+          56.98
+        ],
+        "breathing": [
+          56.98,
+          67.36
+        ],
+        "fixes": [
+          67.36,
+          80.69
+        ]
+      }
+    },
+    "wu_worlds_greatest": {
+      "file": "wu_worlds_greatest.mp3",
+      "dur": 79.1,
+      "size": 237549,
+      "segs": {
+        "rx": [
+          0.0,
+          7.91
+        ],
+        "target": [
+          7.91,
+          19.81
+        ],
+        "setup": [
+          19.81,
+          31.86
+        ],
+        "eccentric": [
+          31.86,
+          43.58
+        ],
+        "concentric": [
+          43.58,
+          55.25
+        ],
+        "breathing": [
+          55.25,
+          65.99
+        ],
+        "fixes": [
+          65.99,
+          79.1
+        ]
+      }
+    }
+  }
+}
