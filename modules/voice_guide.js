@@ -1,14 +1,15 @@
-/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261248)
+/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261249)
    - Bespoke 6-dimension anatomical & biomechanical cue database for ALL 87 exercises
    - Real-time plan/activeWorkout prescription, equipment notes & injury-guardrail fusion
    - Chunked SpeechSynthesis queue (<= 85 chars/utterance) with watchdog & race guard
+   - Screen-off keepalive: Screen Wake Lock + silent PCM WAV <audio loop> + MediaSession + stall heartbeat + visibilitychange recovery
    - Plan-linked lifecycle hooks: onSetCompleted, onRestTimerFinished, onWorkoutEnded
    - Silent-by-default: autoFollow starts false until user explicitly enables guidance
 */
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261248';
+  const VERSION = 'v20261249';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -569,7 +570,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261248';
+  const VERSION = 'v20261249';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -975,24 +976,25 @@
 
   function loadVgPrefs() {
     try {
-      if (typeof localStorage === 'undefined' || !localStorage.getItem) return { depth: 'detailed', rate: 1.05 };
+      if (typeof localStorage === 'undefined' || !localStorage.getItem) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
       const raw = localStorage.getItem(VG_PREFS_KEY);
-      if (!raw) return { depth: 'detailed', rate: 1.05 };
+      if (!raw) return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
       const p = JSON.parse(raw) || {};
       const r = Number(p.rate);
       return {
         depth: p.depth === 'brief' ? 'brief' : 'detailed',
-        rate: (r === 0.95 || r === 1.2) ? r : 1.05
+        rate: (r === 0.95 || r === 1.2) ? r : 1.05,
+        bgKeepAlive: p.bgKeepAlive !== false
       };
     } catch (e) {
-      return { depth: 'detailed', rate: 1.05 };
+      return { depth: 'detailed', rate: 1.05, bgKeepAlive: true };
     }
   }
 
   function saveVgPrefs() {
     try {
       if (typeof localStorage !== 'undefined' && localStorage.setItem) {
-        localStorage.setItem(VG_PREFS_KEY, JSON.stringify({ depth: state.depth, rate: state.rate }));
+        localStorage.setItem(VG_PREFS_KEY, JSON.stringify({ depth: state.depth, rate: state.rate, bgKeepAlive: state.bgKeepAlive }));
       }
     } catch (e) {}
   }
@@ -1010,12 +1012,19 @@
     singleExId: '',
     depth: initPrefs.depth, // 'detailed' | 'brief'
     rate: initPrefs.rate,   // 0.95 | 1.05 | 1.2
+    bgKeepAlive: initPrefs.bgKeepAlive,
+    wakeLock: null,
+    bgAudioActive: false,
     queue: [],              // [{ key, label, text, exIdx }]
     qIdx: 0,
     activeSegKey: '',
     playSeq: 0,
     watchdogId: 0,
     nextExTimerId: 0,
+    heartbeatId: 0,
+    visKickTimerId: 0,
+    chunkStartedAt: 0,
+    chunkRetried: false,
     lastSpoken: '',
     lastCtx: null
   };
@@ -1250,6 +1259,285 @@
       clearTimeout(state.nextExTimerId);
       state.nextExTimerId = 0;
     }
+    if (state.heartbeatId) {
+      clearInterval(state.heartbeatId);
+      state.heartbeatId = 0;
+    }
+    if (state.visKickTimerId) {
+      clearTimeout(state.visKickTimerId);
+      state.visKickTimerId = 0;
+    }
+  }
+
+  let silentWavUriCache = '';
+  let bgAudioEl = null;
+
+  function buildSilentWavDataUri() {
+    if (silentWavUriCache) return silentWavUriCache;
+    const sampleRate = 8000;
+    const dataSize = 8000; // 1.0s mono 8-bit unsigned PCM silence
+    const bytes = new Uint8Array(44 + dataSize);
+    const writeStr = function (off, s) {
+      for (let i = 0; i < s.length; i++) bytes[off + i] = s.charCodeAt(i);
+    };
+    const writeU32 = function (off, v) {
+      bytes[off] = v & 0xff;
+      bytes[off + 1] = (v >>> 8) & 0xff;
+      bytes[off + 2] = (v >>> 16) & 0xff;
+      bytes[off + 3] = (v >>> 24) & 0xff;
+    };
+    const writeU16 = function (off, v) {
+      bytes[off] = v & 0xff;
+      bytes[off + 1] = (v >>> 8) & 0xff;
+    };
+    writeStr(0, 'RIFF');
+    writeU32(4, 36 + dataSize);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    writeU32(16, 16);
+    writeU16(20, 1); // PCM
+    writeU16(22, 1); // mono
+    writeU32(24, sampleRate);
+    writeU32(28, sampleRate); // ByteRate = sampleRate * 1 * 1
+    writeU16(32, 1); // BlockAlign
+    writeU16(34, 8); // BitsPerSample
+    writeStr(36, 'data');
+    writeU32(40, dataSize);
+    bytes.fill(128, 44);
+    let b64 = '';
+    if (typeof btoa === 'function') {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = btoa(bin);
+    } else if (typeof Buffer !== 'undefined') {
+      b64 = Buffer.from(bytes).toString('base64');
+    } else {
+      return '';
+    }
+    silentWavUriCache = 'data:audio/wav;base64,' + b64;
+    return silentWavUriCache;
+  }
+
+  function acquireVgWakeLock() {
+    if (!state.bgKeepAlive) return null;
+    const nav = (typeof navigator !== 'undefined') ? navigator : null;
+    if (!nav || !nav.wakeLock || typeof nav.wakeLock.request !== 'function') return null;
+    if (state.wakeLock && !state.wakeLock.released) return state.wakeLock;
+    try {
+      const p = nav.wakeLock.request('screen');
+      if (p && typeof p.then === 'function') {
+        p.then(function (lock) {
+          if (!lock) return;
+          if (!state.bgKeepAlive || (!state.playing && !state.autoFollow)) {
+            try {
+              const rp = lock.release && lock.release();
+              if (rp && typeof rp.catch === 'function') rp.catch(function () {});
+            } catch (e) {}
+            return;
+          }
+          state.wakeLock = lock;
+          if (typeof lock.addEventListener === 'function') {
+            lock.addEventListener('release', function () {
+              if (state.wakeLock === lock) state.wakeLock = null;
+            });
+          }
+        }).catch(function () {});
+      }
+      return p;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function releaseVgWakeLock() {
+    const lock = state.wakeLock;
+    state.wakeLock = null;
+    if (!lock) return;
+    try {
+      const rp = lock.release && lock.release();
+      if (rp && typeof rp.catch === 'function') rp.catch(function () {});
+    } catch (e) {}
+  }
+
+  function startBgAudioKeepalive() {
+    if (!state.bgKeepAlive) return false;
+    const AudioCtor = (typeof window !== 'undefined' && window.Audio) || (typeof global !== 'undefined' && global.Audio) || null;
+    if (typeof AudioCtor !== 'function') return false;
+    const uri = buildSilentWavDataUri();
+    if (!uri) return false;
+    try {
+      if (!bgAudioEl) {
+        bgAudioEl = new AudioCtor(uri);
+        bgAudioEl.loop = true;
+        bgAudioEl.volume = 0.01;
+        bgAudioEl.playsInline = true;
+        bgAudioEl.preload = 'auto';
+        if (typeof bgAudioEl.setAttribute === 'function') {
+          bgAudioEl.setAttribute('playsinline', '');
+        }
+      }
+      state.bgAudioActive = true;
+      if (typeof bgAudioEl.play === 'function') {
+        const p = bgAudioEl.play();
+        if (p && typeof p.then === 'function') {
+          p.then(function () {
+            if (!state.bgKeepAlive || (!state.playing && !state.autoFollow)) {
+              stopBgAudioKeepalive();
+            }
+          }).catch(function () {
+            state.bgAudioActive = false;
+          });
+        }
+      }
+      return true;
+    } catch (e) {
+      state.bgAudioActive = false;
+      return false;
+    }
+  }
+
+  function stopBgAudioKeepalive() {
+    state.bgAudioActive = false;
+    if (bgAudioEl && typeof bgAudioEl.pause === 'function') {
+      try { bgAudioEl.pause(); } catch (e) {}
+    }
+  }
+
+  function syncMediaSession() {
+    const nav = (typeof navigator !== 'undefined') ? navigator : null;
+    if (!nav || !nav.mediaSession) return false;
+    const ms = nav.mediaSession;
+    try {
+      ms.playbackState = state.playing ? (state.paused ? 'paused' : 'playing') : (state.autoFollow ? 'playing' : 'none');
+    } catch (e) {}
+    try {
+      const MMCtor = (typeof MediaMetadata !== 'undefined' && MediaMetadata) || (typeof window !== 'undefined' && window.MediaMetadata) || (typeof global !== 'undefined' && global.MediaMetadata) || null;
+      if (typeof MMCtor === 'function') {
+        let exName = '青莲渡 · 语音指导';
+        try {
+          const pCtx = resolvePlanContext(state.lastCtx);
+          const it = pCtx.items && pCtx.items[state.selectedExIdx];
+          if (it && it.exObj && it.exObj.name) exName = it.exObj.name;
+        } catch (e) {}
+        ms.metadata = new MMCtor({
+          title: exName,
+          artist: '青莲渡 · 科学动作指导',
+          album: SEG_LABELS[state.activeSegKey] || (state.autoFollow ? '随组自动待命' : '动作要点')
+        });
+      }
+    } catch (e) {}
+    if (typeof ms.setActionHandler === 'function') {
+      const handlers = {
+        play: function () {
+          if (state.playing && state.paused) resume();
+          else if (!state.playing) speakExerciseAtIndex(state.lastCtx, state.selectedExIdx);
+        },
+        pause: function () { pause(); },
+        previoustrack: function () { stepSegment(-1); },
+        nexttrack: function () { stepSegment(1); },
+        stop: function () { stop(); }
+      };
+      Object.keys(handlers).forEach(function (act) {
+        try { ms.setActionHandler(act, handlers[act]); } catch (e) {}
+      });
+    }
+    return true;
+  }
+
+  function stopBgHeartbeat() {
+    if (state.heartbeatId) {
+      clearInterval(state.heartbeatId);
+      state.heartbeatId = 0;
+    }
+  }
+
+  function startBgHeartbeat(mySeq) {
+    stopBgHeartbeat();
+    state.heartbeatId = setInterval(function () {
+      if (mySeq !== state.playSeq || !state.playing || state.paused) {
+        stopBgHeartbeat();
+        return;
+      }
+      const synth = getSynth();
+      if (!synth) return;
+      try {
+        if (synth.paused && typeof synth.resume === 'function') synth.resume();
+      } catch (e) {}
+      const elapsed = Date.now() - (state.chunkStartedAt || 0);
+      if (!synth.speaking && !synth.pending && elapsed >= 1800) {
+        if (!state.chunkRetried && elapsed < 2800) {
+          state.chunkRetried = true;
+          playQueueIndex(state.qIdx, mySeq, true);
+        } else {
+          advanceQueue(mySeq);
+        }
+      } else if (state.bgKeepAlive && synth.speaking && typeof synth.pause === 'function' && typeof synth.resume === 'function' && elapsed >= 9000) {
+        try { synth.pause(); synth.resume(); } catch (e) {}
+      }
+    }, 2500);
+  }
+
+  function handleVisibilityChange() {
+    const doc = (typeof document !== 'undefined') ? document : null;
+    const isHidden = Boolean(doc && (doc.hidden || doc.visibilityState === 'hidden'));
+    if (isHidden) {
+      if ((state.playing && !state.paused) || state.autoFollow) {
+        if (state.bgKeepAlive) startBgAudioKeepalive();
+      }
+      if (state.playing && !state.paused) {
+        const mySeq = state.playSeq;
+        if (state.visKickTimerId) {
+          clearTimeout(state.visKickTimerId);
+          state.visKickTimerId = 0;
+        }
+        state.visKickTimerId = setTimeout(function () {
+          state.visKickTimerId = 0;
+          if (mySeq !== state.playSeq || !state.playing || state.paused) return;
+          const synth = getSynth();
+          if (!synth) return;
+          try {
+            if (synth.paused && typeof synth.resume === 'function') {
+              synth.resume();
+            } else if (!synth.speaking && !synth.pending && !state.chunkRetried) {
+              state.chunkRetried = true;
+              playQueueIndex(state.qIdx, mySeq, true);
+            }
+          } catch (e) {}
+        }, 220);
+      }
+      syncMediaSession();
+    } else {
+      if ((state.playing && !state.paused) || state.autoFollow) {
+        if (state.bgKeepAlive) {
+          acquireVgWakeLock();
+          startBgAudioKeepalive();
+        }
+      }
+      if (state.playing && !state.paused) {
+        const mySeq = state.playSeq;
+        const synth = getSynth();
+        if (synth) {
+          try {
+            if (synth.paused && typeof synth.resume === 'function') {
+              synth.resume();
+            } else if (!synth.speaking && !synth.pending) {
+              if (!state.chunkRetried) {
+                state.chunkRetried = true;
+                playQueueIndex(state.qIdx, mySeq, true);
+              } else {
+                advanceQueue(mySeq);
+              }
+            }
+          } catch (e) {}
+        }
+      }
+      syncMediaSession();
+    }
+  }
+
+  if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !global.__fitcraftVgVisBound) {
+    global.__fitcraftVgVisBound = true;
+    document.addEventListener('visibilitychange', handleVisibilityChange);
   }
 
   function advanceQueue(mySeq) {
@@ -1276,14 +1564,20 @@
         return;
       }
     }
+    stopBgHeartbeat();
     state.playing = false;
     state.paused = false;
     state.fullPlanMode = false;
     state.activeSegKey = '';
+    if (!state.autoFollow) {
+      stopBgAudioKeepalive();
+      releaseVgWakeLock();
+    }
+    syncMediaSession();
     syncLiveDOM();
   }
 
-  function playQueueIndex(idx, mySeq) {
+  function playQueueIndex(idx, mySeq, isRetry) {
     if (mySeq !== state.playSeq || !state.playing || state.paused) return;
     const chunk = state.queue[idx];
     if (!chunk) {
@@ -1293,14 +1587,23 @@
     state.qIdx = idx;
     state.activeSegKey = chunk.key || '';
     state.lastSpoken = chunk.text;
+    state.chunkStartedAt = Date.now();
+    if (!isRetry) state.chunkRetried = false;
+    syncMediaSession();
     syncLiveDOM();
 
     const synth = getSynth();
     const Utter = getUtterCtor();
     if (!synth || typeof synth.speak !== 'function' || typeof Utter !== 'function') {
+      clearTimers();
       state.playing = false;
       state.paused = false;
       state.activeSegKey = '';
+      if (!state.autoFollow) {
+        stopBgAudioKeepalive();
+        releaseVgWakeLock();
+      }
+      syncMediaSession();
       if (state.lastCtx && state.lastCtx.showToast) {
         state.lastCtx.showToast('当前浏览器不支持语音播报 (SpeechSynthesis)，请直接阅读科学精讲卡片');
       }
@@ -1319,10 +1622,17 @@
       state.watchdogId = setTimeout(function () {
         advanceQueue(mySeq);
       }, estMs);
+      startBgHeartbeat(mySeq);
     } catch (e) {
+      clearTimers();
       state.playing = false;
       state.paused = false;
       state.activeSegKey = '';
+      if (!state.autoFollow) {
+        stopBgAudioKeepalive();
+        releaseVgWakeLock();
+      }
+      syncMediaSession();
       syncLiveDOM();
     }
   }
@@ -1342,6 +1652,11 @@
       state.playing = false;
       state.paused = false;
       state.activeSegKey = '';
+      if (!state.autoFollow) {
+        stopBgAudioKeepalive();
+        releaseVgWakeLock();
+      }
+      syncMediaSession();
       syncLiveDOM();
       return false;
     }
@@ -1350,6 +1665,11 @@
     state.playing = true;
     state.paused = false;
     state.fullPlanMode = Boolean(o.fullPlanMode);
+    if (state.bgKeepAlive) {
+      acquireVgWakeLock();
+      startBgAudioKeepalive();
+    }
+    syncMediaSession();
     playQueueIndex(0, mySeq);
     return true;
   }
@@ -1365,6 +1685,11 @@
     state.paused = false;
     state.fullPlanMode = false;
     state.activeSegKey = '';
+    if (!state.autoFollow) {
+      stopBgAudioKeepalive();
+      releaseVgWakeLock();
+    }
+    syncMediaSession();
     syncLiveDOM();
   }
 
@@ -1372,12 +1697,14 @@
     if (!state.playing || state.paused) return;
     state.paused = true;
     clearTimers();
+    stopBgHeartbeat();
     const synth = getSynth();
     if (synth && typeof synth.pause === 'function') {
       try { synth.pause(); } catch (e) {}
     } else if (synth && typeof synth.cancel === 'function') {
       try { synth.cancel(); } catch (e) {}
     }
+    syncMediaSession();
     syncLiveDOM();
   }
 
@@ -1385,17 +1712,25 @@
     if (!state.playing || !state.paused) return;
     state.paused = false;
     const mySeq = ++state.playSeq;
+    if (state.bgKeepAlive) {
+      acquireVgWakeLock();
+      startBgAudioKeepalive();
+    }
     const synth = getSynth();
     if (synth && typeof synth.resume === 'function' && synth.paused) {
       try {
         synth.resume();
         const cur = state.queue[state.qIdx];
         const estMs = Math.max(4500, ((cur && cur.text.length) || 20) * 360 + 2500);
+        state.chunkStartedAt = Date.now();
         state.watchdogId = setTimeout(function () { advanceQueue(mySeq); }, estMs);
+        startBgHeartbeat(mySeq);
+        syncMediaSession();
         syncLiveDOM();
         return;
       } catch (e) {}
     }
+    syncMediaSession();
     playQueueIndex(state.qIdx, mySeq);
   }
 
@@ -1572,6 +1907,7 @@
           '<button type="button" class="btn btn-xs ' + (state.playing ? 'btn-danger' : 'btn-primary') + '" id="btn-vg-play-current">' + (state.playing ? '⏹ 停止' : '▶ 听要点') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-next-ex">⏭ 下个动作</button>' +
           '<button type="button" class="btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-auto">' + (state.autoFollow ? '🔄 随组自动提醒:开' : '🔄 随组自动提醒:关') + '</button>' +
+          '<button type="button" class="btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-bgkeep">' + (state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-open-modal">📖 科学精讲</button>' +
         '</div>' +
       '</div>'
@@ -1632,8 +1968,10 @@
           (!state.singleExId && pCtx.items.length > 1 ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-play-all">▶ 导览整套方案</button>' : '') +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-toggle-depth">' + (state.depth === 'brief' ? '实战精简' : '精讲6维') + '</button>' +
           '<button type="button" class="btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-auto-modal">' + (state.autoFollow ? '随组自动:开' : '随组自动:关') + '</button>' +
+          '<button type="button" class="btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary') + '" id="btn-vg-toggle-bgkeep-modal">' + (state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关') + '</button>' +
           '<button type="button" class="btn btn-xs btn-secondary" id="btn-vg-cycle-rate">' + state.rate + '×</button>' +
         '</div>' +
+        '<div class="vg-bg-tip fs-11 text-muted">💡 已联动屏幕常亮锁 + 静音音频保活 + 锁屏控播。OPPO/安卓若手动锁屏后仍停播，请在「设置 → 应用 → 浏览器 → 耗电管理」开启允许后台运行 / 关闭电池优化。</div>' +
 
         '<div class="card" style="background:var(--secondary);padding:10px 12px;">' +
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -1701,6 +2039,11 @@
         autoBtn.textContent = state.autoFollow ? '🔄 随组自动提醒:开' : '🔄 随组自动提醒:关';
         autoBtn.className = 'btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary');
       }
+      const bgBtn = document.getElementById('btn-vg-toggle-bgkeep');
+      if (bgBtn) {
+        bgBtn.textContent = state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关';
+        bgBtn.className = 'btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary');
+      }
     }
     const hdrBtn = document.getElementById('btn-vg-open-panel');
     if (hdrBtn) {
@@ -1714,6 +2057,11 @@
       if (mAuto) {
         mAuto.textContent = state.autoFollow ? '随组自动:开' : '随组自动:关';
         mAuto.className = 'btn btn-xs ' + (state.autoFollow ? 'btn-primary' : 'btn-secondary');
+      }
+      const mBg = document.getElementById('btn-vg-toggle-bgkeep-modal');
+      if (mBg) {
+        mBg.textContent = state.bgKeepAlive ? '🔒 息屏保活:开' : '🔒 息屏保活:关';
+        mBg.className = 'btn btn-xs ' + (state.bgKeepAlive ? 'btn-primary' : 'btn-secondary');
       }
       const cards = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-vg-seg-card]') : [];
       for (let i = 0; i < cards.length; i++) {
@@ -1804,9 +2152,38 @@
     }
     if (id === 'btn-vg-toggle-auto' || id === 'btn-vg-toggle-auto-modal') {
       state.autoFollow = !state.autoFollow;
+      if (state.autoFollow && state.bgKeepAlive) {
+        acquireVgWakeLock();
+        startBgAudioKeepalive();
+      } else if (!state.autoFollow && !state.playing) {
+        stopBgAudioKeepalive();
+        releaseVgWakeLock();
+      }
+      syncMediaSession();
       syncLiveDOM();
       if (ctx.showToast) {
         ctx.showToast(state.autoFollow ? '已开启随组自动语音提醒：完成组/休息结束自动播报下组与下个动作要点' : '已关闭随组自动语音提醒');
+      }
+      return true;
+    }
+    if (id === 'btn-vg-toggle-bgkeep' || id === 'btn-vg-toggle-bgkeep-modal') {
+      state.bgKeepAlive = !state.bgKeepAlive;
+      saveVgPrefs();
+      if (state.bgKeepAlive) {
+        if ((state.playing && !state.paused) || state.autoFollow) {
+          acquireVgWakeLock();
+          startBgAudioKeepalive();
+        }
+      } else {
+        stopBgAudioKeepalive();
+        releaseVgWakeLock();
+      }
+      syncMediaSession();
+      syncLiveDOM();
+      if (ctx.showToast) {
+        ctx.showToast(state.bgKeepAlive
+          ? '已开启息屏保活（常亮锁+静音音频+锁屏控播）；若系统强杀后台，请允许浏览器后台运行'
+          : '已关闭息屏保活');
       }
       return true;
     }
@@ -1872,6 +2249,13 @@
     getScientificGuide: getScientificGuide,
     resolvePlanContext: resolvePlanContext,
     buildExerciseSegments: buildExerciseSegments,
+    buildSilentWavDataUri: buildSilentWavDataUri,
+    acquireVgWakeLock: acquireVgWakeLock,
+    releaseVgWakeLock: releaseVgWakeLock,
+    startBgAudioKeepalive: startBgAudioKeepalive,
+    stopBgAudioKeepalive: stopBgAudioKeepalive,
+    syncMediaSession: syncMediaSession,
+    handleVisibilityChange: handleVisibilityChange,
     speakSegments: speakSegments,
     speakExerciseAtIndex: speakExerciseAtIndex,
     speakSingleExercise: speakSingleExercise,

@@ -546,7 +546,9 @@
           '</div>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="btn btn-xs btn-secondary" data-vg-speak-ex="' + focusExIdx + '">🎙️ 语音要点</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-vg-open-ex="' + focusExIdx + '">📖 科学精讲</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-form-coach="' + esc(item.exerciseId) + '">📷 AI纠错</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-swap-aw-ex="' + focusExIdx + '">🔄 换平替</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械备注</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + esc(item.exerciseId) + '">看动作要点</button>' +
           '</div>' +
