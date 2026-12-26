@@ -545,6 +545,7 @@
             (specTxt ? '<div class="fs-12 text-primary mt-1" style="overflow-wrap:anywhere;">🏷 器械备忘：' + esc(specTxt) + '</div>' : '') +
           '</div>' +
           '<div class="flex flex-wrap gap-1">' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-vg-speak-ex="' + focusExIdx + '">🎙️ 语音要点</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-form-coach="' + esc(item.exerciseId) + '">📷 AI纠错</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械备注</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + esc(item.exerciseId) + '">看动作要点</button>' +

@@ -275,10 +275,10 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
-      function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; }
+      function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; } function buildVgCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, getAllExercises: getAllExercises, getPlanWithOverrides: getPlanWithOverrides, getLocalDateStr: getLocalDateStr, getWeekdayIndex: getWeekdayIndex, openModal: openModal, closeModal: closeModal, showToast: showToast, renderApp: renderApp }; }
 
       let _chartsInst = null;
       function CH() {
@@ -3158,7 +3158,7 @@
             const doneMsg = (uiState.timer.modeLabel && uiState.timer.modeLabel.indexOf('拉伸') !== -1)
               ? '拉伸/热身计时结束！可换边或进入下一动作'
               : '休息结束！准备下一组动作';
-            showToast(doneMsg); if (WATCH.onRestTimerFinished) WATCH.onRestTimerFinished(buildWatchCtx());
+            showToast(doneMsg); if (WATCH.onRestTimerFinished) WATCH.onRestTimerFinished(buildWatchCtx()); if (VG.onRestTimerFinished) VG.onRestTimerFinished(buildVgCtx());
           }
           this.syncDOM();
         },
@@ -3449,7 +3449,7 @@
                 (isMobility
                   ? '<button type="button" class="btn btn-sm btn-secondary" data-start-mobility-timer="' + (ex.restSec || 30) + '" data-mobility-label="' + escapeHtml(ex.muscle === 'stretch' ? '拉伸保持倒计时' : '热身激活倒计时') + '">开始 ' + (ex.restSec || 30) + 's 计时（铃声+震动）</button>'
                   : '') +
-                (!isMobility ? '<button type="button" class="btn btn-sm btn-secondary" data-open-form-coach="' + ex.id + '">📷 AI动作纠错</button>' : '') +
+                (!isMobility ? '<button type="button" class="btn btn-sm btn-secondary" data-open-form-coach="' + ex.id + '">📷 AI动作纠错</button>' : '') + '<button type="button" class="btn btn-sm btn-secondary" data-vg-speak-id="' + ex.id + '">🎙️ 语音精讲</button>' +
                 '<button type="button" class="btn btn-sm btn-primary" data-add-ex-workout="' + ex.id + '">加入今日训练</button>' +
               '</div>' +
             '</div>' +
@@ -4029,7 +4029,7 @@
         const item = aw && aw.exercises[exIdx];
         const st = item && item.sets[sIdx];
         if (!item || !st) return;
-        if (V2.evaluateIntraSetAutoreg) { uiState.awAutoreg = uiState.awAutoreg || {}; const _ar = V2.evaluateIntraSetAutoreg(item, sIdx, EXERCISE_MAP[item.exerciseId], exIdx); if (_ar) uiState.awAutoreg[exIdx] = _ar; else delete uiState.awAutoreg[exIdx]; }
+        if (V2.evaluateIntraSetAutoreg) { uiState.awAutoreg = uiState.awAutoreg || {}; const _ar = V2.evaluateIntraSetAutoreg(item, sIdx, EXERCISE_MAP[item.exerciseId], exIdx); if (_ar) uiState.awAutoreg[exIdx] = _ar; else delete uiState.awAutoreg[exIdx]; } if (VG.onSetCompleted) VG.onSetCompleted(buildVgCtx(), aw, exIdx, sIdx);
         const ssLabels = FP.getSupersetLabels ? FP.getSupersetLabels(aw.exercises) : {};
         const myGroup = item.supersetGroup;
         if (myGroup && ssLabels[exIdx]) {
@@ -5035,7 +5035,7 @@
                   '</div>' +
                   '<div class="flex flex-wrap gap-2">' +
                     '<button type="button" class="btn btn-xs btn-secondary" data-toggle-plan-rest="' + previewPlan.id + ':' + selectedDayIdx + '">' + (dayObj.isRest ? '改设为训练日' : '改设为休息日') + '</button>' +
-                    (!dayObj.isRest ? ((V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>') : '') +
+                    (!dayObj.isRest ? ((V2.renderTimeBudgetBarHtml ? V2.renderTimeBudgetBarHtml(uiState.workoutTimeBudget) : '') + '<button type="button" class="btn btn-xs btn-secondary" data-vg-open-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">🎙️ 语音导览本天</button><button type="button" class="btn btn-xs btn-primary" data-start-plan-day="' + previewPlan.id + ':' + selectedDayIdx + '">加载到训练打卡</button>') : '') +
                   '</div>' +
                 '</div>' +
                 renderMobilityGuidePanel(dayObj) + (V2.renderPlanDayFlexToolsHtml ? V2.renderPlanDayFlexToolsHtml(previewPlan, selectedDayIdx, appState.planOverrides) : '') +
@@ -5507,7 +5507,7 @@
             '<div class="card">' +
               '<div class="card-header">' +
                 '<div><h3 class="card-title">开始一次新的训练记录</h3><p class="card-sub">支持力量训练按组打卡、组间倒计时，以及气排球/球类/跑步等独立有氧打卡</p></div>' +
-                '<div class="flex flex-wrap gap-1"><button type="button" class="btn btn-sm btn-secondary" id="btn-open-form-coach-wk" data-open-form-coach="barbell_back_squat">📷 AI动作纠错</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button></div>' +
+                '<div class="flex flex-wrap gap-1"><button type="button" class="btn btn-sm btn-secondary" id="btn-vg-open-today-plan">🎙️ 今日方案语音</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-form-coach-wk" data-open-form-coach="barbell_back_squat">📷 AI动作纠错</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button></div>' +
               '</div>' +
               '<div class="grid grid-3" style="gap:12px">' +
                 '<div class="card" style="background:var(--secondary);">' +
@@ -5581,14 +5581,14 @@
                   '<button type="button" class="btn btn-sm ' + (awIsFocus ? 'btn-primary' : 'btn-secondary') + '" id="btn-toggle-aw-focus">' + (awIsFocus ? '📊 表格模式' : '📱 专注大卡') + '</button>' +
                   '<button type="button" class="btn btn-sm ' + (uiState.wakeLockWanted ? 'btn-primary' : 'btn-secondary') + '" id="btn-toggle-wakelock">' + (uiState.wakeLockWanted ? '☀️ 屏幕常亮:开' : '🌙 屏幕常亮:关') + '</button>' +
                   '<button type="button" class="btn btn-sm btn-secondary" id="btn-recalc-aw-weights">⚖️ 按体重/评估重算重量</button>' +
-                  '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button>' +
+                  (VG.renderWorkoutHeaderBtnHtml ? VG.renderWorkoutHeaderBtnHtml(buildVgCtx()) : '') + '<button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button>' +
                   '<label class="flex items-center gap-1 fs-12" style="cursor:pointer;"><input id="chk-auto-timer" type="checkbox"' + (uiState.timer.autoStartOnSet ? ' checked' : '') + '/> 完成组自动计时</label>' +
                   '<button type="button" class="btn btn-sm btn-danger" id="btn-cancel-workout">放弃</button>' +
                   '<button type="button" class="btn btn-sm btn-primary" id="btn-finish-workout">完成并保存训练</button>' +
                 '</div>' +
               '</div>' +
               (WATCH.renderLiveWorkoutStrip ? WATCH.renderLiveWorkoutStrip(buildWatchCtx()) : '') +
-              (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') +
+              (VG.renderLiveGuideBarHtml ? VG.renderLiveGuideBarHtml(buildVgCtx()) : '') + (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') +
               '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
                 '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
                 '<div class="fold-panel-body space-y-3">' +
@@ -5754,7 +5754,7 @@
             '<div class="aw-sticky-bar" id="aw-sticky-bar">' +
               '<div class="fs-12 fw-600 tabular" id="aw-sticky-summary" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">有效组 ' + doneSetsCount + '/' + totalSetsAll + ' · 容量 ' + totalVol + 'kg · ' + elapsedMin + '分</div>' +
               '<div class="flex items-center gap-1" style="flex-shrink:0;">' +
-                '<button type="button" class="btn btn-xs btn-secondary" id="btn-aw-sticky-timer">⏱ 计时</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-aw-sticky-vg">🎙️ 指导</button><button type="button" class="btn btn-xs btn-secondary" id="btn-aw-sticky-timer">⏱ 计时</button>' +
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-aw-sticky-finish">✓ 完成训练</button>' +
               '</div>' +
             '</div>';
@@ -7759,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -8348,7 +8348,7 @@
         if (target.id === 'btn-cancel-workout') {
           const prevAw = appState.activeWorkout ? JSON.parse(JSON.stringify(appState.activeWorkout)) : null;
           const prevWatchBuf = WATCH.snapshotSessionBuffers ? WATCH.snapshotSessionBuffers() : null; if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
-          appState.activeWorkout = null; uiState.awAutoreg = {};
+          if (VG.onWorkoutEnded) VG.onWorkoutEnded(); appState.activeWorkout = null; uiState.awAutoreg = {};
           WakeLockManager.release(true);
           persistState();
           renderApp();
@@ -8703,7 +8703,7 @@
           uiState.lastFinishedWriteback = V2.diffWorkoutVsPlan ? V2.diffWorkoutVsPlan(aw, aw.sourcePlanId ? getPlanWithOverrides(aw.sourcePlanId) : null, EXERCISE_MAP) : null;
           uiState.awAutoreg = {};
           if (WATCH.resetSessionBuffers) WATCH.resetSessionBuffers();
-          appState.activeWorkout = null;
+          if (VG.onWorkoutEnded) VG.onWorkoutEnded(); appState.activeWorkout = null;
           uiState.timer.visible = false;
           WakeLockManager.release(true);
           RestTimer.pause();

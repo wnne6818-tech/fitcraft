@@ -108,6 +108,7 @@
     const canRecalc = ex.equipment !== 'bodyweight' && ex.equipment !== 'cardio_eq';
     const canBarbell = ex.equipment === 'barbell' || ex.equipment === 'machine' || ex.equipment === 'smith';
     const menuItems = [
+      '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-vg-open-ex="' + exIdx + '">📖 科学精讲与语音</button>',
       '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-open-ex-note="' + esc(item.exerciseId) + '">🏷 器械/座位备注</button>',
       '<button type="button" class="btn btn-xs btn-secondary aw-menu-btn" data-open-form-coach="' + esc(item.exerciseId) + '">📷 AI动作纠错</button>'
     ];
@@ -125,7 +126,8 @@
     menuItems.push('<button type="button" class="btn btn-xs btn-danger aw-menu-btn" data-del-aw-ex="' + exIdx + '">🗑 删除动作</button>');
 
     return (
-      '<div class="flex items-center gap-1" style="flex-shrink:0;">' +
+      '<div class="flex flex-wrap items-center gap-1" style="flex-shrink:0;max-width:100%;">' +
+        '<button type="button" class="btn btn-xs btn-secondary" data-vg-speak-ex="' + exIdx + '">🎙️ 要点</button>' +
         '<button type="button" class="btn btn-xs btn-secondary" data-swap-aw-ex="' + exIdx + '">🔄 换平替</button>' +
         '<details class="aw-ex-more-menu">' +
           '<summary class="btn btn-xs btn-secondary">··· 更多</summary>' +
