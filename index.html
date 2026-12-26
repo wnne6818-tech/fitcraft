@@ -12,7 +12,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d9488'/%3E%3Cpath d='M6 8v8M18 8v8M6 12h12' stroke='%23fff' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./styles.css?v=20261243" />
+  <link rel="stylesheet" href="./styles.css?v=20261244" />
 </head>
 <body>
   <header class="app-header">
@@ -34,6 +34,7 @@
         </div>
         <div class="header-actions">
           <button type="button" class="btn btn-sm btn-secondary" id="btn-install-pwa" title="安装到手机或桌面主屏幕">📱 安装App</button>
+          <button type="button" class="btn btn-sm btn-primary zt-hdr-btn" id="btn-cultivation-realm" title="遮天修行境界与修为典籍"><span id="header-realm-text">🐉 苦海</span></button>
           <button type="button" class="btn btn-sm btn-secondary" id="btn-watch-bridge" title="OPPO Watch X2 实时心率与手表联动">
             <span id="header-watch-dot" class="sync-dot"></span>
             <span id="header-watch-text" class="tabular">⌚ 手表</span>
@@ -46,7 +47,7 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3"/></svg>
             <span id="header-timer-text" class="tabular">计时器</span>
           </button>
-          <button type="button" class="btn btn-sm btn-secondary" id="btn-theme-toggle" title="切换 8 套工作台主题皮肤与智能联动">
+          <button type="button" class="btn btn-sm btn-secondary" id="btn-theme-toggle" title="切换 12 套工作台主题皮肤与智能联动">
             <span id="theme-toggle-label">☀️ 浅色</span>
           </button>
         </div>
@@ -181,6 +182,7 @@
         <button type="button" class="btn btn-sm btn-secondary" data-tab="body">📏 维度与备份</button>
       </div>
       <div class="mt-3 space-y-2">
+        <button type="button" class="btn btn-sm btn-secondary" style="width:100%;" id="btn-cultivation-drawer-open">🐉 遮天修行境界 · 肉身成圣典籍</button>
         <button type="button" class="btn btn-sm btn-secondary" style="width:100%;" id="btn-watch-drawer-open" data-open-watch-bridge="live">⌚ OPPO Watch X2 实时心率与手表联动</button>
         <button type="button" class="btn btn-sm btn-primary" style="width:100%;" id="btn-install-pwa-drawer">📱 添加到手机主屏幕 / 安装离线 App</button>
       </div>
@@ -189,20 +191,21 @@
 
   <div id="print-report-root" class="print-only-root"></div>
 
-  <script src="./data/exercises.js?v=20261243"></script>
-  <script src="./data/plans.js?v=20261243"></script>
-  <script src="./data/foods.js?v=20261243"></script>
-  <script src="./modules/insights.js?v=20261243"></script>
-  <script src="./modules/pro_features.js?v=20261243"></script>
-  <script src="./modules/cloud_sync.js?v=20261243"></script>
-  <script src="./modules/photo_ai.js?v=20261243"></script>
-  <script src="./modules/suite_upgrades.js?v=20261243"></script>
-  <script src="./modules/charts.js?v=20261243"></script>
-  <script src="./modules/first_principles.js?v=20261243"></script>
-  <script src="./modules/watch_bridge.js?v=20261243"></script>
-  <script src="./modules/training_diet_v2.js?v=20261243"></script>
-  <script src="./modules/form_coach.js?v=20261243"></script>
-  <script src="./modules/themes.js?v=20261243"></script>
-  <script src="./app.js?v=20261243"></script>
+  <script src="./data/exercises.js?v=20261244"></script>
+  <script src="./data/plans.js?v=20261244"></script>
+  <script src="./data/foods.js?v=20261244"></script>
+  <script src="./modules/insights.js?v=20261244"></script>
+  <script src="./modules/pro_features.js?v=20261244"></script>
+  <script src="./modules/cloud_sync.js?v=20261244"></script>
+  <script src="./modules/photo_ai.js?v=20261244"></script>
+  <script src="./modules/suite_upgrades.js?v=20261244"></script>
+  <script src="./modules/charts.js?v=20261244"></script>
+  <script src="./modules/first_principles.js?v=20261244"></script>
+  <script src="./modules/watch_bridge.js?v=20261244"></script>
+  <script src="./modules/training_diet_v2.js?v=20261244"></script>
+  <script src="./modules/form_coach.js?v=20261244"></script>
+  <script src="./modules/themes.js?v=20261244"></script>
+  <script src="./modules/cultivation.js?v=20261244"></script>
+  <script src="./app.js?v=20261244"></script>
 </body>
 </html>

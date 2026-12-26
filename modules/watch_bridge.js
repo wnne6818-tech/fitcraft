@@ -2690,13 +2690,15 @@
         note: '从 OPPO 健康 ' + pr.format + ' 文件导入' + (pr.distanceKm > 0 ? (' · ' + pr.distanceKm + 'km') : '')
       };
       appState.workouts = appState.workouts || [];
+      const cBefore = (global.FitCraftCultivation && global.FitCraftCultivation.computeSummary) ? global.FitCraftCultivation.computeSummary(appState) : null;
       appState.workouts.push(newW);
+      const cSuffix = (global.FitCraftCultivation && global.FitCraftCultivation.formatImportToastSuffix) ? global.FitCraftCultivation.formatImportToastSuffix(cBefore, appState, newW.id) : '';
       rt.pendingFileRecord = null;
       rt.fileError = '';
       if (ctx.persistState) ctx.persistState();
       if (ctx.closeModal) ctx.closeModal();
       if (ctx.renderApp) ctx.renderApp();
-      if (ctx.showToast) ctx.showToast('⌚ 已导入「' + pr.sport + '」（' + pr.durationMin + '分钟 · -' + kcal + ' kcal）');
+      if (ctx.showToast) ctx.showToast('⌚ 已导入「' + pr.sport + '」（' + pr.durationMin + '分钟 · -' + kcal + ' kcal）' + cSuffix);
       return true;
     }
     return false;

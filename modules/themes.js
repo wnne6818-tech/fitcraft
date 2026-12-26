@@ -1,6 +1,7 @@
-/* FitCraft Module: 8-Skin Theme Engine & Smart Modes (v20261243)
-   - 8 skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
-   - Smart modes: Day/Night auto-switch, Workout-Day fire theme, CloudSync cross-device sync toggle, PWA theme-color sync
+/* FitCraft Module: 12-Skin Theme Engine & Smart Modes (v20261244)
+   - 8 classic/modern skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
+   - 4 Zhetian cultivation skins: Nine Dragons Bronze, Lotus Ink Wash, Astral Starway, Ancient Saint Body
+   - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, CloudSync cross-device sync toggle, PWA theme-color sync
 */
 (function (global) {
   'use strict';
@@ -101,13 +102,65 @@
       swatches: ['#eef3fb', '#ffffff', '#2563eb', '#06b6d4', '#f97316'],
       previewBg: 'linear-gradient(135deg,#eef3fb,#dbeafe)',
       previewAccent: 'linear-gradient(135deg,#2563eb,#06b6d4)'
+    },
+    {
+      id: 'zt_bronze',
+      group: 'zhetian',
+      name: '九龙青铜',
+      shortLabel: '🐉 青铜',
+      en: 'Nine Dragons Bronze',
+      tag: '遮天 · 荒古玄金',
+      isDark: true,
+      themeColor: '#0a0d0d',
+      swatches: ['#0a0d0d', '#111716', '#e5b954', '#1c6b60', '#dc2626'],
+      previewBg: 'linear-gradient(135deg,#0a0d0d,#142523)',
+      previewAccent: 'linear-gradient(135deg,#f3d27a,#b88424)'
+    },
+    {
+      id: 'zt_lotus',
+      group: 'zhetian',
+      name: '苦海青莲',
+      shortLabel: '🪷 青莲',
+      en: 'Lotus Ink Wash',
+      tag: '遮天 · 水墨宣纸',
+      isDark: false,
+      themeColor: '#1e6b63',
+      swatches: ['#f4efe3', '#fcfaf3', '#1e6b63', '#b8860b', '#b91c1c'],
+      previewBg: 'linear-gradient(135deg,#f4efe3,#e5dcc6)',
+      previewAccent: 'linear-gradient(135deg,#1e6b63,#b8860b)'
+    },
+    {
+      id: 'zt_starway',
+      group: 'zhetian',
+      name: '星空古路',
+      shortLabel: '🌌 星空',
+      en: 'Astral Starway',
+      tag: '遮天 · 紫微帝星',
+      isDark: true,
+      themeColor: '#090714',
+      swatches: ['#090714', '#120e22', '#9333ea', '#f5d076', '#e879f9'],
+      previewBg: 'linear-gradient(135deg,#090714,#221445)',
+      previewAccent: 'linear-gradient(135deg,#9333ea,#d97706)'
+    },
+    {
+      id: 'zt_saint',
+      group: 'zhetian',
+      name: '荒古圣体',
+      shortLabel: '⚡ 圣体',
+      en: 'Ancient Saint Body',
+      tag: '遮天 · 金色气血',
+      isDark: true,
+      themeColor: '#0d0908',
+      swatches: ['#0d0908', '#17110e', '#f59e0b', '#b91c1c', '#fcd34d'],
+      previewBg: 'linear-gradient(135deg,#0d0908,#2a160c)',
+      previewAccent: 'linear-gradient(135deg,#f59e0b,#b91c1c)'
     }
   ];
 
   const THEME_MAP = Object.create(null);
   THEMES.forEach(function (t) { THEME_MAP[t.id] = t; });
 
-  const FIRE_THEME_IDS = ['ember', 'cyber', 'tactical', 'obsidian_gold', 'aurora', 'dark'];
+  const FIRE_THEME_IDS = ['ember', 'zt_saint', 'zt_bronze', 'zt_starway', 'cyber', 'tactical', 'obsidian_gold', 'aurora', 'dark'];
   const DAY_HOURS = [5, 6, 7, 8, 9, 10, 11];
   const NIGHT_HOURS = [16, 17, 18, 19, 20, 21, 22, 23];
 
@@ -233,6 +286,33 @@
     return res;
   }
 
+  function applyManualSkin(skinId, ctx) {
+    if (!ctx || !ctx.appState) return null;
+    const picked = normalizeThemeId(skinId, 'light');
+    const before = resolveEffectiveTheme(ctx);
+    const prefs = before.prefs;
+    ctx.appState.theme = picked;
+    prefs.updatedAt = Date.now();
+    let pausedAuto = false;
+    if (prefs.autoDayNight) {
+      prefs.autoDayNight = false;
+      pausedAuto = true;
+    }
+    if (prefs.workoutFireEnabled && (before.hasActiveWorkout || before.isTodayTraining)) {
+      prefs.workoutFireEnabled = false;
+      pausedAuto = true;
+    }
+    const res = applyTheme(ctx);
+    if (typeof ctx.persistState === 'function') ctx.persistState();
+    if (typeof ctx.showToast === 'function') {
+      const name = THEME_MAP[picked].name;
+      ctx.showToast(pausedAuto
+        ? ('已切换至「' + name + '」（已暂关自动换肤，可在主题设置中重新开启）')
+        : ('已切换主题：' + name));
+    }
+    return res;
+  }
+
   function isDarkActive(ctx, nowDate) {
     return Boolean(resolveEffectiveTheme(ctx, nowDate).theme.isDark);
   }
@@ -252,17 +332,9 @@
     }).join('');
   }
 
-  function renderThemeModalBody(ctx) {
-    const res = resolveEffectiveTheme(ctx);
-    const prefs = res.prefs;
-    const allIds = THEMES.map(function (t) { return t.id; });
-    const quickDarkLabel = res.theme.isDark ? '切回经典浅色' : '切回经典深色';
-    const dayHint = (res.hasActiveWorkout || res.isTodayTraining)
-      ? ('今日判定：' + (res.hasActiveWorkout ? '训练打卡中' : '训练日') + '（开启即刻生效）')
-      : '今日判定：休息日（开始训练打卡时自动切换）';
-
-    const cardsHtml = THEMES.map(function (t) {
-      const isActive = res.id === t.id;
+  function renderSkinCardsHtml(list, activeId) {
+    return list.map(function (t) {
+      const isActive = activeId === t.id;
       const dots = t.swatches.slice(0, 4).map(function (hex) {
         return '<span class="theme-skin-dot" style="background:' + esc(hex) + ';"></span>';
       }).join('');
@@ -282,6 +354,18 @@
         '</button>'
       );
     }).join('');
+  }
+
+  function renderThemeModalBody(ctx) {
+    const res = resolveEffectiveTheme(ctx);
+    const prefs = res.prefs;
+    const allIds = THEMES.map(function (t) { return t.id; });
+    const classicThemes = THEMES.filter(function (t) { return t.group !== 'zhetian'; });
+    const zhetianThemes = THEMES.filter(function (t) { return t.group === 'zhetian'; });
+    const quickDarkLabel = res.theme.isDark ? '切回经典浅色' : '切回经典深色';
+    const dayHint = (res.hasActiveWorkout || res.isTodayTraining)
+      ? ('今日判定：' + (res.hasActiveWorkout ? '训练打卡中' : '训练日') + '（开启即刻生效）')
+      : '今日判定：休息日（开始训练打卡时自动切换）';
 
     return (
       '<div id="theme-picker-root" class="space-y-3">' +
@@ -299,8 +383,23 @@
           '</div>' +
         '</div>' +
 
-        '<div class="theme-skin-grid" role="group" aria-label="选择工作台皮肤">' +
-          cardsHtml +
+        '<div class="space-y-2">' +
+          '<div class="theme-group-header">' +
+            '<span class="fs-12 fw-700">✨ 经典与现代主题（8 套）</span>' +
+          '</div>' +
+          '<div class="theme-skin-grid" role="group" aria-label="选择经典与现代皮肤">' +
+            renderSkinCardsHtml(classicThemes, res.id) +
+          '</div>' +
+        '</div>' +
+
+        '<div class="space-y-2">' +
+          '<div class="theme-group-header">' +
+            '<span class="fs-12 fw-700">🐉 《遮天》修行国风专题（4 套）</span>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-theme-preset-zhetian">☀️🌙 一键设「青莲昼 / 青铜夜 / 圣体练」</button>' +
+          '</div>' +
+          '<div class="theme-skin-grid" role="group" aria-label="选择遮天国风皮肤">' +
+            renderSkinCardsHtml(zhetianThemes, res.id) +
+          '</div>' +
         '</div>' +
 
         '<div class="card theme-smart-card">' +
@@ -385,8 +484,8 @@
   function openThemeModal(ctx) {
     if (!ctx || typeof ctx.openModal !== 'function') return false;
     ctx.openModal(
-      '🎨 主题皮肤与智能联动（8 套）',
-      '精选 6 套酷炫新皮肤 + 保留原版经典浅色/深色，即时预览无刷新切换',
+      '🎨 主题皮肤与智能联动（12 套）',
+      '8 套经典/现代皮肤 + 4 套《遮天》国风皮肤，即时预览无刷新切换',
       renderThemeModalBody(ctx)
     );
     return true;
@@ -398,35 +497,32 @@
     const hasPick = typeof target.hasAttribute === 'function' && target.hasAttribute('data-pick-theme');
 
     if (hasPick) {
-      const picked = normalizeThemeId(target.getAttribute('data-pick-theme'), 'light');
+      applyManualSkin(target.getAttribute('data-pick-theme'), ctx);
+      refreshModalBody(ctx);
+      return true;
+    }
+
+    if (id === 'btn-theme-preset-zhetian') {
       const prefs = ensureThemeState(ctx.appState);
-      const before = resolveEffectiveTheme(ctx);
-      ctx.appState.theme = picked;
+      prefs.autoDayNight = true;
+      prefs.dayTheme = 'zt_lotus';
+      prefs.nightTheme = 'zt_bronze';
+      prefs.workoutFireEnabled = true;
+      prefs.workoutFireTheme = 'zt_saint';
+      ctx.appState.theme = 'zt_bronze';
       prefs.updatedAt = Date.now();
-      let pausedAuto = false;
-      if (prefs.autoDayNight) {
-        prefs.autoDayNight = false;
-        pausedAuto = true;
-      }
-      if (prefs.workoutFireEnabled && (before.hasActiveWorkout || before.isTodayTraining)) {
-        prefs.workoutFireEnabled = false;
-        pausedAuto = true;
-      }
       applyTheme(ctx);
       if (typeof ctx.persistState === 'function') ctx.persistState();
       refreshModalBody(ctx);
       if (typeof ctx.showToast === 'function') {
-        const name = THEME_MAP[picked].name;
-        ctx.showToast(pausedAuto
-          ? ('已切换至「' + name + '」（已暂关自动换肤，可在下方重新开启）')
-          : ('已切换主题：' + name));
+        ctx.showToast('已启用《遮天》智能换肤：白天苦海青莲 / 夜晚九龙青铜 / 训练日荒古圣体');
       }
       return true;
     }
 
     if (id === 'btn-theme-quick-dark') {
-      const prefs = ensureThemeState(ctx.appState);
       const cur = resolveEffectiveTheme(ctx);
+      const prefs = cur.prefs;
       const nextId = cur.theme.isDark ? 'light' : 'dark';
       ctx.appState.theme = nextId;
       prefs.autoDayNight = false;
@@ -502,14 +598,16 @@
   }
 
   global.FitCraftThemes = {
-    VERSION: 'v20261243',
+    VERSION: 'v20261244',
     THEMES: THEMES,
     THEME_MAP: THEME_MAP,
+    FIRE_THEME_IDS: FIRE_THEME_IDS,
     DEFAULT_PREFS: DEFAULT_PREFS,
     normalizeThemeId: normalizeThemeId,
     ensureThemeState: ensureThemeState,
     resolveEffectiveTheme: resolveEffectiveTheme,
     applyTheme: applyTheme,
+    applyManualSkin: applyManualSkin,
     isDarkActive: isDarkActive,
     renderThemeModalBody: renderThemeModalBody,
     openThemeModal: openThemeModal,

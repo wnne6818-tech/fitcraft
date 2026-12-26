@@ -275,7 +275,7 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; }
@@ -289,7 +289,7 @@
       }
       (function () {
         const _ens = SUITE.ensureSuiteState;
-        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); if (THEMES.ensureThemeState) THEMES.ensureThemeState(st); };
+        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); if (THEMES.ensureThemeState) THEMES.ensureThemeState(st); if (CULT.ensureCultivationState) CULT.ensureCultivationState(st); };
       })();
 
       // =========================================================
@@ -4519,6 +4519,7 @@
 
         return (
           '<div class="space-y-4">' +
+            (CULT.renderDashboardBannerHtml ? CULT.renderDashboardBannerHtml(appState) : '') +
             fpDashboardFocusHtml(today, targets, dayNutr, todayPlanDay, todayWorkouts, readinessInfo, sleepRec) +
             // 4 KPI Cards
             '<div class="grid grid-4">' +
@@ -7109,6 +7110,7 @@
         const plan = getPlanWithOverrides(appState.activePlanId);
         document.getElementById('header-goal-summary').textContent =
           goalObj.label.split(' ')[0] + ' · 每日目标 ' + targets.targetCalories + ' kcal（蛋白 ' + targets.proteinG + 'g）· ' + plan.name.split('·')[0].trim();
+        if (CULT.syncHeaderDOM) CULT.syncHeaderDOM(appState);
       }
 
       function updateTopNotices() {
@@ -7138,6 +7140,7 @@
       function buildThemeCtx() {
         return { appState: appState, getLocalDateStr: getLocalDateStr, isDayTrainedInPlan: isDayTrainedInPlan, openModal: openModal, closeModal: closeModal, persistState: persistState, showToast: showToast };
       }
+      function buildCultCtx() { return { appState: appState, uiState: uiState, openModal: openModal, closeModal: closeModal, persistState: persistState, renderApp: renderApp, showToast: showToast, applyTheme: applyTheme, buildThemeCtx: buildThemeCtx, THEMES: THEMES }; }
       function applyTheme() {
         if (THEMES.applyTheme) return THEMES.applyTheme(buildThemeCtx());
         const isDark = appState.theme === 'dark'; document.documentElement.removeAttribute('data-skin');
@@ -7756,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -8303,8 +8306,9 @@
             return;
           }
 
+          const _cBefore = CULT.computeSummary ? CULT.computeSummary(appState) : null, _cId = 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
           appState.workouts.push({
-            id: 'c_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+            id: _cId,
             type: 'cardio',
             date: dateStr,
             title: meta.name + ' · 有氧打卡',
@@ -8328,6 +8332,7 @@
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">强度 · MET</div><div class="fs-16 fw-700 tabular">' + escapeHtml(cardioItem.intensityLabel.split(' ')[0]) + ' · ' + cardioItem.met + '</div></div>' +
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">-' + cardioItem.kcal + ' kcal</div></div>' +
               '</div>' +
+              (CULT.renderWorkoutAwardCardHtml ? CULT.renderWorkoutAwardCardHtml(_cBefore, appState, _cId) : '') +
               ((cardioItem.distanceKm || cardioItem.avgHr || noteStr)
                 ? '<div class="fs-12 text-muted">' +
                     (cardioItem.distanceKm ? ('距离：' + cardioItem.distanceKm + ' km　') : '') +
@@ -8682,6 +8687,7 @@
             }
           });
 
+          const _sBefore = CULT.computeSummary ? CULT.computeSummary(appState) : null;
           appState.workouts.push({
             id: aw.id,
             type: doneSets > 0 ? 'strength' : 'cardio',
@@ -8712,6 +8718,7 @@
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">总训练容量</div><div class="fs-20 fw-700 tabular">' + totalVol + ' kg</div></div>' +
                 '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted">估算消耗</div><div class="fs-20 fw-700 tabular text-primary">' + totalKcal + ' kcal</div></div>' +
               '</div>' +
+              (CULT.renderWorkoutAwardCardHtml ? CULT.renderWorkoutAwardCardHtml(_sBefore, appState, aw.id) : '') +
               (WATCH.renderFinishModalHrCard ? WATCH.renderFinishModalHrCard(hrSum) : '') +
               (V2.renderFinishWritebackCardHtml ? V2.renderFinishWritebackCardHtml(uiState.lastFinishedWriteback) : '') +
               (cardioList.length

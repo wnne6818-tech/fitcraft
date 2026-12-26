@@ -983,7 +983,8 @@ body.modal-open { overflow: hidden; }
 }
 @media (max-width: 768px) {
   .nav-tabs,
-  #btn-install-pwa {
+  #btn-install-pwa,
+  .zt-hdr-btn {
     display: none !important;
   }
   .mobile-only-pill {
@@ -2824,5 +2825,524 @@ html[data-skin="aero_light"] .mobile-nav-btn.active { color: #2563eb; }
   padding: 4px 6px;
   font-size: 12px;
 }
+
+/* ==================================================================
+   4 《遮天》 Cultivation Skins & Realm Lore UI (v20261244)
+   ================================================================== */
+:root {
+  --zt-seal-bg: linear-gradient(135deg, #b91c1c, #7f1d1d);
+  --zt-seal-fg: #fef2d6;
+  --zt-seal-border: rgba(217, 119, 6, 0.55);
+}
+
+.theme-group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* 7. Nine Dragons Bronze (九龙青铜) */
+html[data-skin="zt_bronze"] {
+  color-scheme: dark;
+  --background: #0a0d0d;
+  --content: #101615;
+  --card: #111716;
+  --sidebar: #0d1211;
+  --card-border: rgba(212, 175, 55, 0.28);
+  --border: rgba(212, 175, 55, 0.42);
+  --foreground: #f6eed9;
+  --muted-foreground: #b2ab96;
+  --placeholder: #736d5d;
+  --code-foreground: #f3e5bc;
+  --primary: #e5b954;
+  --primary-foreground: #161005;
+  --secondary: #142523;
+  --secondary-foreground: #e5dfd0;
+  --accent: rgba(229, 185, 84, 0.14);
+  --link: #f3d27a;
+  --success: #34d399;
+  --warning: #f59e0b;
+  --error: #ef4444;
+  --chart-1: #e5b954;
+  --chart-2: #2dd4bf;
+  --chart-3: #dc2626;
+  --chart-4: #38bdf8;
+  --chart-5: #34d399;
+  --chart-6: #94a3b8;
+  --zt-seal-bg: linear-gradient(135deg, #b91c1c, #7f1d1d);
+  --zt-seal-fg: #fef2d6;
+  --zt-seal-border: rgba(243, 210, 122, 0.65);
+}
+html[data-skin="zt_bronze"] body {
+  background-color: #0a0d0d;
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgba(218, 175, 64, 0.15), transparent 48%),
+    radial-gradient(circle at 86% 24%, rgba(20, 104, 92, 0.20), transparent 42%),
+    radial-gradient(rgba(212, 175, 55, 0.06) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px;
+}
+html[data-skin="zt_bronze"] .brand-title,
+html[data-skin="zt_bronze"] .card-title,
+html[data-skin="zt_bronze"] .zt-serif {
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+html[data-skin="zt_bronze"] .app-header {
+  background: rgba(11, 15, 14, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(212, 175, 55, 0.34);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.48);
+}
+html[data-skin="zt_bronze"] .brand-icon {
+  background: linear-gradient(135deg, #f3d27a, #b88424);
+  color: #161005;
+  box-shadow: 0 4px 16px rgba(229, 185, 84, 0.34);
+}
+html[data-skin="zt_bronze"] .card {
+  background: linear-gradient(180deg, #131a19 0%, #0f1413 100%);
+  border-color: rgba(212, 175, 55, 0.28);
+  box-shadow: inset 0 1px 0 rgba(243, 210, 122, 0.18), 0 10px 26px rgba(0, 0, 0, 0.44);
+}
+html[data-skin="zt_bronze"] .btn-primary,
+html[data-skin="zt_bronze"] .pill.active {
+  background: linear-gradient(135deg, #f3d27a, #b88424);
+  border-color: rgba(243, 210, 122, 0.58);
+  color: #161005;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(229, 185, 84, 0.26);
+}
+html[data-skin="zt_bronze"] .nav-tab.active {
+  color: #f3d27a;
+  border-bottom-color: #e5b954;
+}
+html[data-skin="zt_bronze"] .badge-primary {
+  background: rgba(229, 185, 84, 0.14);
+  color: #f3d27a;
+  border-color: rgba(212, 175, 55, 0.34);
+}
+html[data-skin="zt_bronze"] .progress-fill { background: linear-gradient(90deg, #1c6b60, #e5b954); }
+html[data-skin="zt_bronze"] .mobile-bottom-nav {
+  background: rgba(11, 15, 14, 0.95);
+  backdrop-filter: blur(12px);
+  border-top-color: rgba(212, 175, 55, 0.28);
+}
+html[data-skin="zt_bronze"] .mobile-nav-btn.active { color: #f3d27a; }
+html[data-skin="zt_bronze"] .modal-panel,
+html[data-skin="zt_bronze"] .mobile-more-sheet,
+html[data-skin="zt_bronze"] .rest-timer-bar,
+html[data-skin="zt_bronze"] .aw-ex-more-popover,
+html[data-skin="zt_bronze"] .aw-sticky-bar {
+  background: #0f1514;
+  border-color: rgba(212, 175, 55, 0.38);
+}
+
+/* 8. Lotus Ink Wash (苦海青莲) */
+html[data-skin="zt_lotus"] {
+  color-scheme: light;
+  --background: #f4efe3;
+  --content: #faf6ec;
+  --card: #fcfaf3;
+  --sidebar: #ece5d5;
+  --card-border: #d8ceb8;
+  --border: #c5b89d;
+  --foreground: #1d2320;
+  --muted-foreground: #5c635d;
+  --placeholder: #8c8575;
+  --code-foreground: #1d2320;
+  --primary: #1e6b63;
+  --primary-foreground: #fffdf7;
+  --secondary: #ede6d6;
+  --secondary-foreground: #1f2d2a;
+  --accent: rgba(30, 107, 99, 0.11);
+  --link: #155e57;
+  --success: #15803d;
+  --warning: #b45309;
+  --error: #b91c1c;
+  --chart-1: #1e6b63;
+  --chart-2: #b8860b;
+  --chart-3: #b91c1c;
+  --chart-4: #0284c7;
+  --chart-5: #15803d;
+  --chart-6: #6b7280;
+  --zt-seal-bg: linear-gradient(135deg, #b91c1c, #991b1b);
+  --zt-seal-fg: #fffaf0;
+  --zt-seal-border: rgba(184, 134, 36, 0.48);
+}
+html[data-skin="zt_lotus"] body {
+  background-color: #f4efe3;
+  background-image:
+    radial-gradient(ellipse at 14% 0%, rgba(30, 107, 99, 0.11), transparent 40%),
+    radial-gradient(ellipse at 86% 6%, rgba(184, 134, 36, 0.09), transparent 36%);
+}
+html[data-skin="zt_lotus"] .brand-title,
+html[data-skin="zt_lotus"] .card-title,
+html[data-skin="zt_lotus"] .zt-serif {
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+html[data-skin="zt_lotus"] .app-header {
+  background: rgba(252, 249, 241, 0.90);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid #d5c9b0;
+  box-shadow: 0 4px 16px rgba(60, 48, 26, 0.06);
+}
+html[data-skin="zt_lotus"] .brand-icon {
+  background: linear-gradient(135deg, #1e6b63, #134e4a);
+  color: #fffdf7;
+  box-shadow: 0 4px 12px rgba(30, 107, 99, 0.28);
+}
+html[data-skin="zt_lotus"] .card {
+  background: #fcfaf3;
+  border-color: #d8ceb8;
+  box-shadow: 0 1px 2px rgba(60, 48, 26, 0.04), 0 8px 20px rgba(60, 48, 26, 0.06);
+}
+html[data-skin="zt_lotus"] .btn-primary,
+html[data-skin="zt_lotus"] .pill.active {
+  background: linear-gradient(135deg, #1e6b63, #134e4a);
+  border-color: #134e4a;
+  color: #fffdf7;
+  box-shadow: 0 4px 12px rgba(30, 107, 99, 0.22);
+}
+html[data-skin="zt_lotus"] .nav-tab.active {
+  color: #155e57;
+  border-bottom-color: #1e6b63;
+}
+html[data-skin="zt_lotus"] .badge-primary {
+  background: rgba(30, 107, 99, 0.11);
+  color: #155e57;
+  border-color: rgba(30, 107, 99, 0.24);
+}
+html[data-skin="zt_lotus"] .progress-fill { background: linear-gradient(90deg, #1e6b63, #b8860b); }
+html[data-skin="zt_lotus"] .mobile-bottom-nav {
+  background: rgba(252, 249, 241, 0.95);
+  backdrop-filter: blur(12px);
+  border-top-color: #d5c9b0;
+}
+html[data-skin="zt_lotus"] .mobile-nav-btn.active { color: #155e57; }
+html[data-skin="zt_lotus"] .modal-panel,
+html[data-skin="zt_lotus"] .mobile-more-sheet,
+html[data-skin="zt_lotus"] .rest-timer-bar,
+html[data-skin="zt_lotus"] .aw-ex-more-popover,
+html[data-skin="zt_lotus"] .aw-sticky-bar {
+  background: #fcfaf3;
+  border-color: #c9bc9f;
+}
+
+/* 9. Astral Starway (星空古路) */
+html[data-skin="zt_starway"] {
+  color-scheme: dark;
+  --background: #090714;
+  --content: #110d20;
+  --card: rgba(18, 14, 34, 0.86);
+  --sidebar: #0d0a1b;
+  --card-border: rgba(192, 132, 252, 0.28);
+  --border: rgba(192, 132, 252, 0.42);
+  --foreground: #f6f0ff;
+  --muted-foreground: #b8a8da;
+  --placeholder: #7a6a9e;
+  --code-foreground: #ede9fe;
+  --primary: #c084fc;
+  --primary-foreground: #140824;
+  --secondary: rgba(36, 26, 62, 0.84);
+  --secondary-foreground: #f3e8ff;
+  --accent: rgba(168, 85, 247, 0.18);
+  --link: #f5d076;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f472b6;
+  --chart-1: #c084fc;
+  --chart-2: #f5d076;
+  --chart-3: #e879f9;
+  --chart-4: #38bdf8;
+  --chart-5: #34d399;
+  --chart-6: #9ca3af;
+  --zt-seal-bg: linear-gradient(135deg, #9333ea, #6b21a8);
+  --zt-seal-fg: #fef3c7;
+  --zt-seal-border: rgba(245, 208, 118, 0.62);
+}
+html[data-skin="zt_starway"] body {
+  background-color: #090714;
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(147, 51, 234, 0.24), transparent 38%),
+    radial-gradient(circle at 88% 10%, rgba(217, 119, 6, 0.16), transparent 36%),
+    radial-gradient(rgba(245, 208, 118, 0.14) 1px, transparent 1px);
+  background-size: auto, auto, 26px 26px;
+}
+html[data-skin="zt_starway"] .brand-title,
+html[data-skin="zt_starway"] .card-title,
+html[data-skin="zt_starway"] .zt-serif {
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+html[data-skin="zt_starway"] .app-header {
+  background: rgba(12, 9, 24, 0.88);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(192, 132, 252, 0.34);
+  box-shadow: 0 4px 22px rgba(147, 51, 234, 0.14);
+}
+html[data-skin="zt_starway"] .brand-icon {
+  background: linear-gradient(135deg, #9333ea, #d97706);
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.42);
+}
+html[data-skin="zt_starway"] .card {
+  background: rgba(18, 14, 34, 0.86);
+  backdrop-filter: blur(12px);
+  border-color: rgba(192, 132, 252, 0.28);
+  box-shadow: inset 0 1px 0 rgba(245, 208, 118, 0.16), 0 10px 28px rgba(0, 0, 0, 0.46);
+}
+html[data-skin="zt_starway"] .btn-primary,
+html[data-skin="zt_starway"] .pill.active {
+  background: linear-gradient(135deg, #9333ea, #d97706);
+  border-color: rgba(245, 208, 118, 0.48);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(168, 85, 247, 0.34);
+}
+html[data-skin="zt_starway"] .nav-tab.active {
+  color: #f5d076;
+  border-bottom-color: #c084fc;
+}
+html[data-skin="zt_starway"] .badge-primary {
+  background: rgba(168, 85, 247, 0.18);
+  color: #f5d076;
+  border-color: rgba(192, 132, 252, 0.34);
+}
+html[data-skin="zt_starway"] .progress-fill { background: linear-gradient(90deg, #9333ea, #e879f9, #f5d076); }
+html[data-skin="zt_starway"] .mobile-bottom-nav {
+  background: rgba(12, 9, 24, 0.94);
+  backdrop-filter: blur(14px);
+  border-top-color: rgba(192, 132, 252, 0.28);
+}
+html[data-skin="zt_starway"] .mobile-nav-btn.active { color: #f5d076; }
+html[data-skin="zt_starway"] .modal-panel,
+html[data-skin="zt_starway"] .mobile-more-sheet,
+html[data-skin="zt_starway"] .rest-timer-bar,
+html[data-skin="zt_starway"] .aw-ex-more-popover,
+html[data-skin="zt_starway"] .aw-sticky-bar {
+  background: #120d24;
+  border-color: rgba(192, 132, 252, 0.38);
+}
+
+/* 10. Ancient Saint Body (荒古圣体) */
+html[data-skin="zt_saint"] {
+  color-scheme: dark;
+  --background: #0d0908;
+  --content: #15100d;
+  --card: #17110e;
+  --sidebar: #110c0a;
+  --card-border: rgba(245, 179, 66, 0.30);
+  --border: rgba(245, 179, 66, 0.44);
+  --foreground: #fff8e8;
+  --muted-foreground: #ccba9f;
+  --placeholder: #8a755e;
+  --code-foreground: #fef3c7;
+  --primary: #f59e0b;
+  --primary-foreground: #1a0f02;
+  --secondary: #261914;
+  --secondary-foreground: #fde68a;
+  --accent: rgba(245, 158, 11, 0.16);
+  --link: #fbbf24;
+  --success: #22c55e;
+  --warning: #fbbf24;
+  --error: #ef4444;
+  --chart-1: #f59e0b;
+  --chart-2: #b91c1c;
+  --chart-3: #fcd34d;
+  --chart-4: #fb7185;
+  --chart-5: #22c55e;
+  --chart-6: #a89680;
+  --zt-seal-bg: linear-gradient(135deg, #f59e0b, #b91c1c);
+  --zt-seal-fg: #fffbeb;
+  --zt-seal-border: rgba(252, 211, 77, 0.72);
+}
+html[data-skin="zt_saint"] body {
+  background-color: #0d0908;
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgba(245, 158, 11, 0.22), transparent 48%),
+    radial-gradient(circle at 90% 18%, rgba(185, 28, 28, 0.18), transparent 36%);
+}
+html[data-skin="zt_saint"] .brand-title,
+html[data-skin="zt_saint"] .card-title,
+html[data-skin="zt_saint"] .zt-serif {
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+html[data-skin="zt_saint"] .app-header {
+  background: rgba(15, 10, 8, 0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(245, 179, 66, 0.36);
+  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.12);
+}
+html[data-skin="zt_saint"] .brand-icon {
+  background: linear-gradient(135deg, #f59e0b, #b91c1c);
+  color: #ffffff;
+  box-shadow: 0 4px 18px rgba(245, 158, 11, 0.38);
+}
+html[data-skin="zt_saint"] .card {
+  background: linear-gradient(180deg, #1b1410 0%, #140f0c 100%);
+  border-color: rgba(245, 179, 66, 0.30);
+  box-shadow: inset 0 1px 0 rgba(252, 211, 77, 0.22), 0 10px 28px rgba(0, 0, 0, 0.48);
+}
+html[data-skin="zt_saint"] .btn-primary,
+html[data-skin="zt_saint"] .pill.active {
+  background: linear-gradient(135deg, #f59e0b, #b91c1c);
+  border-color: rgba(252, 211, 77, 0.55);
+  color: #ffffff;
+  font-weight: 700;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.30);
+}
+html[data-skin="zt_saint"] .nav-tab.active {
+  color: #fbbf24;
+  border-bottom-color: #f59e0b;
+}
+html[data-skin="zt_saint"] .badge-primary {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 179, 66, 0.38);
+}
+html[data-skin="zt_saint"] .progress-fill { background: linear-gradient(90deg, #b91c1c, #f59e0b, #fcd34d); }
+html[data-skin="zt_saint"] .mobile-bottom-nav {
+  background: rgba(15, 10, 8, 0.95);
+  backdrop-filter: blur(12px);
+  border-top-color: rgba(245, 179, 66, 0.30);
+}
+html[data-skin="zt_saint"] .mobile-nav-btn.active { color: #fbbf24; }
+html[data-skin="zt_saint"] .modal-panel,
+html[data-skin="zt_saint"] .mobile-more-sheet,
+html[data-skin="zt_saint"] .rest-timer-bar,
+html[data-skin="zt_saint"] .aw-ex-more-popover,
+html[data-skin="zt_saint"] .aw-sticky-bar {
+  background: #140f0c;
+  border-color: rgba(245, 179, 66, 0.40);
+}
+
+/* Cultivation Banner, Modal & Award Cards */
+.zt-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+}
+.zt-seal {
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.12em;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  background: var(--zt-seal-bg);
+  color: var(--zt-seal-fg);
+  border: 1.5px solid var(--zt-seal-border);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+.zt-seal-sm {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+  border-radius: 10px;
+}
+.zt-hero-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+}
+.zt-ch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.zt-realm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 359px) {
+  .zt-realm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.zt-realm-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--card-border);
+  background: var(--card);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.zt-realm-chip.is-cur {
+  border-color: var(--primary);
+}
+.zt-realm-chip.is-selected {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.zt-realm-chip.is-lock {
+  opacity: 0.72;
+}
+.zt-lore-card {
+  padding: 12px;
+  border-radius: 11px;
+  background: var(--secondary);
+  border: 1px solid var(--card-border);
+}
+.zt-quote {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-left: 3px solid var(--primary);
+  background: var(--accent);
+  border-radius: 0 7px 7px 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--link);
+  font-family: "Noto Serif CJK SC", "Songti SC", "STSong", Georgia, serif;
+}
+.zt-award-card {
+  padding: 12px;
+  background: var(--secondary);
+  border-color: var(--card-border);
+}
+.zt-breakthrough-card {
+  padding: 12px;
+  background: var(--accent);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.zt-ledger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+}
+.zt-rules-fold .fold-panel-body {
+  padding-top: 6px;
+}
+
 
 
