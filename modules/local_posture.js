@@ -1,4 +1,4 @@
-/* FitCraft Module: Regional Standing & Seated Posture Diagnosis & Corrective Engine (v20261251)
+/* FitCraft Module: Regional Standing & Seated Posture Diagnosis & Corrective Engine (v20261252)
    - Supports Standing (站姿) & Seated (坐姿) regional photo capture & upload across 5 anatomical zones:
      1) cervical_shoulder: 头颈与上背（侧面局部：颅椎角 CVA / 圆肩角 FSA / 上胸椎后凸与富贵包负荷）
      2) shoulder_scapula:  双肩与肩胛（正背面局部：高低肩倾角 / 头颈侧偏 / 上斜方肌耸肩角 / 中线偏移）
@@ -13,7 +13,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261251';
+  const VERSION = 'v20261252';
   const CANVAS_W = 360;
   const CANVAS_H = 400;
 
@@ -2402,6 +2402,28 @@
     const diag = evaluateRegionalPosture();
     const noteEl = typeof document !== 'undefined' ? document.getElementById('lp-note-input') : null;
     const noteVal = ((noteEl && noteEl.value) || state.note || '').trim();
+    const findingIds = diag.findings.map(function (f) { return f.id; });
+    const linkedKeysSet = new Set();
+    diag.findings.forEach(function (f) { if (f.linkedGlobalKey) linkedKeysSet.add(f.linkedGlobalKey); });
+    const redFlagIds = diag.redFlags.map(function (r) { return r.id; });
+    const subTypes = [];
+    const dm = diag.metrics || {};
+    if (diag.regionId === 'lower_limb_foot' && findingIds.indexOf('regional_lower_limb_align') !== -1) {
+      if (dm.meanValgusDeg >= 5.5 || (dm.meanValgusDeg > -5.5 && !(dm.kneeAsymPct >= 4.5))) subTypes.push('x_valgus');
+      if (dm.meanValgusDeg <= -5.5) subTypes.push('o_varus');
+      if ((diag.postureMode === 'seated' && dm.kneeAsymPct >= 4.5) || dm.kneeAsymPct >= 4.0 || state.symptoms.cross_legs) subTypes.push('seated_asym');
+    }
+    if (findingIds.indexOf('regional_standing_apt') !== -1) subTypes.push('standing_apt');
+    if (findingIds.indexOf('regional_standing_ppt') !== -1) subTypes.push('standing_ppt');
+    if (findingIds.indexOf('regional_seated_slump') !== -1) subTypes.push('seated_slump');
+    if (findingIds.indexOf('regional_seated_hyperarch') !== -1) subTypes.push('seated_hyperarch');
+    if (findingIds.indexOf('regional_wrist_strain') !== -1) subTypes.push('wrist_strain');
+    if (findingIds.indexOf('regional_mouse_shoulder') !== -1) subTypes.push('mouse_shoulder');
+    if (findingIds.indexOf('regional_fhp') !== -1) subTypes.push('fhp');
+    if (findingIds.indexOf('regional_rounded_thoracic') !== -1) subTypes.push('rounded_thoracic');
+    if (findingIds.indexOf('regional_shoulder_asym') !== -1) subTypes.push('shoulder_asym');
+    if (findingIds.indexOf('regional_shrug_scapula') !== -1) subTypes.push('shrug_scapula');
+
     const rec = {
       id: genId('lplog'),
       date: ctx.getLocalDateStr ? ctx.getLocalDateStr() : new Date().toISOString().slice(0, 10),
@@ -2413,6 +2435,10 @@
       score: diag.overallScore,
       grade: diag.grade,
       metricsSummary: diag.metricsList.map(function (m) { return m.label.split(' ')[0] + ' ' + m.valueText; }).join(' · '),
+      findingIds: findingIds,
+      linkedGlobalKeys: Array.from(linkedKeysSet),
+      redFlagIds: redFlagIds,
+      subTypes: subTypes,
       findingTitles: diag.findings.map(function (f) { return f.title; }),
       note: noteVal
     };

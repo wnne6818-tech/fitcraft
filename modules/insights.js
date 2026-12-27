@@ -1591,10 +1591,16 @@
           ((g.FitCraftSuite && g.FitCraftSuite.computeGoalForecastAndPlateau && g.FitCraftSuite.renderGoalForecastCardHtml)
             ? g.FitCraftSuite.renderGoalForecastCardHtml(g.FitCraftSuite.computeGoalForecastAndPlateau(ctx, adaptive))
             : '') +
+          ((g.FitCraftPostureAnatomy && g.FitCraftPostureAnatomy.renderReviewAnatomySummaryHtml)
+            ? g.FitCraftPostureAnatomy.renderReviewAnatomySummaryHtml(ctx, reviewDays)
+            : '') +
         '</div>';
     } else if (sub === 'recovery') {
       const volMrvHtml = (g.FitCraftFP && g.FitCraftFP.computeEffectiveMuscleVolume && g.FitCraftFP.renderVolumeMrvCardHtml)
         ? g.FitCraftFP.renderVolumeMrvCardHtml(g.FitCraftFP.computeEffectiveMuscleVolume(ctx.appState.workouts, ctx.EXERCISE_MAP, ctx.getLocalDateStr(), ctx.addDaysStr))
+        : '';
+      const anatomyStatsHtml = (g.FitCraftPostureAnatomy && g.FitCraftPostureAnatomy.renderPeriodAnatomyStatsCardHtml)
+        ? g.FitCraftPostureAnatomy.renderPeriodAnatomyStatsCardHtml(ctx)
         : '';
       bodyHtml =
         '<div class="split-layout">' +
@@ -1634,7 +1640,8 @@
             '</div>' +
           '</div>' +
         '</div>' +
-        volMrvHtml;
+        volMrvHtml +
+        anatomyStatsHtml;
     } else if (sub === 'habits') {
       const slotOrder = ['morning', 'pre_workout', 'post_workout', 'bedtime', 'anytime'];
       bodyHtml =

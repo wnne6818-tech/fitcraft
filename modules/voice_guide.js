@@ -1,4 +1,4 @@
-/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261251)
+/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261252)
    - Bespoke 6-dimension anatomical & biomechanical cue database for ALL 87 exercises
    - Dual-engine playback: pre-synthesized neural Chinese HTML5 <audio> MP3 library (audio/vg/)
      for true ColorOS/Android lock-screen MediaSession playback + Android-safe SpeechSynthesis fallback
@@ -9,7 +9,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261251';
+  const VERSION = 'v20261252';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -570,7 +570,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261251';
+  const VERSION = 'v20261252';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -833,6 +833,7 @@
   const SEG_LABELS = {
     injury: '护关节提醒',
     rx: '本次处方',
+    posture: '体态联动专项纠偏',
     target: '发力与解剖原理',
     setup: '起始位与对齐',
     eccentric: '离心控速与轨迹',
@@ -1235,6 +1236,14 @@
       label: SEG_LABELS.rx,
       text: '当前动作：' + exLabel + '。' + rxText + '。推荐节奏：' + guide.tempo + '。'
     });
+    const paMod = global.FitCraftPostureAnatomy;
+    if (paMod && paMod.resolveUserPostureProfile && paMod.getExercisePostureGuidance && ctx) {
+      const paProf = paMod.resolveUserPostureProfile(ctx.appState, ctx.uiState);
+      const paGuid = paMod.getExercisePostureGuidance(exObj, paProf, getExMap(ctx));
+      if (paGuid && paGuid.hasMatch && paGuid.voiceCue) {
+        rawSegs.push({ key: 'posture', label: SEG_LABELS.posture, text: '体态联动专项纠偏。' + paGuid.voiceCue });
+      }
+    }
 
     if (depth === 'brief') {
       rawSegs.push({ key: 'setup', label: SEG_LABELS.setup, text: '起始对齐：' + guide.setup.split('；')[0] + '。' });
@@ -2552,9 +2561,13 @@
     const ex = item.exObj || {};
     const guide = getScientificGuide(item.exerciseId, ex);
     const inj = getItemInjuryCue(ctx, item);
+    const paMod = global.FitCraftPostureAnatomy;
+    const paCue = (paMod && paMod.resolveUserPostureProfile && paMod.getExercisePostureGuidance)
+      ? (paMod.getExercisePostureGuidance(ex, paMod.resolveUserPostureProfile(ctx.appState, ctx.uiState), getExMap(ctx)).voiceCue || '')
+      : '';
     const wTxt = item.nextSet && Number(item.nextSet.weight) > 0 ? (item.nextSet.weight + '公斤') : '自重';
     const rTxt = item.nextSet ? (item.nextSet.reps + '次') : item.targetReps;
-    const msg = '休息结束！准备第 ' + (item.nextSetIdx + 1) + ' 组，' + ex.name + '，' + wTxt + '乘' + rTxt + '。' + (inj ? ('护关节提醒：' + inj + '。') : '') + '呼吸：' + guide.breathing.split('；')[0] + '；口令：' + guide.concentric.split('；')[0];
+    const msg = '休息结束！准备第 ' + (item.nextSetIdx + 1) + ' 组，' + ex.name + '，' + wTxt + '乘' + rTxt + '。' + (inj ? ('护关节提醒：' + inj + '。') : '') + (paCue ? ('体态提醒：' + paCue + '。') : '') + '呼吸：' + guide.breathing.split('；')[0] + '；口令：' + guide.concentric.split('；')[0];
     const chunks = splitSpeechText(msg, MAX_CHUNK_CHARS).map(function (t) { return { key: 'breathing', label: '开组提醒', text: t, exIdx: item.idx }; });
     if (canUseAudioCue('rest_done')) {
       return playAudioPlaylist([buildCueAudioTrack('rest_done', item.idx, chunks)], ctx);
@@ -2800,6 +2813,9 @@
         '</div>' +
 
         (injCue ? '<div class="vg-injury-box fs-12"><strong>🩹 护关节特别提醒：</strong>' + esc(injCue) + '</div>' : '') +
+        ((global.FitCraftPostureAnatomy && global.FitCraftPostureAnatomy.renderVoiceGuidePostureBoxHtml)
+          ? global.FitCraftPostureAnatomy.renderVoiceGuidePostureBoxHtml(item.exObj, ctx)
+          : '') +
 
         '<div class="space-y-2">' +
           dimKeys.map(function (dk) {

@@ -495,7 +495,7 @@
     return out;
   }
 
-  function renderActiveWorkoutFocusCardHtml(aw, uiState, EXERCISE_MAP, exerciseNotes) {
+  function renderActiveWorkoutFocusCardHtml(aw, uiState, EXERCISE_MAP, exerciseNotes, paCtx) {
     const exList = (aw && aw.exercises) || [];
     if (!exList.length) {
       return '<div class="card aw-focus-card" id="aw-focus-mode-card"><div class="fs-13 text-muted" style="text-align:center;padding:24px 0;">请先在下方添加一个动作后再开启专注打卡模式。</div></div>';
@@ -553,6 +553,10 @@
             '<button type="button" class="btn btn-xs btn-secondary" data-open-ex="' + esc(item.exerciseId) + '">看动作要点</button>' +
           '</div>' +
         '</div>' +
+
+        ((g.FitCraftPostureAnatomy && g.FitCraftPostureAnatomy.renderWorkoutExAnatomyAndPostureHtml)
+          ? g.FitCraftPostureAnatomy.renderWorkoutExAnatomyAndPostureHtml(ex, focusExIdx, paCtx)
+          : '') +
 
         ((g.FitCraftV2 && g.FitCraftV2.renderAutoregBannerHtml && uiState && uiState.awAutoreg && uiState.awAutoreg[focusExIdx])
           ? g.FitCraftV2.renderAutoregBannerHtml(uiState.awAutoreg[focusExIdx], focusExIdx, item.exerciseId)

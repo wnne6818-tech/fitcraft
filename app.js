@@ -275,11 +275,11 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {}, LP = window.FitCraftLocalPosture || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {}, LP = window.FitCraftLocalPosture || {}, PA = window.FitCraftPostureAnatomy || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; } function buildVgCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, getAllExercises: getAllExercises, getPlanWithOverrides: getPlanWithOverrides, getLocalDateStr: getLocalDateStr, getWeekdayIndex: getWeekdayIndex, openModal: openModal, closeModal: closeModal, showToast: showToast, renderApp: renderApp }; }
-      function buildLpCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, POSTURE_PROBLEMS: POSTURE_PROBLEMS, FoodPhotoAI: FoodPhotoAI, getLocalDateStr: getLocalDateStr, downloadTextFile: downloadTextFile, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, isDarkActive: function () { return THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark'; } }; }
+      function buildLpCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, POSTURE_PROBLEMS: POSTURE_PROBLEMS, FoodPhotoAI: FoodPhotoAI, getLocalDateStr: getLocalDateStr, downloadTextFile: downloadTextFile, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, isDarkActive: function () { return THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark'; } }; } function buildPaCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, POSTURE_PROBLEMS: POSTURE_PROBLEMS, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, downloadTextFile: downloadTextFile, showToast: showToast, renderApp: renderApp, persistState: persistState, openExerciseModal: openExerciseModal, VOICE_GUIDE: VG }; }
       let _chartsInst = null;
       function CH() {
         if (!_chartsInst) {
@@ -3418,7 +3418,7 @@
               (isMobility
                 ? '<span class="badge badge-success">' + (ex.muscle === 'warmup' ? '适用：练前升温防伤' : '适用：练后排酸舒缓') + '</span>'
                 : '<span class="badge tabular">历史最佳：' + escapeHtml(best.bestText) + '</span>') +
-            '</div>' +
+            '</div>' + (PA.renderExerciseModalPostureAndAnatomyHtml ? PA.renderExerciseModalPostureAndAnatomyHtml(ex, buildPaCtx()) : '') +
             renderExerciseMotionPlayer(ex) +
             videoSectionHtml +
             '<div>' +
@@ -5170,7 +5170,7 @@
                           '<span class="badge">' + DIFF_LABELS[ex.difficulty] + '</span>' +
                           '<span class="badge tabular">' + ex.defaultSets + '×' + ex.defaultReps + '</span>' +
                           '<span class="badge badge-primary">' + escapeHtml(vidBadge) + '</span>' +
-                        '</div>' +
+                        '</div>' + (PA.renderExCardAnatomyPillsHtml ? PA.renderExCardAnatomyPillsHtml(ex, EXERCISE_MAP) : '') +
                         '<div class="fs-12 text-muted mt-2">' + escapeHtml(ex.steps[0]) + '</div>' +
                       '</div>' +
                       '<div class="flex justify-between gap-2 pt-2" style="border-top:1px solid var(--card-border);padding-top:10px;">' +
@@ -5588,7 +5588,7 @@
                 '</div>' +
               '</div>' +
               (WATCH.renderLiveWorkoutStrip ? WATCH.renderLiveWorkoutStrip(buildWatchCtx()) : '') +
-              (VG.renderLiveGuideBarHtml ? VG.renderLiveGuideBarHtml(buildVgCtx()) : '') + (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') +
+              (VG.renderLiveGuideBarHtml ? VG.renderLiveGuideBarHtml(buildVgCtx()) : '') + (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') + (PA.renderActiveWorkoutSummaryStripHtml ? PA.renderActiveWorkoutSummaryStripHtml(aw, buildPaCtx()) : '') +
               '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
                 '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
                 '<div class="fold-panel-body space-y-3">' +
@@ -5598,7 +5598,7 @@
               '</details>' +
 
               (awIsFocus
-                ? FP.renderActiveWorkoutFocusCardHtml(aw, uiState, EXERCISE_MAP, appState.exerciseNotes || {})
+                ? FP.renderActiveWorkoutFocusCardHtml(aw, uiState, EXERCISE_MAP, appState.exerciseNotes || {}, buildPaCtx())
                 : ((aw.exercises.length > 1
                 ? '<div class="pill-row aw-jump-strip mb-2" id="aw-jump-strip">' +
                     aw.exercises.map(function (item, exIdx) {
@@ -5637,7 +5637,7 @@
                             '<div style="flex:1;min-width:0;">' +
                               (ssLabel ? '<span class="superset-badge" style="margin-right:6px;">超级组 ' + escapeHtml(ssLabel) + '</span>' : '') +
                               '<button type="button" class="btn btn-xs btn-secondary fw-600" data-open-ex="' + ex.id + '">' + (exIdx + 1) + '. ' + escapeHtml(ex.name) + '</button>' +
-                              (exNoteTxt ? '<div class="fs-12 text-primary mt-1" style="overflow-wrap:anywhere;">🏷 ' + escapeHtml(exNoteTxt) + '</div>' : '') +
+                              (exNoteTxt ? '<div class="fs-12 text-primary mt-1" style="overflow-wrap:anywhere;">🏷 ' + escapeHtml(exNoteTxt) + '</div>' : '') + (PA.renderWorkoutExAnatomyAndPostureHtml ? PA.renderWorkoutExAnatomyAndPostureHtml(ex, exIdx, buildPaCtx()) : '') +
                               '<span class="fs-12 text-muted" style="margin-left:8px;">历史最佳：' + escapeHtml(best.bestText) + '</span>' +
                               (lastPerf
                                 ? '<div class="ghost-perf-bar">' +
@@ -5834,7 +5834,7 @@
                               '<div style="min-width:0;flex:1">' +
                                 '<div class="flex flex-wrap items-center gap-1">' +
                                   typeBadge + (WATCH.renderWorkoutHistoryHrBadge ? WATCH.renderWorkoutHistoryHrBadge(w) : '') +
-                                  '<span class="fw-600 fs-13">' + escapeHtml(w.title) + '</span>' +
+                                  '<span class="fw-600 fs-13">' + escapeHtml(w.title) + '</span>' + (PA.renderHistoryAnatomyBadgesHtml ? PA.renderHistoryAnatomyBadgesHtml(w, EXERCISE_MAP) : '') +
                                 '</div>' +
                                 (isCardioOnly
                                   ? '<div class="fs-12 text-muted tabular mt-1">' + escapeHtml(w.date) + ' · ' + (cardioText || (w.durationMin + '分钟')) + ' · -' + w.caloriesBurned + ' kcal</div>'
@@ -7209,7 +7209,7 @@
               const exTitle = ex ? ex.name : item.exerciseId;
               return (
                 '<div class="card" style="background:var(--secondary);padding:10px;">' +
-                  '<div class="fw-600 fs-13 mb-2">' + escapeHtml(exTitle) + '</div>' +
+                  '<div class="fw-600 fs-13 mb-2">' + escapeHtml(exTitle) + '</div>' + (PA.renderExCardAnatomyPillsHtml ? PA.renderExCardAnatomyPillsHtml(ex, EXERCISE_MAP) : '') +
                   '<div class="space-y-1">' +
                     (item.sets || []).map(function (s, si) {
                       return (
@@ -7759,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (LP.handleClick && LP.handleClick(target, buildLpCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (LP.handleClick && LP.handleClick(target, buildLpCtx())) return; if (PA.handleClick && PA.handleClick(target, buildPaCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -8720,7 +8720,7 @@
               '</div>' +
               (CULT.renderWorkoutAwardCardHtml ? CULT.renderWorkoutAwardCardHtml(_sBefore, appState, aw.id) : '') +
               (WATCH.renderFinishModalHrCard ? WATCH.renderFinishModalHrCard(hrSum) : '') +
-              (V2.renderFinishWritebackCardHtml ? V2.renderFinishWritebackCardHtml(uiState.lastFinishedWriteback) : '') +
+              (V2.renderFinishWritebackCardHtml ? V2.renderFinishWritebackCardHtml(uiState.lastFinishedWriteback) : '') + (PA.renderFinishWorkoutAnatomyCardHtml ? PA.renderFinishWorkoutAnatomyCardHtml(aw, buildPaCtx()) : '') +
               (cardioList.length
                 ? '<div class="card" style="background:var(--secondary);padding:12px;"><div class="fs-12 text-muted mb-1">包含有氧 / 球类运动：</div><div class="flex flex-wrap gap-1">' +
                     cardioList.map(function (c) {
@@ -9903,7 +9903,7 @@
           return;
         }
         if (target.id === 'btn-export-workout-csv') {
-          const rows = ['日期,类型,标题,时长(分),力量有效组数,总容量(kg),有氧项目明细,估算消耗(kcal),备注'];
+          const rows = ['日期,类型,标题,时长(分),力量有效组数,总容量(kg),有氧项目明细,估算消耗(kcal),训练部位明细,备注'];
           (appState.workouts || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); }).forEach(function (w) {
             const setsCount = (w.exercises || []).reduce(function (s, item) {
               return s + (item.sets || []).filter(function (x) { return x.done; }).length;
@@ -9931,7 +9931,7 @@
               setsCount,
               vol,
               '"' + String(cardioDetail).replace(/"/g, '""') + '"',
-              w.caloriesBurned || 0,
+              w.caloriesBurned || 0, '"' + String(PA.formatWorkoutAnatomyCsvCell ? PA.formatWorkoutAnatomyCsvCell(w, EXERCISE_MAP) : '').replace(/"/g, '""') + '"',
               '"' + String(w.note || '').replace(/"/g, '""') + '"'
             ].join(','));
           });
