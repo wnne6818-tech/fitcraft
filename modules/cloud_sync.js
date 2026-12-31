@@ -449,7 +449,10 @@
         matchLogs: mergeArrayByKey(lAv.matchLogs, rAv.matchLogs, byId, deletedIds, lAvTs, rAvTs)
           .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }),
         reviewLogs: mergeArrayByKey(lAv.reviewLogs, rAv.reviewLogs, byId, deletedIds, lAvTs, rAvTs)
-          .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); })
+          .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }),
+        courtFocusIds: (Array.isArray(newerAv.courtFocusIds) ? newerAv.courtFocusIds : (Array.isArray(olderAv.courtFocusIds) ? olderAv.courtFocusIds : []))
+          .filter(function (fid, idx, arr) { return typeof fid === 'string' && fid && !deletedIds[fid] && arr.indexOf(fid) === idx; })
+          .slice(0, 3)
       };
     }
     merged.customFoods = mergeArrayByKey(loc.customFoods, rem.customFoods, byId, deletedIds, localTs, remoteTs);

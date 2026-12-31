@@ -1,4 +1,4 @@
-/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261255)
+/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261256)
    - 4 subtabs: courses (24 lessons x 6 categories + hybrid local MP4/dir/IDB + player tools),
      conditioning (3+2+2 dual-track plan + 24h pre-match deload/swap + 5 presets + posture shield),
      compare (dual-screen synced slow-mo compare + MediaPipe 5-mode pose metrics + FoodPhotoAI critique),
@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261255';
+  const VERSION = 'v20261256';
   const IDB_NAME = 'FitCraftAvVideoDB';
   const IDB_VERSION = 1;
   const IDB_MAX_BYTES = 1024 * 1024 * 1024;
@@ -233,12 +233,21 @@
   let resumeAppliedLessonId = '';
   let poseLandmarkerPromise = null;
   let poseLandmarkerInst = null;
+  let undoTimer = null;
 
   const uiMem = {
     selectedLessonId: 'avl_fw_1',
     viewMode: 'auto',
     importMode: 'course',
     showMediaHub: false,
+    showFilters: false,
+    manageListMode: false,
+    confirmClearIdb: false,
+    searchQuery: '',
+    onlyUnmastered: false,
+    onlyPlayable: false,
+    undoDelete: null,
+    editingMatchId: '',
     catFilter: 'all',
     masteryFilter: 'all',
     showAddLesson: false,
@@ -360,6 +369,18 @@
     });
     if (!Array.isArray(av.matchLogs)) av.matchLogs = [];
     if (!Array.isArray(av.reviewLogs)) av.reviewLogs = [];
+    if (!Array.isArray(av.courtFocusIds)) av.courtFocusIds = [];
+    else {
+      const seenF = Object.create(null);
+      const validIds = av.lessons.length ? Object.create(null) : null;
+      if (validIds) av.lessons.forEach(function (l) { if (l && l.id) validIds[l.id] = true; });
+      av.courtFocusIds = av.courtFocusIds.filter(function (fid) {
+        if (typeof fid !== 'string' || !fid || seenF[fid]) return false;
+        if (validIds && !validIds[fid]) return false;
+        seenF[fid] = true;
+        return true;
+      }).slice(0, 3);
+    }
     ensureDeletedMap(appState);
     if (!av.updatedAt) av.updatedAt = Date.now();
     return av;
@@ -724,12 +745,121 @@
     return filtered.sort(compareByFilenameSeq);
   }
 
-  function getAdjacentLessonId(av, currentId, dir, viewModeOverride) {
-    const list = getVisibleLessons(av, viewModeOverride);
+  function getFilteredLessons(av, viewModeOverride, sortModeOverride) {
+    const q = String(uiMem.searchQuery || '').trim().toLowerCase();
+    return getVisibleLessons(av, viewModeOverride, sortModeOverride).filter(function (l) {
+      if (uiMem.catFilter !== 'all' && l.categoryId !== uiMem.catFilter) return false;
+      if (uiMem.masteryFilter !== 'all' && String(Number(l.mastery) || 0) !== String(uiMem.masteryFilter)) return false;
+      if (uiMem.onlyUnmastered && (Number(l.mastery) || 0) >= 3) return false;
+      if (uiMem.onlyPlayable && getLessonPlaybackSource(l, av).kind === 'none') return false;
+      if (q) {
+        const hay = [l.title, l.videoFileName, l.relativePath, l.summary, (l.keyPoints || []).join(' ')].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+  }
+
+  function getAdjacentLessonId(av, currentId, dir, viewModeOverride, useActiveFilters) {
+    const list = useActiveFilters ? getFilteredLessons(av, viewModeOverride) : getVisibleLessons(av, viewModeOverride);
     const idx = list.findIndex(function (l) { return l.id === currentId; });
     if (idx === -1) return list[0] ? list[0].id : '';
     const nextIdx = idx + (Number(dir) || 0);
     return (nextIdx >= 0 && nextIdx < list.length) ? list[nextIdx].id : '';
+  }
+
+  function computeSyncedRefTime(selfTime, offsetSec) {
+    return Math.max(0, round1((Number(selfTime) || 0) - (Number(offsetSec) || 0)));
+  }
+
+  function matchBestStandardRef(activeLesson, allLessons) {
+    if (!activeLesson || activeLesson.source !== 'course') return null;
+    const cands = (allLessons || []).filter(function (l) { return l.source !== 'course' && l.categoryId === activeLesson.categoryId; });
+    if (!cands.length) return null;
+    const hay = normalizeName((activeLesson.title || '') + (activeLesson.videoFileName || ''));
+    let best = cands[0];
+    let bestScore = -1;
+    cands.forEach(function (c) {
+      const target = normalizeName((c.title || '') + (c.summary || ''));
+      let score = 0;
+      for (let i = 0; i < target.length - 1; i++) {
+        const bg = target.slice(i, i + 2);
+        if (hay.indexOf(bg) !== -1) score += 1;
+      }
+      if (score > bestScore) { bestScore = score; best = c; }
+    });
+    return best;
+  }
+
+  function finalizePendingUndo() {
+    if (undoTimer) {
+      clearTimeout(undoTimer);
+      undoTimer = null;
+    }
+    const u = uiMem.undoDelete;
+    if (!u) return;
+    uiMem.undoDelete = null;
+    if (u.lesson && compareRefMount && compareRefMount.sharedFromLesson && compareRefMount.lessonId === u.lesson.id) {
+      compareRefMount = null;
+    }
+    if (u.mount && u.mount.url) safeRevokeObjectUrl(u.mount.url);
+    if (u.wasIdb && u.lesson && u.lesson.id) idbDelete('videos', u.lesson.id).catch(function () {});
+  }
+
+  function loadLessonIntoCompareRef(lessonId, ctx) {
+    const av = ensureAvState(ctx.appState);
+    const lesson = av.lessons.find(function (l) { return l.id === lessonId; });
+    if (!lesson) return false;
+    const autoMode = function (catId) {
+      if (catId === 'spike') return 'spike_landing';
+      if (catId === 'bump') return 'bump_stance';
+      if (catId === 'set') return 'set_posture';
+      if (catId === 'serve') return 'serve_transfer';
+      return 'bump_stance';
+    };
+    const clearOldRef = function () {
+      if (compareRefMount && compareRefMount.url && !compareRefMount.sharedFromLesson) {
+        safeRevokeObjectUrl(compareRefMount.url);
+      }
+    };
+    const m = videoMounts.get(lesson.id);
+    if (m && m.url) {
+      clearOldRef();
+      compareRefMount = { url: m.url, name: lesson.title, lessonId: lesson.id, sharedFromLesson: true };
+    } else if (uiMem.idbInventory.has(lesson.id)) {
+      idbGet('videos', lesson.id).then(function (rec) {
+        if (rec && rec.blob) {
+          let mounted = videoMounts.get(lesson.id);
+          if (!mounted || !mounted.url) {
+            const url = safeCreateObjectUrl(rec.blob);
+            mounted = { url: url, name: rec.name || lesson.videoFileName, size: rec.size || 0, file: rec.blob, source: 'idb' };
+            videoMounts.set(lesson.id, mounted);
+          }
+          clearOldRef();
+          compareRefMount = { url: mounted.url, name: lesson.title, lessonId: lesson.id, sharedFromLesson: true };
+          if (ctx.renderApp) ctx.renderApp();
+        }
+      }).catch(function () {});
+      if (ctx.showToast) ctx.showToast('正在从本机离线库加载参考视频：' + lesson.title);
+    } else {
+      const cloudUrl = resolveCloudStreamUrl(lesson, av.cloudMedia);
+      if (cloudUrl) {
+        clearOldRef();
+        compareRefMount = { url: cloudUrl, name: lesson.title, lessonId: lesson.id, sharedFromLesson: true };
+      } else {
+        if (ctx.showToast) ctx.showToast('该课程尚未挂载本地或云端视频，请先挂载后再发起对比');
+        return false;
+      }
+    }
+    uiMem.cmpMode = autoMode(lesson.categoryId);
+    uiMem.cmpSyncOffsetSec = 0;
+    uiMem.cmpLoopA = null;
+    uiMem.cmpLoopB = null;
+    if (!ctx.uiState) ctx.uiState = {};
+    ctx.uiState.avSubTab = 'compare';
+    if (ctx.renderApp) ctx.renderApp();
+    if (ctx.showToast) ctx.showToast('已将「' + lesson.title + '」载入对比参考屏');
+    return true;
   }
 
   function parseBulkMediaList(rawText) {
@@ -820,12 +950,18 @@
         if (!firstId) firstId = nl.id;
       }
     });
+    const sortFn = (av.cloudMedia && av.cloudMedia.sortMode === 'progression') ? compareByProgression : compareByFilenameSeq;
+    const orderedCourse = av.lessons.filter(function (l) { return l.source === 'course'; }).sort(sortFn);
+    orderedCourse.forEach(function (l, i) { l.order = i + 1; });
     if (av.cloudMedia.mode === 'none') {
       av.cloudMedia.mode = 'base_url';
       av.cloudMedia.updatedAt = Date.now();
     }
+    const curInCourse = av.lessons.some(function (l) { return l.id === uiMem.selectedLessonId && l.source === 'course'; });
     uiMem.viewMode = 'course';
-    if (firstId) uiMem.selectedLessonId = firstId;
+    if (entries.length === 1 && firstId) uiMem.selectedLessonId = firstId;
+    else if (!curInCourse && orderedCourse[0]) uiMem.selectedLessonId = orderedCourse[0].id;
+    else if (!curInCourse && firstId) uiMem.selectedLessonId = firstId;
     uiMem.bulkUrlsDraft = '';
     if (ctx.persistState) ctx.persistState();
     if (ctx.renderApp) ctx.renderApp();
@@ -998,13 +1134,17 @@
       target.updatedAt = Date.now();
       const prev = videoMounts.get(target.id);
       if (prev && prev.url && prev.source !== 'idb') safeRevokeObjectUrl(prev.url);
+      const nextUrl = safeCreateObjectUrl(file);
       videoMounts.set(target.id, {
-        url: safeCreateObjectUrl(file),
+        url: nextUrl,
         name: fname,
         size: Number(file.size) || 0,
         file: file,
         source: (opts && opts.sourceTag) || 'file'
       });
+      if (compareRefMount && compareRefMount.sharedFromLesson && compareRefMount.lessonId === target.id) {
+        compareRefMount = { url: nextUrl, name: target.title, lessonId: target.id, sharedFromLesson: true };
+      }
       if (!firstTargetId) firstTargetId = target.id;
     });
     if (mode === 'course') {
@@ -1173,6 +1313,7 @@
       uiMem.idbInventory.delete(lessonId);
       const m = videoMounts.get(lessonId);
       if (m && m.source === 'idb') {
+        if (compareRefMount && compareRefMount.sharedFromLesson && compareRefMount.lessonId === lessonId) compareRefMount = null;
         safeRevokeObjectUrl(m.url);
         videoMounts.delete(lessonId);
       }
@@ -1302,7 +1443,23 @@
   // ==================================================================
   // Dual-Track 3+2+2 Plan, Presets & Pre-Match 24h Smart Warning
   // ==================================================================
-  function buildDualTrackPlanObj() {
+  function sanitizeMatchWeekdays(fixedWeekdays) {
+    if (!Array.isArray(fixedWeekdays) || !fixedWeekdays.length) return [3, 6];
+    const seen = Object.create(null);
+    const clean = [];
+    fixedWeekdays.forEach(function (v) {
+      const n = Number(v);
+      if (Number.isInteger(n) && n >= 0 && n <= 6 && !seen[n]) {
+        seen[n] = true;
+        clean.push(n);
+      }
+    });
+    clean.sort(function (a, b) { return a - b; });
+    return clean.length ? clean : [3, 6];
+  }
+
+  function buildDualTrackPlanObj(fixedWeekdays) {
+    const matchDays = sanitizeMatchWeekdays(fixedWeekdays);
     const mkDay = function (idx, title, isRest, warmup, cardioTip, stretch, exList) {
       return {
         dayName: WEEKDAY_NAMES[idx],
@@ -1314,65 +1471,162 @@
         exercises: exList
       };
     };
+    const LEG_EX = [
+      { exerciseId: 'goblet_squat', sets: 4, reps: '8', rpe: 8, note: '足三点抓地，严控膝内扣' },
+      { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '10', rpe: 8, note: '单腿臀中肌稳膝防小腿外翻' },
+      { exerciseId: 'db_romanian_deadlift', sets: 3, reps: '10', rpe: 7.5, note: '强化腘绳肌落地减速' },
+      { exerciseId: 'standing_calf_raise', sets: 4, reps: '15', rpe: 8, note: '大脚趾球垂直发力' },
+      { exerciseId: 'glute_bridge', sets: 3, reps: '12', rpe: 7.5, note: '臀大肌驱动不顶腰' }
+    ];
+    const UPPER_EX = [
+      { exerciseId: 'dumbbell_bench_press', sets: 3, reps: '10', rpe: 8, note: '沉肩收肘45°护肩前侧' },
+      { exerciseId: 'lat_pulldown', sets: 4, reps: '10', rpe: 8, note: '先沉肩再拉肘贴肋' },
+      { exerciseId: 'face_pull', sets: 4, reps: '15', rpe: 7.5, note: '肩外旋强化冈下肌与后束' },
+      { exerciseId: 'scapular_push_up', sets: 3, reps: '12', rpe: 7, note: '激活前锯肌稳肩胛' },
+      { exerciseId: 'single_arm_db_row', sets: 3, reps: '12', rpe: 8, note: '单侧抗旋平衡左右背力' }
+    ];
+    const CORE_EX = [
+      { exerciseId: 'reverse_lunge', sets: 3, reps: '10', rpe: 7.5, note: '低重心防守撤步模拟' },
+      { exerciseId: 'single_leg_rdl', sets: 3, reps: '8', rpe: 7.5, note: '单脚足弓与骨盆稳定' },
+      { exerciseId: 'neutral_grip_pulldown', sets: 3, reps: '12', rpe: 7.5, note: '轻负荷护肩拉背' },
+      { exerciseId: 'dead_bug', sets: 3, reps: '10', rpe: 7, note: '抗伸展核心锁住腰椎' },
+      { exerciseId: 'ab_wheel_rollout', sets: 3, reps: '8', rpe: 7.5, note: '扣球拉弓核心传导基础' },
+      { exerciseId: 'plank_hold', sets: 3, reps: '45', rpe: 7.5, note: '均匀呼吸保持全身刚性' }
+    ];
+    const matchNames = matchDays.map(function (i) { return WEEKDAY_NAMES[i]; }).join('/');
+    if (matchDays.join(',') === '3,6') {
+      return {
+        id: DUAL_PLAN_ID,
+        name: '🏐 气排球双轨专项（3力量+2气排球+2恢复）',
+        subtitle: '力量强化弹跳护膝与肩袖核心，重练腿日与气排球日错开 24–48 小时',
+        isCustom: true,
+        equipLabel: '气排球双轨 · 健身房/居家哑铃',
+        rationale: '围绕 5 人制业余全能进阶设计：周一强化下肢落地护膝与弹跳刚性，周三补强肩袖外旋与挥臂推拉平衡，周五练核心抗旋与轻负荷步法协调；周四与周日专注气排球实战与技术课，周二/周六恢复。',
+        progressionRule: '先保落地膝对准二三脚趾与肩袖无痛，再逐步加重；赛前24小时自动提示轻负荷神经激活。',
+        cardioStrategy: '每周 2 次气排球实战/练球自动计入球类消耗与恢复度衰减。',
+        match: { goals: ['std_cut', 'recomp', 'lean_bulk', 'fast_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [3], equip: ['gym', 'gym_machine', 'gym_free', 'dumbbell', 'home_no_eq'] },
+        days: [
+          mkDay(0, '下肢力量与落地护膝', false, '髋踝动态激活 + 臀中肌激活 8 分钟', '练后放松走 10 分钟', '小腿双层 + 股四头/髂腰肌静拉', LEG_EX),
+          mkDay(1, '主动恢复 · 泡轴拉伸与技术慢看', true, '猫牛式与轻松走步 10 分钟', '看 1–2 节气排球视频记笔记', '全身泡沫轴滚压放松 10 分钟', []),
+          mkDay(2, '上肢推拉与肩袖防伤', false, '肩袖外旋 + 弹力带肩胛唤醒 8 分钟', '练后慢跑/单车 10 分钟', '胸肌门框 + 背阔肌拉伸', UPPER_EX),
+          mkDay(3, '🏐 气排球练球 / 约球日', true, '一键启动「场前 10 分钟激活热身」', '打球 60–90 分钟，完成后去「气排球→实战与统计」打卡', '一键启动「赛后 8 分钟防酸拉伸」', []),
+          mkDay(4, '核心抗旋与轻负荷步法协调', false, '全身动态热身操 6 分钟', '低强度轻步法/对墙垫球 15 分钟', '小腿与肩后束轻拉伸', CORE_EX),
+          mkDay(5, '赛前轻恢复 · 睡眠与补水', true, '轻松活动髋踝与肩绕环', '听 60 秒上场前语音提词', '小腿双层轻拉 2×30 秒', []),
+          mkDay(6, '🏐 气排球约球 / 实战对抗日', true, '一键启动「场前 10 分钟激活热身」', '打球 60–120 分钟，记录手感雷达与高频失误', '一键启动「赛后 8 分钟防酸拉伸」', [])
+        ]
+      };
+    }
+
+    const matchSet = Object.create(null);
+    matchDays.forEach(function (d) { matchSet[d] = true; });
+    const distToNextMatch = function (d) {
+      let best = 7;
+      for (let i = 0; i < matchDays.length; i++) {
+        const dist = (matchDays[i] - d + 7) % 7;
+        if (dist > 0 && dist < best) best = dist;
+      }
+      return best;
+    };
+    const circDist = function (a, b) {
+      const diff = (a - b + 7) % 7;
+      return Math.min(diff, 7 - diff);
+    };
+    const avail = [];
+    for (let i = 0; i < 7; i++) if (!matchSet[i]) avail.push(i);
+
+    let legDay = -1, upperDay = -1, coreDay = -1;
+    const remain = avail.slice();
+    if (remain.length) {
+      remain.sort(function (a, b) {
+        const da = distToNextMatch(a), db = distToNextMatch(b);
+        if (db !== da) return db - da;
+        return a - b;
+      });
+      legDay = remain.shift();
+    }
+    if (remain.length) {
+      remain.sort(function (a, b) {
+        const aOk = distToNextMatch(a) >= 2 && circDist(a, legDay) >= 2 ? 2 : (circDist(a, legDay) >= 2 ? 1 : 0);
+        const bOk = distToNextMatch(b) >= 2 && circDist(b, legDay) >= 2 ? 2 : (circDist(b, legDay) >= 2 ? 1 : 0);
+        if (bOk !== aOk) return bOk - aOk;
+        const da = distToNextMatch(a), db = distToNextMatch(b);
+        if (db !== da) return db - da;
+        return a - b;
+      });
+      upperDay = remain.shift();
+    }
+    if (remain.length) {
+      remain.sort(function (a, b) {
+        const aOk = circDist(a, legDay) >= 2 ? 1 : 0;
+        const bOk = circDist(b, legDay) >= 2 ? 1 : 0;
+        if (bOk !== aOk) return bOk - aOk;
+        const da = distToNextMatch(a), db = distToNextMatch(b);
+        if (db !== da) return db - da;
+        return a - b;
+      });
+      coreDay = remain.shift();
+    }
+
+    const days = [];
+    let strCnt = 0, restCnt = 0;
+    for (let idx = 0; idx < 7; idx++) {
+      if (matchSet[idx]) {
+        days.push(mkDay(idx, '🏐 气排球练球 / 约球日', true, '一键启动「场前 10 分钟激活热身」', '打球 60–90 分钟，完成后去「气排球→实战与统计」打卡', '一键启动「赛后 8 分钟防酸拉伸」', []));
+      } else if (idx === legDay) {
+        strCnt += 1;
+        days.push(mkDay(idx, '下肢力量与落地护膝', false, '髋踝动态激活 + 臀中肌激活 8 分钟', '练后放松走 10 分钟', '小腿双层 + 股四头/髂腰肌静拉', LEG_EX));
+      } else if (idx === upperDay) {
+        strCnt += 1;
+        days.push(mkDay(idx, '上肢推拉与肩袖防伤', false, '肩袖外旋 + 弹力带肩胛唤醒 8 分钟', '练后慢跑/单车 10 分钟', '胸肌门框 + 背阔肌拉伸', UPPER_EX));
+      } else if (idx === coreDay) {
+        strCnt += 1;
+        days.push(mkDay(idx, '核心抗旋与轻负荷步法协调', false, '全身动态热身操 6 分钟', '低强度轻步法/对墙垫球 15 分钟', '小腿与肩后束轻拉伸', CORE_EX));
+      } else {
+        restCnt += 1;
+        const isPreMatch = Boolean(matchSet[(idx + 1) % 7]);
+        days.push(isPreMatch
+          ? mkDay(idx, '赛前轻恢复 · 睡眠与补水', true, '轻松活动髋踝与肩绕环', '听 60 秒上场前语音提词', '小腿双层轻拉 2×30 秒', [])
+          : mkDay(idx, '主动恢复 · 泡轴拉伸与技术慢看', true, '猫牛式与轻松走步 10 分钟', '看 1–2 节气排球视频记笔记', '全身泡沫轴滚压放松 10 分钟', [])
+        );
+      }
+    }
+    const legStr = legDay >= 0 ? WEEKDAY_NAMES[legDay] : '无';
+    const upStr = upperDay >= 0 ? WEEKDAY_NAMES[upperDay] : '无';
+    const coreStr = coreDay >= 0 ? WEEKDAY_NAMES[coreDay] : '无';
     return {
       id: DUAL_PLAN_ID,
-      name: '🏐 气排球双轨专项（3力量+2气排球+2恢复）',
-      subtitle: '力量强化弹跳护膝与肩袖核心，重练腿日与气排球日错开 24–48 小时',
+      name: '🏐 气排球双轨专项（' + strCnt + '力量+' + matchDays.length + '气排球+' + restCnt + '恢复）',
+      subtitle: '已按你的打球日（' + matchNames + '）自动排布，下肢重训优先与比赛日错开 48h',
       isCustom: true,
       equipLabel: '气排球双轨 · 健身房/居家哑铃',
-      rationale: '围绕 5 人制业余全能进阶设计：周一强化下肢落地护膝与弹跳刚性，周三补强肩袖外旋与挥臂推拉平衡，周五练核心抗旋与轻负荷步法协调；周四与周日专注气排球实战与技术课，周二/周六恢复。',
+      rationale: '按你的每周固定气排球日（' + matchNames + '）动态排期：' + legStr + '下肢护膝弹跳、' + upStr + '肩袖推拉平衡、' + coreStr + '核心抗旋步法。',
       progressionRule: '先保落地膝对准二三脚趾与肩袖无痛，再逐步加重；赛前24小时自动提示轻负荷神经激活。',
-      cardioStrategy: '每周 2 次气排球实战/练球自动计入球类消耗与恢复度衰减。',
-      match: { goals: ['std_cut', 'recomp', 'lean_bulk', 'fast_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [3], equip: ['gym', 'gym_machine', 'gym_free', 'dumbbell', 'home_no_eq'] },
-      days: [
-        mkDay(0, '下肢力量与落地护膝', false, '髋踝动态激活 + 臀中肌激活 8 分钟', '练后放松走 10 分钟', '小腿双层 + 股四头/髂腰肌静拉', [
-          { exerciseId: 'goblet_squat', sets: 4, reps: '8', rpe: 8, note: '足三点抓地，严控膝内扣' },
-          { exerciseId: 'bulgarian_split_squat', sets: 3, reps: '10', rpe: 8, note: '单腿臀中肌稳膝防小腿外翻' },
-          { exerciseId: 'db_romanian_deadlift', sets: 3, reps: '10', rpe: 7.5, note: '强化腘绳肌落地减速' },
-          { exerciseId: 'standing_calf_raise', sets: 4, reps: '15', rpe: 8, note: '大脚趾球垂直发力' },
-          { exerciseId: 'glute_bridge', sets: 3, reps: '12', rpe: 7.5, note: '臀大肌驱动不顶腰' }
-        ]),
-        mkDay(1, '主动恢复 · 泡轴拉伸与技术慢看', true, '猫牛式与轻松走步 10 分钟', '看 1–2 节气排球视频记笔记', '全身泡沫轴滚压放松 10 分钟', []),
-        mkDay(2, '上肢推拉与肩袖防伤', false, '肩袖外旋 + 弹力带肩胛唤醒 8 分钟', '练后慢跑/单车 10 分钟', '胸肌门框 + 背阔肌拉伸', [
-          { exerciseId: 'dumbbell_bench_press', sets: 3, reps: '10', rpe: 8, note: '沉肩收肘45°护肩前侧' },
-          { exerciseId: 'lat_pulldown', sets: 4, reps: '10', rpe: 8, note: '先沉肩再拉肘贴肋' },
-          { exerciseId: 'face_pull', sets: 4, reps: '15', rpe: 7.5, note: '肩外旋强化冈下肌与后束' },
-          { exerciseId: 'scapular_push_up', sets: 3, reps: '12', rpe: 7, note: '激活前锯肌稳肩胛' },
-          { exerciseId: 'single_arm_db_row', sets: 3, reps: '12', rpe: 8, note: '单侧抗旋平衡左右背力' }
-        ]),
-        mkDay(3, '🏐 气排球练球 / 约球日', true, '一键启动「场前 10 分钟激活热身」', '打球 60–90 分钟，完成后去「气排球→约球实战」打卡', '一键启动「赛后 8 分钟防酸拉伸」', []),
-        mkDay(4, '核心抗旋与轻负荷步法协调', false, '全身动态热身操 6 分钟', '低强度轻步法/对墙垫球 15 分钟', '小腿与肩后束轻拉伸', [
-          { exerciseId: 'reverse_lunge', sets: 3, reps: '10', rpe: 7.5, note: '低重心防守撤步模拟' },
-          { exerciseId: 'single_leg_rdl', sets: 3, reps: '8', rpe: 7.5, note: '单脚足弓与骨盆稳定' },
-          { exerciseId: 'neutral_grip_pulldown', sets: 3, reps: '12', rpe: 7.5, note: '轻负荷护肩拉背' },
-          { exerciseId: 'dead_bug', sets: 3, reps: '10', rpe: 7, note: '抗伸展核心锁住腰椎' },
-          { exerciseId: 'ab_wheel_rollout', sets: 3, reps: '8', rpe: 7.5, note: '扣球拉弓核心传导基础' },
-          { exerciseId: 'plank_hold', sets: 3, reps: '45', rpe: 7.5, note: '均匀呼吸保持全身刚性' }
-        ]),
-        mkDay(5, '赛前轻恢复 · 睡眠与补水', true, '轻松活动髋踝与肩绕环', '听 60 秒上场前语音提词', '小腿双层轻拉 2×30 秒', []),
-        mkDay(6, '🏐 气排球约球 / 实战对抗日', true, '一键启动「场前 10 分钟激活热身」', '打球 60–120 分钟，记录手感雷达与高频失误', '一键启动「赛后 8 分钟防酸拉伸」', [])
-      ]
+      cardioStrategy: '每周 ' + matchDays.length + ' 次气排球实战/练球自动计入球类消耗与恢复度衰减。',
+      match: { goals: ['std_cut', 'recomp', 'lean_bulk', 'fast_bulk'], levels: ['beginner', 'intermediate', 'advanced'], days: [Math.max(1, strCnt)], equip: ['gym', 'gym_machine', 'gym_free', 'dumbbell', 'home_no_eq'] },
+      days: days
     };
   }
 
   function installDualTrackPlan(ctx) {
     if (!ctx || !ctx.appState) return false;
     const as = ctx.appState;
+    const av = touchAv(as);
+    const chosenDays = sanitizeMatchWeekdays(av.schedule.fixedWeekdays);
+    av.schedule.fixedWeekdays = chosenDays;
     if (!Array.isArray(as.customPlans)) as.customPlans = [];
-    const planObj = buildDualTrackPlanObj();
+    const planObj = buildDualTrackPlanObj(chosenDays);
     const existIdx = as.customPlans.findIndex(function (p) { return p && p.id === DUAL_PLAN_ID; });
     if (existIdx >= 0) as.customPlans[existIdx] = planObj;
     else as.customPlans.push(planObj);
+    if (as.planOverrides && as.planOverrides[DUAL_PLAN_ID]) delete as.planOverrides[DUAL_PLAN_ID];
     as.activePlanId = DUAL_PLAN_ID;
-    const av = touchAv(as);
-    av.schedule.fixedWeekdays = [3, 6];
     if (ctx.uiState) {
       ctx.uiState.selectedPlanPreview = DUAL_PLAN_ID;
       ctx.uiState.selectedPlanDayIdx = 0;
     }
     if (ctx.persistState) ctx.persistState();
     if (ctx.renderApp) ctx.renderApp();
-    if (ctx.showToast) ctx.showToast('已安装并启用「气排球双轨专项（3力量+2气排球+2恢复）」周计划！');
+    if (ctx.showToast) ctx.showToast('已按你的打球日（' + chosenDays.map(function (i) { return WEEKDAY_NAMES[i]; }).join('/') + '）启用「' + planObj.name + '」！');
     return true;
   }
 
@@ -1909,24 +2163,40 @@
     const hasValgus = Boolean(postureProfile && postureProfile.issueIds && postureProfile.issueIds.indexOf('lower_limb_valgus') !== -1);
     const hasRound = Boolean(postureProfile && postureProfile.issueIds && postureProfile.issueIds.indexOf('rounded_shoulders') !== -1);
 
-    const scoreMap = Object.create(null);
-    lessons.forEach(function (l) {
+    const courseLessons = lessons.filter(function (l) { return l.source === 'course'; });
+    const scoreLesson = function (l) {
+      const txt = [l.title, l.videoFileName, l.summary].filter(Boolean).join(' ');
       let sc = (3 - (Number(l.mastery) || 0)) * 2;
       topErrs.slice(0, 3).forEach(function (eid, idx) {
         const em = ERROR_TAGS.find(function (t) { return t.id === eid; });
         if (em && em.cat === l.categoryId) sc += (6 - idx);
-        if (eid === 'landing_knee' && l.id === 'avl_sp_3') sc += 8;
-        if (eid === 'bump_no_legs' && l.id === 'avl_bm_2') sc += 6;
+        if (eid === 'landing_knee' && (l.id === 'avl_sp_3' || /落地|护膝|缓冲|起跳/.test(txt))) sc += 8;
+        if (eid === 'bump_no_legs' && (l.id === 'avl_bm_2' || /垫球|一传|蹬地|卸力/.test(txt))) sc += 6;
       });
-      if (hasValgus && l.id === 'avl_sp_3') sc += 7;
-      if (hasRound && l.id === 'avl_sp_2') sc += 5;
+      if (hasValgus && (l.id === 'avl_sp_3' || /落地|护膝|起跳|步法/.test(txt))) sc += 7;
+      if (hasRound && (l.id === 'avl_sp_2' || /扣球|挥臂|拉弓|发球/.test(txt))) sc += 5;
       const axKey = l.categoryId === 'block_tactics' || l.categoryId === 'footwork' ? 'defense' : l.categoryId;
       if (avgs[axKey] > 0 && avgs[axKey] < 3.2) sc += 4;
-      scoreMap[l.id] = sc;
-    });
-    const recLessons = lessons.slice().sort(function (a, b) {
-      return (scoreMap[b.id] || 0) - (scoreMap[a.id] || 0);
-    }).slice(0, 2);
+      return sc;
+    };
+    const scoreMap = Object.create(null);
+    lessons.forEach(function (l) { scoreMap[l.id] = scoreLesson(l); });
+    let recLessons;
+    if (courseLessons.length > 0) {
+      recLessons = courseLessons.slice().sort(function (a, b) {
+        return (scoreMap[b.id] || 0) - (scoreMap[a.id] || 0);
+      }).slice(0, 2);
+      if (recLessons.length < 2) {
+        const stdFill = lessons.filter(function (l) { return l.source !== 'course'; }).sort(function (a, b) {
+          return (scoreMap[b.id] || 0) - (scoreMap[a.id] || 0);
+        });
+        for (let i = 0; i < stdFill.length && recLessons.length < 2; i++) recLessons.push(stdFill[i]);
+      }
+    } else {
+      recLessons = lessons.slice().sort(function (a, b) {
+        return (scoreMap[b.id] || 0) - (scoreMap[a.id] || 0);
+      }).slice(0, 2);
+    }
 
     let recPresetId = hasValgus ? 'av_jump_knee' : (hasRound ? 'av_shoulder_core' : 'av_pre_warmup');
     if (topErrs.length) {
@@ -1985,15 +2255,84 @@
     );
   }
 
+  function renderProgressTrendSvg(matchLogs, reviewLogs) {
+    const last10 = (matchLogs || []).slice().sort(function (a, b) {
+      return String(a.date || '').localeCompare(String(b.date || ''));
+    }).slice(-10);
+    const rvScores = (reviewLogs || []).map(function (r) { return Number(r && r.score) || 0; }).filter(function (s) { return s > 0; });
+    const rvPill = rvScores.length
+      ? '<span class="badge">复盘最新 ' + rvScores[rvScores.length - 1] + '分 · 均 ' + round1(rvScores.reduce(function (a, b) { return a + b; }, 0) / rvScores.length) + '分</span>'
+      : '';
+    if (!last10.length) {
+      return '<div class="fs-12 text-muted mt-2" style="text-align:center;">暂无成长趋势数据，记录第一场约球后自动绘制手感与胜率曲线。' + (rvPill ? (' ' + rvPill) : '') + '</div>';
+    }
+    const W = 320, H = 148, padL = 28, padR = 14, padT = 16, padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const pts = last10.map(function (m, i) {
+      const r = m.ratings || {};
+      const vals = SKILL_AXES.map(function (ax) { return Number(r[ax.key]); }).filter(function (v) { return v >= 1 && v <= 5; });
+      const avg = vals.length ? round1(vals.reduce(function (a, b) { return a + b; }, 0) / vals.length) : 3;
+      const totG = (Number(m.wins) || 0) + (Number(m.losses) || 0);
+      const wr = totG > 0 ? ((Number(m.wins) || 0) / totG) : null;
+      const x = last10.length === 1 ? (W / 2) : (padL + (i / (last10.length - 1)) * plotW);
+      const y = padT + (1 - (clamp(avg, 1, 5) - 1) / 4) * plotH;
+      return { date: String(m.date || '').slice(5), avg: avg, wr: wr, x: x, y: y };
+    });
+    const gridLines = [1, 2, 3, 4, 5].map(function (lv) {
+      const y = (padT + (1 - (lv - 1) / 4) * plotH).toFixed(1);
+      return '<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3"/>' +
+        '<text x="' + (padL - 6) + '" y="' + y + '" text-anchor="end" dominant-baseline="central" font-size="9.5" fill="var(--muted-foreground)">' + lv + '</text>';
+    }).join('');
+    const barW = Math.min(18, Math.max(6, Math.round(plotW / Math.max(last10.length * 1.8, 3))));
+    const wrBars = pts.map(function (p) {
+      if (p.wr === null) return '';
+      const bh = Math.round(p.wr * plotH);
+      return '<rect x="' + (p.x - barW / 2).toFixed(1) + '" y="' + (padT + plotH - bh).toFixed(1) + '" width="' + barW + '" height="' + bh + '" rx="2" fill="rgba(22,163,74,0.16)"/>';
+    }).join('');
+    const poly = pts.length > 1
+      ? '<polyline fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" points="' + pts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ') + '"/>'
+      : '';
+    const dots = pts.map(function (p) {
+      return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.5" fill="var(--primary)"/>';
+    }).join('');
+    const startLbl = '<text x="' + padL + '" y="' + (H - 8) + '" text-anchor="start" font-size="9.5" fill="var(--muted-foreground)">' + esc(pts[0].date) + '</text>';
+    const endLbl = pts.length > 1
+      ? '<text x="' + (W - padR) + '" y="' + (H - 8) + '" text-anchor="end" font-size="9.5" fill="var(--muted-foreground)">' + esc(pts[pts.length - 1].date) + '</text>'
+      : '';
+    const delta = round1(pts[pts.length - 1].avg - pts[0].avg);
+    const totalW = last10.reduce(function (s, m) { return s + (Number(m.wins) || 0); }, 0);
+    const totalL = last10.reduce(function (s, m) { return s + (Number(m.losses) || 0); }, 0);
+    const overallWr = (totalW + totalL) > 0 ? Math.round((totalW / (totalW + totalL)) * 100) + '%' : '—';
+    return (
+      '<div class="av-trend-wrap mt-3">' +
+        '<div class="flex flex-wrap items-center justify-between gap-1 mb-1">' +
+          '<span class="fs-12 fw-600">📈 实战成长趋势（近 ' + last10.length + ' 场手感线 / 胜率柱）</span>' +
+          '<div class="flex flex-wrap gap-1">' +
+            '<span class="badge">手感 ' + pts[pts.length - 1].avg + (last10.length > 1 ? (' (' + (delta >= 0 ? '+' : '') + delta + ')') : '') + '</span>' +
+            '<span class="badge badge-primary">胜率 ' + overallWr + '</span>' +
+            rvPill +
+          '</div>' +
+        '</div>' +
+        '<svg viewBox="0 0 ' + W + ' ' + H + '" class="av-trend-svg" role="img" aria-label="气排球实战手感与胜率趋势图">' +
+          gridLines + wrBars + poly + dots + startLbl + endLbl +
+        '</svg>' +
+      '</div>'
+    );
+  }
+
   function speakPreCourtBrief(ctx) {
     const av = ensureAvState(ctx.appState);
     const prof = (ctx.PA && ctx.PA.resolveUserPostureProfile) ? ctx.PA.resolveUserPostureProfile(ctx.appState, ctx.uiState) : null;
+    const pinned = (av.courtFocusIds || []).map(function (id) {
+      return av.lessons.find(function (l) { return l.id === id; });
+    }).filter(Boolean).slice(0, 2);
     const rec = computeSmartRecommendations(av, prof);
-    const topL = rec.lessons[0];
+    const focusLessons = pinned.length ? pinned : (rec.lessons[0] ? [rec.lessons[0]] : []);
     const parts = ['上场前60秒气排球提词。'];
-    if (topL) {
-      parts.push('今日主攻动作：' + topL.title + '。核心要点：' + topL.keyPoints.slice(0, 2).join('；') + '。');
-    }
+    focusLessons.forEach(function (fl, idx) {
+      parts.push((pinned.length ? ('今日焦点' + (idx + 1) + '：') : '今日主攻动作：') + fl.title + '。核心要点：' + (fl.keyPoints || []).slice(0, 2).join('；') + '。');
+    });
     if (prof && prof.issueIds && prof.issueIds.indexOf('lower_limb_valgus') !== -1) {
       parts.push('护膝防伤提醒：你存在小腿外翻倾向，每次扣球与拦网落地必须足三点缓冲，膝盖对准第二三脚趾严防内扣。');
     }
@@ -2052,8 +2391,11 @@
     const kcal = estimateAvKcal(ctx.appState, minutes, intensity);
     const intLabel = intensity === 'high' ? '高强度' : (intensity === 'light' ? '轻松局' : '常规对抗');
 
-    const matchId = genId('avm');
-    const workoutId = genId('cav');
+    const editId = uiMem.editingMatchId;
+    const existMatch = editId ? av.matchLogs.find(function (m) { return m.id === editId; }) : null;
+    const matchId = existMatch ? existMatch.id : genId('avm');
+    const workoutId = (existMatch && existMatch.workoutId) ? existMatch.workoutId : genId('cav');
+    const met = intensity === 'high' ? 6.0 : (intensity === 'light' ? 3.8 : 4.8);
     const rec = {
       id: matchId,
       workoutId: workoutId,
@@ -2070,10 +2412,7 @@
       note: note,
       updatedAt: Date.now()
     };
-    av.matchLogs.push(rec);
-
-    if (!Array.isArray(ctx.appState.workouts)) ctx.appState.workouts = [];
-    ctx.appState.workouts.push({
+    const workoutObj = {
       id: workoutId,
       type: 'cardio',
       date: dateStr,
@@ -2088,22 +2427,37 @@
         intensity: intensity,
         intensityLabel: intLabel,
         minutes: minutes,
-        met: intensity === 'high' ? 6.0 : (intensity === 'light' ? 3.8 : 4.8),
+        met: met,
         kcal: kcal,
         distanceKm: '',
         avgHr: '',
         note: note || ('气排球约球 ' + wins + '胜' + losses + '负')
       }],
       note: note
-    });
+    };
+    if (!Array.isArray(ctx.appState.workouts)) ctx.appState.workouts = [];
+    if (existMatch) {
+      const mIdx = av.matchLogs.indexOf(existMatch);
+      av.matchLogs[mIdx] = rec;
+      const wIdx = ctx.appState.workouts.findIndex(function (w) { return w && w.id === workoutId; });
+      if (wIdx >= 0) ctx.appState.workouts[wIdx] = workoutObj;
+      else ctx.appState.workouts.push(workoutObj);
+      uiMem.editingMatchId = '';
+    } else {
+      av.matchLogs.push(rec);
+      ctx.appState.workouts.push(workoutObj);
+    }
 
     // Reset transient draft fields
+    d.date = '';
     d.errorTags = [];
     d.note = '';
     d.counters = { serveAce: 0, serveErr: 0, bumpOk: 0, bumpErr: 0, spikeKill: 0, spikeErr: 0, blockTouch: 0 };
     if (ctx.persistState) ctx.persistState();
     if (ctx.renderApp) ctx.renderApp();
-    if (ctx.showToast) ctx.showToast('已记录气排球约球（' + minutes + '分钟 · -' + kcal + ' kcal），已同步消耗、疲劳图与修为经验！');
+    if (ctx.showToast) ctx.showToast(existMatch
+      ? ('已更新约球记录与关联消耗（' + minutes + '分钟 · -' + kcal + ' kcal）')
+      : ('已记录气排球约球（' + minutes + '分钟 · -' + kcal + ' kcal），已同步消耗、疲劳图与修为经验！'));
     return true;
   }
 
@@ -2140,6 +2494,42 @@
   // ==================================================================
   // UI Renderers
   // ==================================================================
+  function renderLessonListInnerHtml(av, filtered, activeLesson, cm) {
+    if (!filtered.length) {
+      return '<div class="card fs-12 text-muted">当前筛选/搜索下暂无章节。可尝试清空关键词或重置筛选。</div>';
+    }
+    const focusIds = av.courtFocusIds || [];
+    const showOps = Boolean(uiMem.manageListMode || (cm && cm.sortMode === 'manual'));
+    return filtered.map(function (l, idx) {
+      const isAct = activeLesson && activeLesson.id === l.id;
+      const mCls = MASTERY_CLASSES[clamp(Number(l.mastery) || 0, 0, 3)];
+      const srcInfo = getLessonPlaybackSource(l, av);
+      const pct = (l.durationSec > 0 && l.lastPosSec > 0) ? Math.min(100, Math.round((l.lastPosSec / l.durationSec) * 100)) : 0;
+      const srcDot = srcInfo.kind === 'local' ? ' · 📁' : (srcInfo.kind === 'idb' ? ' · 💾' : (srcInfo.kind === 'cloud' ? ' · ☁️' : ''));
+      const tierTag = (cm && cm.sortMode === 'progression') ? (' · ' + computeProgressionRank(l).tierLabel) : '';
+      const pinDot = focusIds.indexOf(l.id) !== -1 ? ' · 📌' : '';
+      return (
+        '<div class="av-lesson-item' + (isAct ? ' is-active' : '') + '">' +
+          '<button type="button" class="av-lesson-select" data-av-select-lesson="' + esc(l.id) + '">' +
+            '<div class="flex items-center justify-between gap-2">' +
+              '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + tierTag + pinDot + srcDot + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
+              '<span class="av-mastery-badge ' + mCls + '">' + MASTERY_LABELS[clamp(Number(l.mastery) || 0, 0, 3)] + '</span>' +
+            '</div>' +
+            '<div class="fw-600 fs-13 mt-1" style="text-align:left;overflow-wrap:anywhere;">' + esc(l.title) + '</div>' +
+            (pct > 0 ? '<div class="av-ep-progress mt-1"><div class="av-ep-progress-fill" style="width:' + pct + '%;"></div></div>' : '') +
+          '</button>' +
+          (showOps
+            ? '<div class="av-lesson-ops">' +
+                '<button type="button" class="btn btn-xs btn-ghost" data-av-move-lesson="' + esc(l.id) + ':-1" aria-label="上移">↑</button>' +
+                '<button type="button" class="btn btn-xs btn-ghost" data-av-move-lesson="' + esc(l.id) + ':1" aria-label="下移">↓</button>' +
+                '<button type="button" class="btn btn-xs btn-ghost" data-av-del-lesson="' + esc(l.id) + '" aria-label="删除章节">删</button>' +
+              '</div>'
+            : '') +
+        '</div>'
+      );
+    }).join('');
+  }
+
   function renderCoursesSubtabHtml(ctx, av, prof) {
     const allLessons = av.lessons || [];
     const courseCnt = allLessons.filter(function (l) { return l.source === 'course'; }).length;
@@ -2148,11 +2538,7 @@
     const viewLessons = getVisibleLessons(av, effView);
     const masteredCnt = viewLessons.filter(function (l) { return Number(l.mastery) >= 3; }).length;
     const practicedCnt = viewLessons.filter(function (l) { return Number(l.mastery) >= 1; }).length;
-    const filtered = viewLessons.filter(function (l) {
-      if (uiMem.catFilter !== 'all' && l.categoryId !== uiMem.catFilter) return false;
-      if (uiMem.masteryFilter !== 'all' && String(Number(l.mastery) || 0) !== String(uiMem.masteryFilter)) return false;
-      return true;
-    });
+    const filtered = getFilteredLessons(av, effView);
 
     let activeLesson = viewLessons.find(function (l) { return l.id === uiMem.selectedLessonId; }) || filtered[0] || viewLessons[0] || allLessons[0] || null;
     if (activeLesson) uiMem.selectedLessonId = activeLesson.id;
@@ -2160,6 +2546,7 @@
     const playSrc = getLessonPlaybackSource(activeLesson, av);
     const hasBoundSrc = playSrc.kind === 'local' || playSrc.kind === 'cloud' || (playSrc.kind === 'idb' && playSrc.url);
     const isCachedHere = Boolean(activeLesson && uiMem.idbInventory.has(activeLesson.id));
+    const isFocusedHere = Boolean(activeLesson && (av.courtFocusIds || []).indexOf(activeLesson.id) !== -1);
     const cm = av.cloudMedia || {};
     const auth = getLocalMediaAuth();
     const idbCnt = uiMem.idbInventory.size;
@@ -2168,11 +2555,20 @@
     const resumeLesson = cm.lastPlayedLessonId ? allLessons.find(function (l) { return l.id === cm.lastPlayedLessonId && (Number(l.lastPosSec) || 0) > 3; }) : null;
     const hasValgus = Boolean(prof && prof.issueIds && prof.issueIds.indexOf('lower_limb_valgus') !== -1);
     const hasRound = Boolean(prof && prof.issueIds && prof.issueIds.indexOf('rounded_shoulders') !== -1);
-    const prevId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, -1, effView) : '';
-    const nextId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, 1, effView) : '';
-    const stdRef = (activeLesson && activeLesson.source === 'course')
-      ? allLessons.find(function (l) { return l.source !== 'course' && l.categoryId === activeLesson.categoryId; })
-      : null;
+    const prevId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, -1, effView, true) : '';
+    const nextId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, 1, effView, true) : '';
+    const stdRef = matchBestStandardRef(activeLesson, allLessons);
+    const activeFilterCnt = (uiMem.catFilter !== 'all' ? 1 : 0) + (uiMem.masteryFilter !== 'all' ? 1 : 0);
+    const undoActive = uiMem.undoDelete && Date.now() < uiMem.undoDelete.expiresAt;
+    const undoHtml = undoActive
+      ? '<div class="av-undo-banner" id="av-undo-banner">' +
+          '<span class="fs-12">已删除「<strong>' + esc(uiMem.undoDelete.lesson.title) + '</strong>」</span>' +
+          '<div class="flex items-center gap-1">' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-undo-delete">↩ 撤销删除</button>' +
+            '<button type="button" class="btn btn-xs btn-ghost" id="btn-av-dismiss-undo" aria-label="关闭提示">×</button>' +
+          '</div>' +
+        '</div>'
+      : '';
 
     const resumeHtml = (resumeLesson && (!activeLesson || resumeLesson.id !== activeLesson.id))
       ? '<div class="av-resume-banner" id="av-resume-banner">' +
@@ -2211,7 +2607,9 @@
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-av-cache-all-idb"' + (bc.running ? ' disabled' : '') + '>📥 一键全部存本机离线库</button>' +
                 (bc.running ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cancel-batch-cache">⏹ 取消</button>' : '') +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-request-persist">🔒 申请防清理持久化</button>' +
-                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-all-idb">🗑️ 清空离线视频</button>' +
+                (uiMem.confirmClearIdb
+                  ? '<button type="button" class="btn btn-xs btn-danger" id="btn-av-confirm-clear-idb">⚠️ 确认清空全部离线</button><button type="button" class="btn btn-xs btn-secondary" id="btn-av-cancel-clear-idb">取消</button>'
+                  : '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-all-idb">🗑️ 清空离线视频</button>') +
               '</div>' +
             '</div>' +
 
@@ -2226,6 +2624,7 @@
                 '<input id="av-webdav-user" type="text" class="input input-sm" placeholder="WebDAV账号（仅存本机）" value="' + esc(auth.user || '') + '"/>' +
                 '<input id="av-webdav-pass" type="password" class="input input-sm" placeholder="密码（绝不上云）" value="' + esc(auth.pass || '') + '"/>' +
               '</div>' +
+              '<div class="av-info-note fs-11 mt-1">说明：WebDAV 账号密码仅用于「存本机离线库」拉取；浏览器原生播放器直连流式播放不支持携带自定义鉴权头，双端秒播推荐使用免鉴权/带签名的 R2、OSS 或 Alist 直链。</div>' +
               '<div class="flex flex-wrap gap-1 mt-2">' +
                 '<button type="button" class="btn btn-xs btn-primary" id="btn-av-save-cloud-media">保存云源配置</button>' +
                 '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-test-cloud-url">测试连通</button>' +
@@ -2284,13 +2683,37 @@
               '</div>' +
               '<h3 class="card-title mt-1">' + esc(activeLesson.title) + '</h3>' +
             '</div>' +
-            '<div class="flex items-center gap-1">' +
+            '<div class="flex flex-wrap items-center gap-1">' +
               '<select id="av-lesson-cat-select" class="input input-sm" style="width:auto;" aria-label="归类板块">' +
                 CATEGORIES.map(function (c) { return '<option value="' + c.id + '"' + (activeLesson.categoryId === c.id ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('') +
               '</select>' +
               '<span class="av-mastery-badge ' + MASTERY_CLASSES[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '">' + MASTERY_LABELS[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '</span>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-edit-lesson">' + (uiMem.editingLessonId === activeLesson.id ? '收起编辑' : '✏️ 编辑') + '</button>' +
             '</div>' +
           '</div>' +
+          (uiMem.editingLessonId === activeLesson.id
+            ? '<div class="av-inline-form mb-2" id="av-edit-lesson-form">' +
+                '<div class="fw-600 fs-12 mb-2">编辑章节信息（保存后跨端同步）</div>' +
+                '<div class="grid grid-2" style="gap:6px;">' +
+                  '<input id="av-edit-lesson-title" type="text" class="input input-sm" placeholder="章节标题" value="' + esc(activeLesson.title || '') + '"/>' +
+                  '<select id="av-edit-lesson-cat" class="input input-sm">' +
+                    CATEGORIES.map(function (c) { return '<option value="' + c.id + '"' + (activeLesson.categoryId === c.id ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('') +
+                  '</select>' +
+                '</div>' +
+                '<div class="grid grid-2 mt-1" style="gap:6px;">' +
+                  '<input id="av-edit-lesson-summary" type="text" class="input input-sm" placeholder="一句话简介" value="' + esc(activeLesson.summary || '') + '"/>' +
+                  '<select id="av-edit-lesson-preset" class="input input-sm">' +
+                    PRESET_ORDER.map(function (pid) { return '<option value="' + pid + '"' + (activeLesson.linkedPresetId === pid ? ' selected' : '') + '>配套：' + esc(AV_PRESETS[pid].name) + '</option>'; }).join('') +
+                  '</select>' +
+                '</div>' +
+                '<textarea id="av-edit-lesson-points" class="input av-bulk-textarea mt-1" rows="2" placeholder="核心要点（每行或用中文分号；隔开）">' + esc((activeLesson.keyPoints || []).join('\n')) + '</textarea>' +
+                '<textarea id="av-edit-lesson-errors" class="input av-bulk-textarea mt-1" rows="2" placeholder="常见失误（每行或用中文分号；隔开）">' + esc((activeLesson.commonErrors || []).join('\n')) + '</textarea>' +
+                '<div class="flex flex-wrap gap-2 mt-2">' +
+                  '<button type="button" class="btn btn-xs btn-primary" id="btn-av-save-edit-lesson">保存修改</button>' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cancel-edit-lesson">取消</button>' +
+                '</div>' +
+              '</div>'
+            : '') +
           '<p class="fs-12 text-muted mb-2" style="line-height:1.5;">' + esc(activeLesson.summary || '') + ((Number(activeLesson.lastPosSec) || 0) > 2 ? (' · 上次播放 ' + fmtSec(activeLesson.lastPosSec) + (activeLesson.durationSec ? (' / ' + fmtSec(activeLesson.durationSec)) : '')) : '') + '</p>' +
 
           '<div class="av-player-wrap">' +
@@ -2307,19 +2730,27 @@
           '<div class="av-player-toolbar">' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-prev-ep"' + (prevId ? '' : ' disabled') + '>⏮ 上一集</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-next-ep"' + (nextId ? '' : ' disabled') + '>下一集 ⏭</button>' +
-            '<button type="button" class="btn btn-xs ' + (cm.autoPlayNext ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-autoplay">🔁 连播:' + (cm.autoPlayNext ? '开' : '关') + '</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-bind-single-bar">📂 换视频</button>' +
-            [0.25, 0.5, 0.75, 1, 1.5, 2].map(function (spd) {
-              return '<button type="button" class="btn btn-xs ' + (Math.abs(uiMem.playbackRate - spd) < 0.01 ? 'btn-primary' : 'btn-secondary') + '" data-av-speed="' + spd + '">' + spd + 'x</button>';
-            }).join('') +
-            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="-0.05">-帧</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="0.05">+帧</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary tabular" id="btn-av-cycle-speed">⏱ ' + uiMem.playbackRate + 'x</button>' +
             '<button type="button" class="btn btn-xs ' + (activeLesson.abLoop && activeLesson.abLoop.a !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-set-a">设A' + (activeLesson.abLoop && activeLesson.abLoop.a !== null ? (' ' + fmtSec(activeLesson.abLoop.a)) : '') + '</button>' +
             '<button type="button" class="btn btn-xs ' + (activeLesson.abLoop && activeLesson.abLoop.b !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-set-b">设B' + (activeLesson.abLoop && activeLesson.abLoop.b !== null ? (' ' + fmtSec(activeLesson.abLoop.b)) : '') + '</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-ab">清AB</button>' +
-            '<button type="button" class="btn btn-xs ' + (uiMem.mirrorLesson ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-mirror">↔ 镜像</button>' +
-            '<button type="button" class="btn btn-xs ' + (isCachedHere ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cache-idb">' + (isCachedHere ? '💾 已存本机' : '💾 存本机离线') + '</button>' +
+            '<button type="button" class="btn btn-xs ' + (isCachedHere ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cache-idb">' + (isCachedHere ? '💾 已缓存' : '💾 离线') + '</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-send-to-compare">🎬 去对比</button>' +
+            '<button type="button" class="btn btn-xs ' + (isFocusedHere ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-focus">' + (isFocusedHere ? '📌 已设焦点' : '📌 上场焦点') + '</button>' +
           '</div>' +
+          '<details class="av-tools-fold mt-1">' +
+            '<summary>🛠️ 更多播控（连播 / 精确倍速 / ±帧 / 镜像 / 换视频）</summary>' +
+            '<div class="av-player-toolbar">' +
+              '<button type="button" class="btn btn-xs ' + (cm.autoPlayNext ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-autoplay">🔁 连播:' + (cm.autoPlayNext ? '开' : '关') + '</button>' +
+              [0.25, 0.5, 0.75, 1, 1.5, 2].map(function (spd) {
+                return '<button type="button" class="btn btn-xs ' + (Math.abs(uiMem.playbackRate - spd) < 0.01 ? 'btn-primary' : 'btn-secondary') + '" data-av-speed="' + spd + '">' + spd + 'x</button>';
+              }).join('') +
+              '<button type="button" class="btn btn-xs btn-secondary" data-av-step="-0.05">-帧</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" data-av-step="0.05">+帧</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-ab">清AB</button>' +
+              '<button type="button" class="btn btn-xs ' + (uiMem.mirrorLesson ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-mirror">↔ 镜像</button>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-bind-single-bar">📂 换视频</button>' +
+            '</div>' +
+          '</details>' +
           (stdRef
             ? '<details class="fold-panel mt-2"><summary><span>📖 对照「' + esc(getCategoryMeta(activeLesson.categoryId).name) + '」标准动作要点</span></summary><div class="fold-panel-body fs-12"><div class="fw-600 mb-1">' + esc(stdRef.title) + '</div><ul class="av-ul">' + (stdRef.keyPoints || []).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></details>'
             : '') +
@@ -2372,74 +2803,68 @@
       );
 
     return (
-      '<div class="space-y-3">' +
+      '<div class="space-y-2">' +
         '<div class="av-top-bar">' +
-          '<div class="fs-12"><strong>当前视图进度：</strong>已接触 <b class="tabular">' + practicedCnt + '</b> / ' + viewLessons.length + ' · 实战稳用 <b class="tabular">' + masteredCnt + '</b> · 本机离线 <b class="tabular">' + idbCnt + '</b> 集</div>' +
+          '<div class="fs-12"><strong>进度：</strong><b class="tabular">' + practicedCnt + '</b>/' + viewLessons.length + ' · 稳用 <b class="tabular">' + masteredCnt + '</b> · 离线 <b class="tabular">' + idbCnt + '</b></div>' +
           '<div class="flex flex-wrap gap-1">' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 场前60秒语音提词</button>' +
-            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-pick-dir">📂 整套导入本地视频</button>' +
-            '<button type="button" class="btn btn-xs ' + (uiMem.showMediaHub ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-media-hub">⚙️ 跨端云源/离线管理</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-toggle-add-lesson">+ 新增章节</button>' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-pick-dir">📂 整套导入</button>' +
+            '<button type="button" class="btn btn-xs ' + (uiMem.showMediaHub ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-media-hub">⚙️ 云源/离线</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-toggle-add-lesson">+ 新增</button>' +
+            '<button type="button" class="btn btn-xs ' + (uiMem.manageListMode ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-manage-list">' + (uiMem.manageListMode ? '完成整理' : '✏️ 整理') + '</button>' +
           '</div>' +
           '<input id="av-batch-file-input" type="file" multiple accept="video/*" class="hidden"/>' +
           '<input id="av-single-file-input" type="file" accept="video/*" class="hidden"/>' +
         '</div>' +
-        '<div class="pill-row">' +
-          '<button type="button" class="pill' + (effView === 'course' ? ' active' : '') + '" data-av-view="course">🎬 我的整套原课程 (' + courseCnt + ')</button>' +
-          '<button type="button" class="pill' + (effView === 'standard' ? ' active' : '') + '" data-av-view="standard">📚 标准6板块技术树 (' + stdCnt + ')</button>' +
-          '<button type="button" class="pill' + (effView === 'all' ? ' active' : '') + '" data-av-view="all">📋 全部 (' + allLessons.length + ')</button>' +
+        '<div class="av-control-strip">' +
+          '<div class="pill-row">' +
+            '<button type="button" class="pill' + (effView === 'course' ? ' active' : '') + '" data-av-view="course">原课程 (' + courseCnt + ')</button>' +
+            '<button type="button" class="pill' + (effView === 'standard' ? ' active' : '') + '" data-av-view="standard">标准6板块 (' + stdCnt + ')</button>' +
+            '<button type="button" class="pill' + (effView === 'all' ? ' active' : '') + '" data-av-view="all">全部 (' + allLessons.length + ')</button>' +
+          '</div>' +
+          '<div class="pill-row">' +
+            '<button type="button" class="pill' + ((cm.sortMode || 'filename_num') === 'filename_num' ? ' active' : '') + '" data-av-sort="filename_num">🔢 序号</button>' +
+            '<button type="button" class="pill' + (cm.sortMode === 'progression' ? ' active' : '') + '" data-av-sort="progression">📈 进阶</button>' +
+            '<button type="button" class="pill' + (cm.sortMode === 'manual' ? ' active' : '') + '" data-av-sort="manual">✋ 手动</button>' +
+          '</div>' +
         '</div>' +
-        '<div class="pill-row">' +
-          '<button type="button" class="pill' + ((cm.sortMode || 'filename_num') === 'filename_num' ? ' active' : '') + '" data-av-sort="filename_num">🔢 按文件名序号</button>' +
-          '<button type="button" class="pill' + (cm.sortMode === 'progression' ? ' active' : '') + '" data-av-sort="progression">📈 按技术进阶</button>' +
-          '<button type="button" class="pill' + (cm.sortMode === 'manual' ? ' active' : '') + '" data-av-sort="manual">✋ 手动排序</button>' +
+        '<div class="av-search-bar">' +
+          '<input id="av-lesson-search" type="search" class="input input-sm" style="flex:1 1 160px;min-width:0;" placeholder="🔍 搜索章节 / 文件名 / 要点…" value="' + esc(uiMem.searchQuery || '') + '"/>' +
+          '<button type="button" class="btn btn-xs btn-ghost' + (uiMem.searchQuery ? '' : ' hidden') + '" id="btn-av-clear-search" aria-label="清空搜索">×</button>' +
+          '<button type="button" class="pill' + (uiMem.onlyUnmastered ? ' active' : '') + '" id="btn-av-quick-unmastered">未掌握</button>' +
+          '<button type="button" class="pill' + (uiMem.onlyPlayable ? ' active' : '') + '" id="btn-av-quick-playable">仅可播</button>' +
+          '<button type="button" class="pill' + (uiMem.showFilters || activeFilterCnt > 0 ? ' active' : '') + '" id="btn-av-toggle-filters">筛选' + (activeFilterCnt > 0 ? ('(' + activeFilterCnt + ')') : '') + ' ▾</button>' +
+          '<span id="av-search-count" class="fs-11 text-muted tabular">' + filtered.length + '/' + viewLessons.length + '</span>' +
         '</div>' +
+        (uiMem.showFilters
+          ? '<div class="av-filter-drawer" id="av-filter-drawer">' +
+              '<div class="pill-row mb-1">' +
+                '<button type="button" class="pill' + (uiMem.catFilter === 'all' ? ' active' : '') + '" data-av-cat="all">全部板块 (' + viewLessons.length + ')</button>' +
+                CATEGORIES.map(function (c) {
+                  const cnt = viewLessons.filter(function (l) { return l.categoryId === c.id; }).length;
+                  return '<button type="button" class="pill' + (uiMem.catFilter === c.id ? ' active' : '') + '" data-av-cat="' + c.id + '">' + c.icon + ' ' + esc(c.name) + ' ' + cnt + '</button>';
+                }).join('') +
+              '</div>' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="pill-row">' +
+                  '<button type="button" class="pill' + (uiMem.masteryFilter === 'all' ? ' active' : '') + '" data-av-mastery-filter="all">全部熟练度</button>' +
+                  MASTERY_LABELS.map(function (lbl, idx) {
+                    return '<button type="button" class="pill' + (String(uiMem.masteryFilter) === String(idx) ? ' active' : '') + '" data-av-mastery-filter="' + idx + '">' + lbl + '</button>';
+                  }).join('') +
+                '</div>' +
+                (activeFilterCnt > 0 || uiMem.onlyUnmastered || uiMem.onlyPlayable || uiMem.searchQuery
+                  ? '<button type="button" class="btn btn-xs btn-ghost" id="btn-av-reset-filters">重置全部筛选</button>'
+                  : '') +
+              '</div>' +
+            '</div>'
+          : '') +
+        undoHtml +
         resumeHtml +
         dirRestoreHtml +
         mediaHubHtml +
         addFormHtml +
-        '<div class="pill-row">' +
-          '<button type="button" class="pill' + (uiMem.catFilter === 'all' ? ' active' : '') + '" data-av-cat="all">全部板块 (' + viewLessons.length + ')</button>' +
-          CATEGORIES.map(function (c) {
-            const cnt = viewLessons.filter(function (l) { return l.categoryId === c.id; }).length;
-            return '<button type="button" class="pill' + (uiMem.catFilter === c.id ? ' active' : '') + '" data-av-cat="' + c.id + '">' + c.icon + ' ' + esc(c.name) + ' ' + cnt + '</button>';
-          }).join('') +
-        '</div>' +
-        '<div class="pill-row">' +
-          '<button type="button" class="pill' + (uiMem.masteryFilter === 'all' ? ' active' : '') + '" data-av-mastery-filter="all">全部熟练度</button>' +
-          MASTERY_LABELS.map(function (lbl, idx) {
-            return '<button type="button" class="pill' + (String(uiMem.masteryFilter) === String(idx) ? ' active' : '') + '" data-av-mastery-filter="' + idx + '">' + lbl + '</button>';
-          }).join('') +
-        '</div>' +
         '<div class="av-studio-grid">' +
-          '<div class="av-lesson-list space-y-2">' +
-            (filtered.length
-              ? filtered.map(function (l, idx) {
-                  const isAct = activeLesson && activeLesson.id === l.id;
-                  const mCls = MASTERY_CLASSES[clamp(Number(l.mastery) || 0, 0, 3)];
-                  const srcInfo = getLessonPlaybackSource(l, av);
-                  const pct = (l.durationSec > 0 && l.lastPosSec > 0) ? Math.min(100, Math.round((l.lastPosSec / l.durationSec) * 100)) : 0;
-                  const srcDot = srcInfo.kind === 'local' ? ' · 📁' : (srcInfo.kind === 'idb' ? ' · 💾' : (srcInfo.kind === 'cloud' ? ' · ☁️' : ''));
-                  const tierTag = cm.sortMode === 'progression' ? (' · ' + computeProgressionRank(l).tierLabel) : '';
-                  return (
-                    '<div class="av-lesson-item' + (isAct ? ' is-active' : '') + '">' +
-                      '<button type="button" class="av-lesson-select" data-av-select-lesson="' + esc(l.id) + '">' +
-                        '<div class="flex items-center justify-between gap-2">' +
-                          '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + tierTag + srcDot + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
-                          '<span class="av-mastery-badge ' + mCls + '">' + MASTERY_LABELS[clamp(Number(l.mastery) || 0, 0, 3)] + '</span>' +
-                        '</div>' +
-                        '<div class="fw-600 fs-13 mt-1" style="text-align:left;">' + esc(l.title) + '</div>' +
-                        (pct > 0 ? '<div class="av-ep-progress mt-1"><div class="av-ep-progress-fill" style="width:' + pct + '%;"></div></div>' : '') +
-                      '</button>' +
-                      '<div class="av-lesson-ops">' +
-                        '<button type="button" class="btn btn-xs btn-ghost" data-av-move-lesson="' + esc(l.id) + ':-1" aria-label="上移">↑</button>' +
-                        '<button type="button" class="btn btn-xs btn-ghost" data-av-move-lesson="' + esc(l.id) + ':1" aria-label="下移">↓</button>' +
-                        '<button type="button" class="btn btn-xs btn-ghost" data-av-del-lesson="' + esc(l.id) + '" aria-label="删除章节">删</button>' +
-                      '</div>' +
-                    '</div>'
-                  );
-                }).join('')
-              : '<div class="card fs-12 text-muted">当前筛选下暂无章节。</div>') +
+          '<div class="av-lesson-list space-y-2" id="av-lesson-list-slot">' +
+            renderLessonListInnerHtml(av, filtered, activeLesson, cm) +
           '</div>' +
           detailHtml +
         '</div>' +
@@ -2489,11 +2914,24 @@
               ? '✅ 今日训练已切为「赛前轻负荷神经激活」，保留状态不耗竭。'
               : (pm.shouldWarn ? '建议避开大重量腿部/过头推力竭组，可一键减载为「神经激活」或将今日课表与休息日对调。' : '当前距下次打球大于 24 小时，可按原定力量分化稳步渐进。')) +
           '</div>' +
-          '<div class="flex flex-wrap gap-2">' +
-            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-apply-deload">⚡ 一键切赛前轻负荷激活</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-swap-day">🔄 与休息/非练腿日对调</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" data-av-start-preset="av_pre_warmup">🔥 加载场前激活热身</button>' +
-          '</div>' +
+          (pm.shouldWarn
+            ? '<div class="flex flex-wrap gap-2">' +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-av-apply-deload">⚡ 一键切赛前轻负荷激活</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-swap-day">🔄 与休息/非练腿日对调</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" data-av-start-preset="av_pre_warmup">🔥 场前激活热身</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 场前60秒语音</button>' +
+              '</div>'
+            : '<div class="flex flex-wrap gap-2">' +
+                '<button type="button" class="btn btn-xs btn-primary" data-av-start-preset="av_pre_warmup">🔥 场前10分钟激活热身</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 场前60秒语音提词</button>' +
+              '</div>' +
+              '<details class="fold-panel mt-2">' +
+                '<summary><span>⚙️ 手动赛前减载 / 调休（非赛前日一般无需操作）</span></summary>' +
+                '<div class="fold-panel-body flex flex-wrap gap-2">' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-apply-deload">⚡ 一键切赛前轻负荷激活</button>' +
+                  '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-swap-day">🔄 与休息/非练腿日对调</button>' +
+                '</div>' +
+              '</details>') +
         '</div>' +
 
         '<div class="card av-shield-card">' +
@@ -2536,6 +2974,10 @@
   function renderCompareSubtabHtml(av) {
     const isMob = typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth <= 768;
     const layout = uiMem.cmpLayout || (isMob ? 'stack' : 'side');
+    const playableRefs = (av.lessons || []).filter(function (l) {
+      return getLessonPlaybackSource(l, av).kind !== 'none';
+    });
+    const curRefLessonId = (compareRefMount && compareRefMount.lessonId) || '';
     return (
       '<div class="space-y-3">' +
         '<div class="card">' +
@@ -2555,7 +2997,8 @@
             }).join('') +
             '<button type="button" class="btn btn-xs btn-secondary" data-av-cmp-step="-0.05">⏮ -帧</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" data-av-cmp-step="0.05">+帧 ⏭</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cmp-sync-mark">🔗 对齐击球帧' + (uiMem.cmpSyncOffsetSec ? (' (' + (uiMem.cmpSyncOffsetSec > 0 ? '+' : '') + round1(uiMem.cmpSyncOffsetSec) + 's)') : '') + '</button>' +
+            '<button type="button" class="btn btn-xs ' + (Math.abs(uiMem.cmpSyncOffsetSec) > 0.01 ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cmp-sync-mark">🔗 对齐击球帧' + (Math.abs(uiMem.cmpSyncOffsetSec) > 0.01 ? (' (' + (uiMem.cmpSyncOffsetSec > 0 ? '+' : '') + round1(uiMem.cmpSyncOffsetSec) + 's)') : '') + '</button>' +
+            (Math.abs(uiMem.cmpSyncOffsetSec) > 0.01 ? '<button type="button" class="btn btn-xs btn-ghost" id="btn-av-cmp-sync-reset">清偏移</button>' : '') +
             '<button type="button" class="btn btn-xs ' + (uiMem.cmpLoopA !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cmp-set-a">A</button>' +
             '<button type="button" class="btn btn-xs ' + (uiMem.cmpLoopB !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cmp-set-b">B</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cmp-clear-ab">清AB</button>' +
@@ -2566,10 +3009,16 @@
 
         '<div class="av-compare-grid' + (layout === 'side' ? ' is-side' : '') + '">' +
           '<div class="card av-cmp-pane">' +
-            '<div class="flex items-center justify-between gap-2 mb-1">' +
-              '<span class="fw-600 fs-12">📘 教学参考视频' + (compareRefMount ? (' · ' + esc(compareRefMount.name)) : '') + '</span>' +
-              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cmp-ref-pick">选教学视频</button>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 mb-1">' +
+              '<span class="fw-600 fs-12" style="min-width:0;overflow-wrap:anywhere;">📘 教学参考视频' + (compareRefMount ? (' · ' + esc(compareRefMount.name)) : '') + '</span>' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cmp-ref-pick">选本地文件</button>' +
             '</div>' +
+            '<select id="av-cmp-ref-lesson-select" class="input input-sm mb-1" aria-label="从课程库选参考视频">' +
+              '<option value="">-- 从已有课程库直接选参考视频 (' + playableRefs.length + ' 可播) --</option>' +
+              playableRefs.map(function (l) {
+                return '<option value="' + esc(l.id) + '"' + (curRefLessonId === l.id ? ' selected' : '') + '>' + esc(l.title) + '</option>';
+              }).join('') +
+            '</select>' +
             '<input id="av-cmp-ref-file" type="file" accept="video/*" class="hidden"/>' +
             '<div class="av-player-wrap"><video id="av-cmp-ref-video" class="av-video' + (uiMem.cmpMirrorRef ? ' is-mirrored' : '') + '" controls playsinline muted webkit-playsinline></video></div>' +
           '</div>' +
@@ -2633,9 +3082,43 @@
     const d = uiMem.matchDraft;
     const today = getTodayStr(ctx);
     const logs = (av.matchLogs || []).slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    const focusLessons = (av.courtFocusIds || []).map(function (id) {
+      return (av.lessons || []).find(function (l) { return l.id === id; });
+    }).filter(Boolean);
+    const isEditingMatch = Boolean(uiMem.editingMatchId);
 
     return (
       '<div class="space-y-3">' +
+        '<div class="card av-focus-card" id="av-court-focus-card">' +
+          '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
+            '<div><div class="fw-700 fs-13">📌 今日上场任务卡（' + focusLessons.length + '/3 个焦点动作）</div><div class="fs-11 text-muted">看课时点「上场焦点」即可固定在此，赛前一键语音播报</div></div>' +
+            '<div class="flex flex-wrap gap-1">' +
+              '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 播报上场提词</button>' +
+              (!focusLessons.length && rec.lessons[0]
+                ? '<button type="button" class="btn btn-xs btn-primary" id="btn-av-pin-recommended">+ 加入推荐动作</button>'
+                : '') +
+            '</div>' +
+          '</div>' +
+          (!focusLessons.length
+            ? '<div class="fs-12 text-muted">尚未锁定上场焦点。可点右上角把推荐动作加入，或在「技术视频库」挑选 1–3 节重点动作。</div>'
+            : '<div class="space-y-2">' + focusLessons.map(function (fl) {
+                const mCls = MASTERY_CLASSES[clamp(Number(fl.mastery) || 0, 0, 3)];
+                const kp = (fl.keyPoints && fl.keyPoints[0]) ? fl.keyPoints[0] : (fl.summary || '');
+                return '<div class="av-focus-row">' +
+                  '<div style="flex:1;min-width:0;">' +
+                    '<div class="flex flex-wrap items-center gap-1"><span class="fw-600 fs-12">' + esc(fl.title) + '</span><span class="av-mastery-badge ' + mCls + '">' + MASTERY_LABELS[clamp(Number(fl.mastery) || 0, 0, 3)] + '</span></div>' +
+                    '<div class="fs-11 text-muted mt-1" style="overflow-wrap:anywhere;">' + esc(kp) + '</div>' +
+                  '</div>' +
+                  '<div class="flex flex-wrap items-center gap-1">' +
+                    '<button type="button" class="btn btn-xs btn-secondary" data-av-jump-lesson="' + esc(fl.id) + '">📺</button>' +
+                    '<button type="button" class="btn btn-xs btn-secondary" data-av-focus-mastery="' + esc(fl.id) + ':2">做出</button>' +
+                    '<button type="button" class="btn btn-xs btn-primary" data-av-focus-mastery="' + esc(fl.id) + ':3">稳用</button>' +
+                    '<button type="button" class="btn btn-xs btn-ghost" data-av-remove-focus="' + esc(fl.id) + '" aria-label="移出焦点">×</button>' +
+                  '</div>' +
+                '</div>';
+              }).join('') + '</div>') +
+        '</div>' +
+
         '<div class="card av-rec-card">' +
           '<div class="fw-700 fs-13 mb-1">🧠 实战失误 → 课程 & 体能自动闭环推荐</div>' +
           '<div class="fs-12 text-muted mb-2">' +
@@ -2652,8 +3135,10 @@
         '<div class="split-layout">' +
           '<div class="card">' +
             '<div class="card-header">' +
-              '<div><h3 class="card-title">30 秒约球实战打卡</h3><p class="card-sub">保存后自动写入气排球球类消耗、疲劳恢复图与青莲渡修为 EXP</p></div>' +
+              '<div><h3 class="card-title">' + (isEditingMatch ? '✏️ 编辑约球记录' : '30 秒约球实战打卡') + '</h3><p class="card-sub">' + (isEditingMatch ? '保存后将同步更新对应的球类消耗记录' : '保存后自动写入气排球球类消耗、疲劳恢复图与青莲渡修为 EXP') + '</p></div>' +
+              (isEditingMatch ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cancel-edit-match">取消编辑</button>' : '') +
             '</div>' +
+            (isEditingMatch ? '<div class="av-edit-banner fs-12 mb-2">正在修改历史约球记录，提交后不会重复新增消耗。</div>' : '') +
             '<div class="grid grid-3" style="gap:8px;">' +
               '<div class="form-group"><label class="form-label" for="av-match-date">日期</label><input id="av-match-date" type="date" class="input input-sm" value="' + esc(d.date || today) + '"/></div>' +
               '<div class="form-group"><label class="form-label" for="av-match-min">时长(分)</label><input id="av-match-min" type="number" min="10" max="360" class="input input-sm tabular" value="' + (d.minutes || 60) + '"/></div>' +
@@ -2710,7 +3195,7 @@
             '</details>' +
 
             '<input id="av-match-note" type="text" class="input input-sm mt-2" placeholder="一句话复盘（如：第二局开始落地注意膝对脚趾舒服很多）" value="' + esc(d.note || '') + '"/>' +
-            '<button type="button" class="btn btn-sm btn-primary mt-2" style="width:100%;" id="btn-av-save-match">✓ 保存约球记录并同步消耗/疲劳</button>' +
+            '<button type="button" class="btn btn-sm btn-primary mt-2" style="width:100%;" id="btn-av-save-match">' + (isEditingMatch ? '✓ 保存修改并同步消耗' : '✓ 保存约球记录并同步消耗/疲劳') + '</button>' +
           '</div>' +
 
           '<div class="card">' +
@@ -2719,6 +3204,7 @@
               '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-export-csv">导出战绩CSV</button>' +
             '</div>' +
             '<div style="display:flex;justify-content:center;">' + renderSkillRadarSvg(rec.averages) + '</div>' +
+            renderProgressTrendSvg(av.matchLogs, av.reviewLogs) +
             '<div class="space-y-2 mt-2">' +
               (!logs.length
                 ? '<div class="fs-12 text-muted" style="text-align:center;">记录第一场约球后自动生成雷达均值曲线与失误闭环。</div>'
@@ -2732,7 +3218,10 @@
                         (m.errorTags && m.errorTags.length ? '<div class="fs-11 text-muted">失误：' + esc(m.errorTags.map(function (id) { const f = ERROR_TAGS.find(function (t) { return t.id === id; }); return f ? f.label : id; }).join('、')) + '</div>' : '') +
                         (m.note ? '<div class="fs-12 mt-1" style="overflow-wrap:anywhere;">' + esc(m.note) + '</div>' : '') +
                       '</div>' +
-                      '<button type="button" class="btn btn-xs btn-ghost" data-av-del-match="' + esc(m.id) + '">删</button>' +
+                      '<div class="flex items-center gap-1">' +
+                        '<button type="button" class="btn btn-xs btn-ghost" data-av-edit-match="' + esc(m.id) + '">改</button>' +
+                        '<button type="button" class="btn btn-xs btn-ghost" data-av-del-match="' + esc(m.id) + '">删</button>' +
+                      '</div>' +
                     '</div>';
                   }).join('')) +
             '</div>' +
@@ -2781,7 +3270,10 @@
     const prof = (ctx.PA && ctx.PA.resolveUserPostureProfile) ? ctx.PA.resolveUserPostureProfile(ctx.appState, ctx.uiState) : null;
     const rec = computeSmartRecommendations(av, prof);
     const mastered = (av.lessons || []).filter(function (l) { return Number(l.mastery) >= 3; }).length;
-    const topTitle = rec.lessons[0] ? rec.lessons[0].title : '基础低重心准备姿势';
+    const pinnedFirst = (av.courtFocusIds || []).map(function (id) {
+      return (av.lessons || []).find(function (l) { return l.id === id; });
+    }).filter(Boolean)[0] || null;
+    const focusLine = pinnedFirst ? ('本周焦点：' + pinnedFirst.title) : ('推荐精练：' + (rec.lessons[0] ? rec.lessons[0].title : '基础低重心准备姿势'));
     return (
       '<div class="card av-dash-card" id="av-dashboard-widget">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
@@ -2790,7 +3282,7 @@
               '<span class="fw-700 fs-13">🏐 气排球双轨进度</span>' +
               (pm.isMatchToday ? '<span class="badge badge-warning">今日打球日</span>' : (pm.isMatchTomorrow ? '<span class="badge badge-warning">明日打球 · 赛前24h</span>' : (pm.nextMatch ? '<span class="badge">下次 ' + esc(pm.nextMatch.weekdayName) + '</span>' : ''))) +
             '</div>' +
-            '<div class="fs-12 text-muted mt-1">实战稳用 <b class="tabular">' + mastered + '/' + (av.lessons || []).length + '</b> 节 · 推荐精练：' + esc(topTitle) + '</div>' +
+            '<div class="fs-12 text-muted mt-1">实战稳用 <b class="tabular">' + mastered + '/' + (av.lessons || []).length + '</b> 节 · ' + esc(focusLine) + '</div>' +
           '</div>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 场前语音</button>' +
@@ -2820,13 +3312,16 @@
 
   function renderPlansDualTrackCardHtml(ctx) {
     if (!ctx || !ctx.appState) return '';
+    const av = ensureAvState(ctx.appState);
+    const wdList = sanitizeMatchWeekdays(av.schedule.fixedWeekdays);
+    const wdText = wdList.map(function (i) { return WEEKDAY_NAMES[i]; }).join('/');
     const isAct = ctx.appState.activePlanId === DUAL_PLAN_ID;
     return (
       '<div class="card av-plan-promo" id="av-plans-dual-card">' +
         '<div class="flex flex-wrap items-center justify-between gap-2">' +
           '<div style="flex:1;min-width:0;">' +
-            '<div class="fw-700 fs-13">🏐 气排球双轨专项周计划（3力量 + 2气排球 + 2恢复）</div>' +
-            '<div class="fs-12 text-muted mt-1">周一护膝弹跳 · 周三肩袖防伤 · 周五核心抗旋 · 周四/周日气排球（错开 24–48h 防疲劳）</div>' +
+            '<div class="fw-700 fs-13">🏐 气排球双轨专项周计划（动态匹配打球日）</div>' +
+            '<div class="fs-12 text-muted mt-1">气排球日：' + esc(wdText) + ' · 自动排布下肢护膝、肩袖防伤与核心抗旋（优先错开 48h）</div>' +
           '</div>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="btn btn-xs ' + (isAct ? 'btn-secondary' : 'btn-primary') + '" id="btn-av-install-plan">' + (isAct ? '✅ 启用中' : '一键启用双轨计划') + '</button>' +
@@ -2872,6 +3367,9 @@
           const ab = el.__avLoopGetter ? el.__avLoopGetter() : null;
           if (ab && ab.a !== null && ab.b !== null && ab.b > ab.a && el.currentTime >= ab.b) {
             try { el.currentTime = ab.a; } catch (e) {}
+            if (el.__avLessonOpts && typeof el.__avLessonOpts.onLoopWrap === 'function') {
+              try { el.__avLessonOpts.onLoopWrap(ab.a); } catch (e) {}
+            }
             return;
           }
           const opts = el.__avLessonOpts;
@@ -2902,7 +3400,7 @@
           opts.lesson.lastPosSec = 0;
           const avSt = touchAv(opts.ctx.appState);
           if (avSt && avSt.cloudMedia && avSt.cloudMedia.autoPlayNext) {
-            const nxt = getAdjacentLessonId(avSt, opts.lesson.id, 1);
+            const nxt = getAdjacentLessonId(avSt, opts.lesson.id, 1, undefined, true);
             if (nxt && nxt !== opts.lesson.id) {
               uiMem.selectedLessonId = nxt;
               avSt.cloudMedia.lastPlayedLessonId = nxt;
@@ -2953,10 +3451,26 @@
       const refV = document.getElementById('av-cmp-ref-video');
       const selfV = document.getElementById('av-cmp-self-video');
       if (refV && compareRefMount && compareRefMount.url) {
-        bindVideoElement(refV, compareRefMount.url, uiMem.cmpSpeed, function () { return { a: uiMem.cmpLoopA, b: uiMem.cmpLoopB }; });
+        bindVideoElement(refV, compareRefMount.url, uiMem.cmpSpeed, function () {
+          if (uiMem.cmpLoopA === null || uiMem.cmpLoopB === null) return null;
+          const off = uiMem.cmpSyncOffsetSec || 0;
+          if (Math.abs(off) <= 0.01) return { a: uiMem.cmpLoopA, b: uiMem.cmpLoopB };
+          return { a: computeSyncedRefTime(uiMem.cmpLoopA, off), b: computeSyncedRefTime(uiMem.cmpLoopB, off) };
+        });
       }
       if (selfV && compareSelfMount && compareSelfMount.url) {
-        bindVideoElement(selfV, compareSelfMount.url, uiMem.cmpSpeed, function () { return { a: uiMem.cmpLoopA, b: uiMem.cmpLoopB }; });
+        bindVideoElement(selfV, compareSelfMount.url, uiMem.cmpSpeed, function () {
+          return { a: uiMem.cmpLoopA, b: uiMem.cmpLoopB };
+        }, {
+          onLoopWrap: function (loopA) {
+            const rV = document.getElementById('av-cmp-ref-video');
+            if (!rV) return;
+            const targetRefT = computeSyncedRefTime(loopA, uiMem.cmpSyncOffsetSec || 0);
+            const dur = Number(rV.duration);
+            const clamped = (isFinite(dur) && dur > 0) ? Math.min(dur, targetRefT) : targetRefT;
+            try { rV.currentTime = clamped; } catch (e) {}
+          }
+        });
       }
     }
   }
@@ -3014,8 +3528,156 @@
       resumeAppliedLessonId = '';
       uiMem.catFilter = 'all';
       uiMem.masteryFilter = 'all';
+      uiMem.searchQuery = '';
+      uiMem.onlyUnmastered = false;
+      uiMem.onlyPlayable = false;
       if (!ctx.uiState) ctx.uiState = {};
       ctx.uiState.avSubTab = 'courses';
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-clear-search')) {
+      uiMem.searchQuery = '';
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-quick-unmastered')) {
+      uiMem.onlyUnmastered = !uiMem.onlyUnmastered;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-quick-playable')) {
+      uiMem.onlyPlayable = !uiMem.onlyPlayable;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-toggle-filters')) {
+      uiMem.showFilters = !uiMem.showFilters;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-reset-filters')) {
+      uiMem.catFilter = 'all';
+      uiMem.masteryFilter = 'all';
+      uiMem.searchQuery = '';
+      uiMem.onlyUnmastered = false;
+      uiMem.onlyPlayable = false;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-toggle-manage-list')) {
+      uiMem.manageListMode = !uiMem.manageListMode;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-edit-lesson')) {
+      uiMem.editingLessonId = (uiMem.editingLessonId === uiMem.selectedLessonId) ? '' : uiMem.selectedLessonId;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-cancel-edit-lesson')) {
+      uiMem.editingLessonId = '';
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-save-edit-lesson')) {
+      const lesson = av.lessons.find(function (l) { return l.id === uiMem.selectedLessonId; });
+      if (!lesson) return true;
+      const tEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-title') : null;
+      const cEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-cat') : null;
+      const sEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-summary') : null;
+      const prEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-preset') : null;
+      const kpEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-points') : null;
+      const erEl = typeof document !== 'undefined' ? document.getElementById('av-edit-lesson-errors') : null;
+      const nextTitle = String((tEl && tEl.value) || '').trim();
+      if (!nextTitle) { if (ctx.showToast) ctx.showToast('章节标题不能为空'); return true; }
+      lesson.title = nextTitle;
+      if (cEl && cEl.value) lesson.categoryId = cEl.value;
+      if (sEl) lesson.summary = String(sEl.value || '').trim();
+      if (prEl && AV_PRESETS[prEl.value]) lesson.linkedPresetId = prEl.value;
+      if (kpEl) {
+        const kps = String(kpEl.value || '').split(/[\r\n；;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        lesson.keyPoints = kps.length ? kps : lesson.keyPoints;
+      }
+      if (erEl) {
+        const ers = String(erEl.value || '').split(/[\r\n；;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+        lesson.commonErrors = ers.length ? ers : lesson.commonErrors;
+      }
+      lesson.updatedAt = Date.now();
+      uiMem.editingLessonId = '';
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) ctx.showToast('已保存章节编辑并同步云端');
+      return true;
+    }
+    if (target.closest('#btn-av-send-to-compare')) {
+      return loadLessonIntoCompareRef(uiMem.selectedLessonId, ctx);
+    }
+    if (target.closest('#btn-av-toggle-focus')) {
+      const lid = uiMem.selectedLessonId;
+      if (!lid) return true;
+      const arr = av.courtFocusIds;
+      const ix = arr.indexOf(lid);
+      if (ix >= 0) {
+        arr.splice(ix, 1);
+        if (ctx.showToast) ctx.showToast('已移出今日上场焦点');
+      } else {
+        if (arr.length >= 3) {
+          if (ctx.showToast) ctx.showToast('上场焦点最多保留 3 个，请先在「实战与统计」移出一个');
+          return true;
+        }
+        arr.push(lid);
+        if (ctx.showToast) ctx.showToast('已加入今日上场焦点（可在「实战与统计」随时播报/勾选进度）');
+      }
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-pin-recommended')) {
+      const prof = (ctx.PA && ctx.PA.resolveUserPostureProfile) ? ctx.PA.resolveUserPostureProfile(ctx.appState, ctx.uiState) : null;
+      const rec = computeSmartRecommendations(av, prof);
+      rec.lessons.slice(0, 2).forEach(function (l) {
+        if (av.courtFocusIds.length < 3 && av.courtFocusIds.indexOf(l.id) === -1) av.courtFocusIds.push(l.id);
+      });
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) ctx.showToast('已将推荐动作加入今日上场焦点');
+      return true;
+    }
+    const rmFocus = target.closest('[data-av-remove-focus]');
+    if (rmFocus) {
+      const fid = rmFocus.getAttribute('data-av-remove-focus');
+      av.courtFocusIds = av.courtFocusIds.filter(function (x) { return x !== fid; });
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    const fmBtn = target.closest('[data-av-focus-mastery]');
+    if (fmBtn) {
+      const parts = fmBtn.getAttribute('data-av-focus-mastery').split(':');
+      const fid = parts[0], lv = clamp(Number(parts[1]) || 0, 0, 3);
+      const fl = av.lessons.find(function (l) { return l.id === fid; });
+      if (fl) {
+        fl.mastery = lv;
+        fl.lastPracticedDate = getTodayStr(ctx);
+        fl.updatedAt = Date.now();
+        touchAv(ctx.appState);
+        if (ctx.persistState) ctx.persistState();
+        if (ctx.renderApp) ctx.renderApp();
+        if (ctx.showToast) ctx.showToast('已更新「' + fl.title + '」为：' + MASTERY_LABELS[lv]);
+      }
+      return true;
+    }
+    if (target.closest('#btn-av-cycle-speed')) {
+      const speeds = [0.25, 0.5, 0.75, 1, 1.5, 2];
+      let curIdx = speeds.findIndex(function (s) { return Math.abs(s - uiMem.playbackRate) < 0.01; });
+      uiMem.playbackRate = speeds[(curIdx + 1) % speeds.length];
+      const vid = typeof document !== 'undefined' ? document.getElementById('av-lesson-video') : null;
+      if (vid) try { vid.playbackRate = uiMem.playbackRate; } catch (e) {}
       if (ctx.renderApp) ctx.renderApp();
       return true;
     }
@@ -3038,6 +3700,7 @@
       const pts = String((pEl && pEl.value) || '').split(/[；;]+/).map(function (x) { return x.trim(); }).filter(Boolean);
       const nl = {
         id: genId('avl'),
+        source: getEffectiveViewMode(av) === 'standard' ? 'standard' : 'course',
         categoryId: (cEl && cEl.value) || 'footwork',
         order: av.lessons.length + 1,
         title: title,
@@ -3082,38 +3745,90 @@
     if (mvBtn) {
       const parts = mvBtn.getAttribute('data-av-move-lesson').split(':');
       const lid = parts[0], dir = Number(parts[1]) || 0;
-      const vis = getVisibleLessons(av);
-      const rest = av.lessons.filter(function (l) { return vis.indexOf(l) === -1; });
-      const idx = vis.findIndex(function (l) { return l.id === lid; });
-      const swapIdx = idx + dir;
-      if (idx >= 0 && swapIdx >= 0 && swapIdx < vis.length) {
-        const tmp = vis[idx]; vis[idx] = vis[swapIdx]; vis[swapIdx] = tmp;
-        const mergedOrder = vis.concat(rest);
-        mergedOrder.forEach(function (l, i) { l.order = i + 1; l.updatedAt = Date.now(); });
-        av.lessons = mergedOrder;
-        av.cloudMedia.sortMode = 'manual';
-        av.cloudMedia.updatedAt = Date.now();
-        touchAv(ctx.appState);
-        if (ctx.persistState) ctx.persistState();
-        if (ctx.renderApp) ctx.renderApp();
+      const fl = getFilteredLessons(av);
+      const fIdx = fl.findIndex(function (l) { return l.id === lid; });
+      const fSwap = fIdx + dir;
+      if (fIdx >= 0 && fSwap >= 0 && fSwap < fl.length) {
+        const vis = getVisibleLessons(av);
+        const rest = av.lessons.filter(function (l) { return vis.indexOf(l) === -1; });
+        const vA = vis.indexOf(fl[fIdx]);
+        const vB = vis.indexOf(fl[fSwap]);
+        if (vA >= 0 && vB >= 0) {
+          const tmp = vis[vA]; vis[vA] = vis[vB]; vis[vB] = tmp;
+          const mergedOrder = vis.concat(rest);
+          mergedOrder.forEach(function (l, i) { l.order = i + 1; l.updatedAt = Date.now(); });
+          av.lessons = mergedOrder;
+          av.cloudMedia.sortMode = 'manual';
+          av.cloudMedia.updatedAt = Date.now();
+          touchAv(ctx.appState);
+          if (ctx.persistState) ctx.persistState();
+          if (ctx.renderApp) ctx.renderApp();
+        }
       }
       return true;
     }
     const delLBtn = target.closest('[data-av-del-lesson]');
     if (delLBtn) {
       const lid = delLBtn.getAttribute('data-av-del-lesson');
-      av.lessons = av.lessons.filter(function (l) { return l.id !== lid; });
+      const idx = av.lessons.findIndex(function (l) { return l.id === lid; });
+      if (idx === -1) return true;
+      finalizePendingUndo();
+      const removed = av.lessons[idx];
+      const m = videoMounts.get(lid) || null;
+      const wasIdb = uiMem.idbInventory.has(lid);
+      const idbMeta = wasIdb ? uiMem.idbInventory.get(lid) : null;
+      const wasFocused = av.courtFocusIds.indexOf(lid) !== -1;
+      av.lessons.splice(idx, 1);
+      av.courtFocusIds = av.courtFocusIds.filter(function (x) { return x !== lid; });
       ensureDeletedMap(ctx.appState)[lid] = Date.now();
-      const m = videoMounts.get(lid);
-      if (m && m.url) safeRevokeObjectUrl(m.url);
       videoMounts.delete(lid);
       uiMem.idbInventory.delete(lid);
-      idbDelete('videos', lid).catch(function () {});
+      if (uiMem.editingLessonId === lid) uiMem.editingLessonId = '';
       if (uiMem.selectedLessonId === lid) uiMem.selectedLessonId = (av.lessons[0] && av.lessons[0].id) || '';
+      uiMem.undoDelete = {
+        lesson: removed,
+        index: idx,
+        mount: m,
+        wasIdb: wasIdb,
+        idbMeta: idbMeta,
+        wasFocused: wasFocused,
+        expiresAt: Date.now() + 8000
+      };
+      undoTimer = setTimeout(function () {
+        finalizePendingUndo();
+        if (ctx.renderApp) ctx.renderApp();
+      }, 8000);
+      if (undoTimer && typeof undoTimer.unref === 'function') undoTimer.unref();
       touchAv(ctx.appState);
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
-      if (ctx.showToast) ctx.showToast('已删除该章节');
+      if (ctx.showToast) ctx.showToast('已删除「' + removed.title + '」，8 秒内可撤销恢复');
+      return true;
+    }
+    if (target.closest('#btn-av-undo-delete')) {
+      const u = uiMem.undoDelete;
+      if (u && u.lesson) {
+        if (undoTimer) { clearTimeout(undoTimer); undoTimer = null; }
+        uiMem.undoDelete = null;
+        const insIdx = Math.min(Math.max(0, u.index), av.lessons.length);
+        av.lessons.splice(insIdx, 0, u.lesson);
+        if (ctx.appState.deletedIds) delete ctx.appState.deletedIds[u.lesson.id];
+        if (u.mount) videoMounts.set(u.lesson.id, u.mount);
+        if (u.wasIdb && u.idbMeta) uiMem.idbInventory.set(u.lesson.id, u.idbMeta);
+        if (u.wasFocused && av.courtFocusIds.length < 3 && av.courtFocusIds.indexOf(u.lesson.id) === -1) {
+          av.courtFocusIds.push(u.lesson.id);
+        }
+        uiMem.selectedLessonId = u.lesson.id;
+        touchAv(ctx.appState);
+        if (ctx.persistState) ctx.persistState();
+        if (ctx.renderApp) ctx.renderApp();
+        if (ctx.showToast) ctx.showToast('已撤销删除，恢复「' + u.lesson.title + '」');
+      }
+      return true;
+    }
+    if (target.closest('#btn-av-dismiss-undo')) {
+      finalizePendingUndo();
+      if (ctx.renderApp) ctx.renderApp();
       return true;
     }
     const viewBtn = target.closest('[data-av-view]');
@@ -3134,6 +3849,7 @@
     }
     if (target.closest('#btn-av-toggle-media-hub')) {
       uiMem.showMediaHub = !uiMem.showMediaHub;
+      if (!uiMem.showMediaHub) uiMem.confirmClearIdb = false;
       if (uiMem.showMediaHub) refreshIdbInventory(ctx);
       if (ctx.renderApp) ctx.renderApp();
       return true;
@@ -3151,6 +3867,17 @@
       return true;
     }
     if (target.closest('#btn-av-clear-all-idb')) {
+      uiMem.confirmClearIdb = true;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-cancel-clear-idb')) {
+      uiMem.confirmClearIdb = false;
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-confirm-clear-idb')) {
+      uiMem.confirmClearIdb = false;
       clearAllIdbVideos(ctx);
       return true;
     }
@@ -3197,7 +3924,7 @@
     }
     if (target.closest('#btn-av-prev-ep') || target.closest('#btn-av-next-ep')) {
       const dir = target.closest('#btn-av-prev-ep') ? -1 : 1;
-      const nextId = getAdjacentLessonId(av, uiMem.selectedLessonId, dir);
+      const nextId = getAdjacentLessonId(av, uiMem.selectedLessonId, dir, undefined, true);
       if (nextId) {
         uiMem.selectedLessonId = nextId;
         av.cloudMedia.lastPlayedLessonId = nextId;
@@ -3326,10 +4053,21 @@
       const arr = av.schedule.fixedWeekdays;
       const ix = arr.indexOf(wd);
       if (ix >= 0) arr.splice(ix, 1); else arr.push(wd);
-      arr.sort();
+      arr.sort(function (a, b) { return a - b; });
+      let resched = false;
+      if (ctx.appState.activePlanId === DUAL_PLAN_ID && arr.length > 0) {
+        if (!Array.isArray(ctx.appState.customPlans)) ctx.appState.customPlans = [];
+        const planObj = buildDualTrackPlanObj(arr);
+        const existIdx = ctx.appState.customPlans.findIndex(function (p) { return p && p.id === DUAL_PLAN_ID; });
+        if (existIdx >= 0) ctx.appState.customPlans[existIdx] = planObj;
+        else ctx.appState.customPlans.push(planObj);
+        if (ctx.appState.planOverrides && ctx.appState.planOverrides[DUAL_PLAN_ID]) delete ctx.appState.planOverrides[DUAL_PLAN_ID];
+        resched = true;
+      }
       touchAv(ctx.appState);
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
+      if (resched && ctx.showToast) ctx.showToast('已更新固定打球日并同步重排双轨周计划');
       return true;
     }
     if (target.closest('#btn-av-add-upcoming')) {
@@ -3375,6 +4113,11 @@
       const rV = typeof document !== 'undefined' ? document.getElementById('av-cmp-ref-video') : null;
       const sV = typeof document !== 'undefined' ? document.getElementById('av-cmp-self-video') : null;
       const shouldPlay = (rV && rV.paused) || (sV && sV.paused);
+      if (shouldPlay && rV && sV && Math.abs(uiMem.cmpSyncOffsetSec || 0) > 0.01) {
+        const refT = computeSyncedRefTime(sV.currentTime || 0, uiMem.cmpSyncOffsetSec);
+        const dur = Number(rV.duration);
+        try { rV.currentTime = (isFinite(dur) && dur > 0) ? Math.min(dur, refT) : refT; } catch (e) {}
+      }
       [rV, sV].forEach(function (v) {
         if (!v) return;
         try {
@@ -3398,10 +4141,21 @@
     const cstBtn = target.closest('[data-av-cmp-step]');
     if (cstBtn) {
       const delta = Number(cstBtn.getAttribute('data-av-cmp-step')) || 0;
-      ['av-cmp-ref-video', 'av-cmp-self-video'].forEach(function (id) {
-        const v = typeof document !== 'undefined' ? document.getElementById(id) : null;
-        if (v) try { if (typeof v.pause === 'function') v.pause(); v.currentTime = Math.max(0, (v.currentTime || 0) + delta); } catch (e) {}
-      });
+      const rV = typeof document !== 'undefined' ? document.getElementById('av-cmp-ref-video') : null;
+      const sV = typeof document !== 'undefined' ? document.getElementById('av-cmp-self-video') : null;
+      if (sV) try { if (typeof sV.pause === 'function') sV.pause(); sV.currentTime = Math.max(0, (sV.currentTime || 0) + delta); } catch (e) {}
+      if (rV) {
+        try {
+          if (typeof rV.pause === 'function') rV.pause();
+          if (sV && Math.abs(uiMem.cmpSyncOffsetSec || 0) > 0.01) {
+            const refT = computeSyncedRefTime(sV.currentTime || 0, uiMem.cmpSyncOffsetSec);
+            const dur = Number(rV.duration);
+            rV.currentTime = (isFinite(dur) && dur > 0) ? Math.min(dur, refT) : refT;
+          } else {
+            rV.currentTime = Math.max(0, (rV.currentTime || 0) + delta);
+          }
+        } catch (e) {}
+      }
       return true;
     }
     if (target.closest('#btn-av-cmp-sync-mark')) {
@@ -3409,6 +4163,12 @@
       const sV = typeof document !== 'undefined' ? document.getElementById('av-cmp-self-video') : null;
       uiMem.cmpSyncOffsetSec = (sV ? (sV.currentTime || 0) : 0) - (rV ? (rV.currentTime || 0) : 0);
       if (ctx.showToast) ctx.showToast('已标记击球同步偏移：' + round1(uiMem.cmpSyncOffsetSec) + 's');
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-cmp-sync-reset')) {
+      uiMem.cmpSyncOffsetSec = 0;
+      if (ctx.showToast) ctx.showToast('已清除击球同步偏移');
       if (ctx.renderApp) ctx.renderApp();
       return true;
     }
@@ -3477,10 +4237,43 @@
       if (ctx.renderApp) ctx.renderApp();
       return true;
     }
+    const editMBtn = target.closest('[data-av-edit-match]');
+    if (editMBtn) {
+      const mid = editMBtn.getAttribute('data-av-edit-match');
+      const hit = av.matchLogs.find(function (m) { return m.id === mid; });
+      if (hit) {
+        uiMem.editingMatchId = hit.id;
+        uiMem.matchDraft = {
+          date: hit.date || '',
+          minutes: Number(hit.minutes) || 60,
+          intensity: hit.intensity || 'moderate',
+          wins: Number(hit.wins) || 0,
+          losses: Number(hit.losses) || 0,
+          ratings: Object.assign({ serve: 3, bump: 3, set: 3, spike: 3, defense: 3 }, hit.ratings || {}),
+          errorTags: Array.isArray(hit.errorTags) ? hit.errorTags.slice() : [],
+          note: hit.note || '',
+          counters: Object.assign({ serveAce: 0, serveErr: 0, bumpOk: 0, bumpErr: 0, spikeKill: 0, spikeErr: 0, blockTouch: 0 }, hit.counters || {})
+        };
+        if (ctx.renderApp) ctx.renderApp();
+      }
+      return true;
+    }
+    if (target.closest('#btn-av-cancel-edit-match')) {
+      uiMem.editingMatchId = '';
+      uiMem.matchDraft = {
+        date: '', minutes: 60, intensity: 'moderate', wins: 2, losses: 1,
+        ratings: { serve: 3, bump: 3, set: 3, spike: 3, defense: 3 },
+        errorTags: [], note: '',
+        counters: { serveAce: 0, serveErr: 0, bumpOk: 0, bumpErr: 0, spikeKill: 0, spikeErr: 0, blockTouch: 0 }
+      };
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
     if (target.closest('#btn-av-save-match')) return saveMatchLog(ctx);
     const delMBtn = target.closest('[data-av-del-match]');
     if (delMBtn) {
       const mid = delMBtn.getAttribute('data-av-del-match');
+      if (uiMem.editingMatchId === mid) uiMem.editingMatchId = '';
       const hit = av.matchLogs.find(function (m) { return m.id === mid; });
       av.matchLogs = av.matchLogs.filter(function (m) { return m.id !== mid; });
       const delMap = ensureDeletedMap(ctx.appState);
@@ -3525,7 +4318,11 @@
       if (lesson) {
         const prev = videoMounts.get(lesson.id);
         if (prev && prev.url && prev.source !== 'idb') safeRevokeObjectUrl(prev.url);
-        videoMounts.set(lesson.id, { url: safeCreateObjectUrl(f), name: f.name, size: f.size || 0, file: f, source: 'file' });
+        const nextUrl = safeCreateObjectUrl(f);
+        videoMounts.set(lesson.id, { url: nextUrl, name: f.name, size: f.size || 0, file: f, source: 'file' });
+        if (compareRefMount && compareRefMount.sharedFromLesson && compareRefMount.lessonId === lesson.id) {
+          compareRefMount = { url: nextUrl, name: lesson.title, lessonId: lesson.id, sharedFromLesson: true };
+        }
         lesson.videoFileName = f.name;
         lesson.updatedAt = Date.now();
         if (ctx.persistState) ctx.persistState();
@@ -3535,10 +4332,13 @@
       try { target.value = ''; } catch (e) {}
       return true;
     }
+    if (target.id === 'av-cmp-ref-lesson-select' && target.value) {
+      return loadLessonIntoCompareRef(target.value, ctx);
+    }
     if (target.id === 'av-cmp-ref-file' && target.files && target.files[0]) {
       const f = target.files[0];
-      if (compareRefMount && compareRefMount.url) safeRevokeObjectUrl(compareRefMount.url);
-      compareRefMount = { url: safeCreateObjectUrl(f), name: f.name, file: f };
+      if (compareRefMount && compareRefMount.url && !compareRefMount.sharedFromLesson) safeRevokeObjectUrl(compareRefMount.url);
+      compareRefMount = { url: safeCreateObjectUrl(f), name: f.name, file: f, sharedFromLesson: false };
       if (ctx.renderApp) ctx.renderApp();
       return true;
     }
@@ -3562,8 +4362,25 @@
     return false;
   }
 
-  function handleInput(target) {
+  function handleInput(target, ctx) {
     if (!target) return false;
+    if (target.id === 'av-lesson-search') {
+      uiMem.searchQuery = String(target.value || '');
+      if (ctx && ctx.appState && typeof document !== 'undefined') {
+        const av = ensureAvState(ctx.appState);
+        const effView = getEffectiveViewMode(av);
+        const viewLessons = getVisibleLessons(av, effView);
+        const filtered = getFilteredLessons(av, effView);
+        const activeLesson = viewLessons.find(function (l) { return l.id === uiMem.selectedLessonId; }) || filtered[0] || null;
+        const slot = document.getElementById('av-lesson-list-slot');
+        if (slot) slot.innerHTML = renderLessonListInnerHtml(av, filtered, activeLesson, av.cloudMedia || {});
+        const cntEl = document.getElementById('av-search-count');
+        if (cntEl) cntEl.textContent = filtered.length + '/' + viewLessons.length;
+        const clrBtn = document.getElementById('btn-av-clear-search');
+        if (clrBtn && clrBtn.classList) clrBtn.classList.toggle('hidden', !uiMem.searchQuery);
+      }
+      return true;
+    }
     if (target.id === 'av-match-min') { uiMem.matchDraft.minutes = Number(target.value) || 60; return true; }
     if (target.id === 'av-match-wins') { uiMem.matchDraft.wins = Number(target.value) || 0; return true; }
     if (target.id === 'av-match-losses') { uiMem.matchDraft.losses = Number(target.value) || 0; return true; }
@@ -3592,7 +4409,13 @@
     resolveCloudStreamUrl: resolveCloudStreamUrl,
     getLessonPlaybackSource: getLessonPlaybackSource,
     getVisibleLessons: getVisibleLessons,
+    getFilteredLessons: getFilteredLessons,
     getAdjacentLessonId: getAdjacentLessonId,
+    computeSyncedRefTime: computeSyncedRefTime,
+    matchBestStandardRef: matchBestStandardRef,
+    loadLessonIntoCompareRef: loadLessonIntoCompareRef,
+    renderProgressTrendSvg: renderProgressTrendSvg,
+    sanitizeMatchWeekdays: sanitizeMatchWeekdays,
     importBulkCloudUrls: importBulkCloudUrls,
     getLocalMediaAuth: getLocalMediaAuth,
     saveLocalMediaAuth: saveLocalMediaAuth,
