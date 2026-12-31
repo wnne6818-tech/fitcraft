@@ -422,6 +422,25 @@
       merged.localPostureLogs = mergeArrayByKey(loc.localPostureLogs, rem.localPostureLogs, byId, deletedIds, localTs, remoteTs)
         .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
     }
+    if ((loc.airVolleyball && typeof loc.airVolleyball === 'object') || (rem.airVolleyball && typeof rem.airVolleyball === 'object')) {
+      const lAv = (loc.airVolleyball && typeof loc.airVolleyball === 'object') ? loc.airVolleyball : {};
+      const rAv = (rem.airVolleyball && typeof rem.airVolleyball === 'object') ? rem.airVolleyball : {};
+      const lAvTs = Number(lAv.updatedAt) || localTs;
+      const rAvTs = Number(rAv.updatedAt) || remoteTs;
+      const avLocalNewer = lAvTs > rAvTs || (lAvTs === rAvTs && preferLocal);
+      const newerAv = avLocalNewer ? lAv : rAv;
+      const olderAv = avLocalNewer ? rAv : lAv;
+      merged.airVolleyball = {
+        updatedAt: Math.max(lAvTs, rAvTs),
+        schedule: Object.assign({ fixedWeekdays: [3, 6], upcomingDates: [], preMatchHours: 24, lastPreMatchSwapDate: '' }, olderAv.schedule || {}, newerAv.schedule || {}),
+        lessons: mergeArrayByKey(lAv.lessons, rAv.lessons, byId, deletedIds, lAvTs, rAvTs)
+          .sort(function (a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); }),
+        matchLogs: mergeArrayByKey(lAv.matchLogs, rAv.matchLogs, byId, deletedIds, lAvTs, rAvTs)
+          .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }),
+        reviewLogs: mergeArrayByKey(lAv.reviewLogs, rAv.reviewLogs, byId, deletedIds, lAvTs, rAvTs)
+          .sort(function (a, b) { return String(a.date || '').localeCompare(String(b.date || '')); })
+      };
+    }
     merged.customFoods = mergeArrayByKey(loc.customFoods, rem.customFoods, byId, deletedIds, localTs, remoteTs);
     merged.customExercises = mergeArrayByKey(loc.customExercises, rem.customExercises, byId, deletedIds, localTs, remoteTs);
     merged.customPlans = mergeArrayByKey(loc.customPlans, rem.customPlans, byId, deletedIds, localTs, remoteTs);

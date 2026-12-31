@@ -1,4 +1,4 @@
-/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261252)
+/* FitCraft Module: 12-Skin Theme Engine, Smart Modes & 青莲渡 Branding (v20261253)
    - 8 classic/modern skins: Classic Light, Classic Dark, Cyber Neon, Iron Forge, Obsidian Gold, Aurora Glass, Tactical Stealth, Aero Daylight
    - 4 Zhetian cultivation skins: Nine Dragons Bronze, Lotus Ink Wash, Astral Starway, Ancient Saint Body
    - Smart modes: Day/Night auto-switch, Workout-Day fire theme, one-click Zhetian preset, 青莲渡 dynamic branding/splash, CloudSync sync toggle, PWA theme-color sync
@@ -204,6 +204,7 @@
         exercises: '动作百科',
         sleep: '睡眠恢复',
         posture: '体态评估',
+        air_volleyball: '🏐 气排球',
         body: '维度与备份'
       },
       pillTabs: {
@@ -216,6 +217,7 @@
         exercises: '动作百科',
         sleep: '睡眠恢复',
         posture: '体态评估',
+        air_volleyball: '气排球',
         body: '维度与备份'
       },
       mobileTabs: {
@@ -230,6 +232,7 @@
         exercises: '📖 动作百科',
         sleep: '😴 睡眠恢复',
         posture: '🧍 体态评估',
+        air_volleyball: '🏐 气排球',
         body: '📏 维度与备份'
       }
     },
@@ -256,6 +259,7 @@
         exercises: '招式典籍',
         sleep: '吐纳养神',
         posture: '正骨塑形',
+        air_volleyball: '🏐 气排球',
         body: '肉身玉简'
       },
       pillTabs: {
@@ -268,6 +272,7 @@
         exercises: '招式典籍',
         sleep: '吐纳养神',
         posture: '正骨塑形',
+        air_volleyball: '气排球',
         body: '肉身玉简'
       },
       mobileTabs: {
@@ -282,6 +287,7 @@
         exercises: '📖 招式典籍',
         sleep: '🌙 吐纳养神',
         posture: '🧘 正骨塑形',
+        air_volleyball: '🏐 气排球',
         body: '📏 肉身玉简'
       }
     }

@@ -1,4 +1,4 @@
-/* FitCraft Module: Regional Standing & Seated Posture Diagnosis & Corrective Engine (v20261252)
+/* FitCraft Module: Regional Standing & Seated Posture Diagnosis & Corrective Engine (v20261253)
    - Supports Standing (站姿) & Seated (坐姿) regional photo capture & upload across 5 anatomical zones:
      1) cervical_shoulder: 头颈与上背（侧面局部：颅椎角 CVA / 圆肩角 FSA / 上胸椎后凸与富贵包负荷）
      2) shoulder_scapula:  双肩与肩胛（正背面局部：高低肩倾角 / 头颈侧偏 / 上斜方肌耸肩角 / 中线偏移）
@@ -13,7 +13,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261252';
+  const VERSION = 'v20261253';
   const CANVAS_W = 360;
   const CANVAS_H = 400;
 

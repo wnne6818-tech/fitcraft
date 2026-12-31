@@ -4149,3 +4149,304 @@ html[data-skin="zt_saint"] .aw-sticky-bar {
   }
 }
 
+/* Air Volleyball Module (v20261253) */
+.av-hero-card,
+.av-dash-card,
+.av-plan-promo,
+.av-detail-card,
+.av-preset-card,
+.av-cmp-pane,
+.av-shield-card,
+.av-rec-card {
+  min-width: 0;
+}
+.av-dash-card,
+.av-plan-promo {
+  margin-bottom: 10px;
+  padding: 11px 13px;
+  border-color: rgba(37, 99, 235, 0.32);
+}
+.av-prematch-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.1);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.av-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.av-inline-form {
+  padding: 11px 12px;
+  border-radius: 11px;
+  border: 1px dashed var(--primary);
+  background: var(--secondary);
+}
+.av-studio-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 340px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.av-lesson-list {
+  max-height: 760px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.av-lesson-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  min-width: 0;
+}
+.av-lesson-item.is-active {
+  border-color: var(--primary);
+  background: rgba(37, 99, 235, 0.08);
+}
+.av-lesson-select {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  width: 100%;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+.av-lesson-ops {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.av-mastery-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  color: var(--muted-foreground);
+}
+.av-m-1 {
+  border-color: rgba(37, 99, 235, 0.4);
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--primary);
+}
+.av-m-2 {
+  border-color: rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.14);
+  color: #b45309;
+}
+.av-m-3 {
+  border-color: rgba(22, 163, 74, 0.45);
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+[data-theme="dark"] .av-m-2 { color: #fbbf24; }
+[data-theme="dark"] .av-m-3 { color: #4ade80; }
+.av-player-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f172a;
+  min-height: 180px;
+}
+.av-video {
+  display: block;
+  width: 100%;
+  max-height: 380px;
+  background: #000;
+}
+.av-video.is-mirrored {
+  transform: scaleX(-1);
+}
+.av-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.av-video-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+}
+.av-player-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.av-points-box,
+.av-result-box,
+.av-ai-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.av-posture-alert,
+.av-warn-card {
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 119, 6, 0.45);
+  background: rgba(217, 119, 6, 0.09);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.av-err-box {
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(220, 38, 38, 0.45);
+  background: rgba(220, 38, 38, 0.08);
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+.av-ul {
+  margin: 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+.av-note-row,
+.av-log-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+  min-width: 0;
+}
+.av-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid var(--border);
+  background: var(--secondary);
+}
+.av-chip-del {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-weight: 700;
+}
+.av-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.av-compare-grid.is-side {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.av-metric-pill {
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+.av-kf-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.av-kf-img {
+  width: 140px;
+  max-width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+.av-rate-row,
+.av-cnt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+}
+.av-rate-lbl {
+  min-width: 64px;
+  font-weight: 600;
+}
+.av-radar-svg {
+  width: 100%;
+  max-width: 280px;
+  height: auto;
+  display: block;
+}
+@media (max-width: 768px) {
+  #av-workbench-root {
+    padding-bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+  }
+  #av-workbench-root button,
+  #av-workbench-root input,
+  #av-workbench-root select {
+    scroll-margin-bottom: 196px;
+  }
+  .av-studio-grid,
+  .av-compare-grid.is-side {
+    grid-template-columns: 1fr;
+  }
+  .av-lesson-list {
+    max-height: 280px;
+  }
+  .av-video {
+    max-height: 260px;
+  }
+}
+@media (max-width: 420px) {
+  .av-top-bar,
+  .av-prematch-banner,
+  .av-points-box,
+  .av-result-box,
+  .av-ai-box {
+    padding: 8px 9px;
+  }
+  .av-player-wrap {
+    min-height: 150px;
+  }
+}

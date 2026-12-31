@@ -275,11 +275,11 @@
       const INSIGHTS = window.FitCraftInsights || {};
       const PRO = window.FitCraftPro || {};
       const SUITE = window.FitCraftSuite || {};
-      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {}, LP = window.FitCraftLocalPosture || {}, PA = window.FitCraftPostureAnatomy || {};
+      const FP = window.FitCraftFP || {}, WATCH = window.FitCraftWatch || {}, V2 = window.FitCraftV2 || {}, FC = window.FitCraftFormCoach || {}, THEMES = window.FitCraftThemes || {}, CULT = window.FitCraftCultivation || {}, VG = window.FitCraftVoiceGuide || {}, LP = window.FitCraftLocalPosture || {}, PA = window.FitCraftPostureAnatomy || {}, AV = window.FitCraftAirVolleyball || {};
       function buildWatchCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, openModal: openModal, closeModal: closeModal, recalc: recalcActiveWorkoutWeights, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildV2Ctx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getPlanWithOverrides: getPlanWithOverrides, getEntryMacros: getEntryMacros, persistState: persistState, renderApp: renderApp, showToast: showToast }; }
       function buildFcCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, getAllExercises: getAllExercises, FoodPhotoAI: FoodPhotoAI, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, onSetCompleted: handleAwSetCompleted, speakCoachVoice: WATCH.speakCoachVoice }; } function buildVgCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, getAllExercises: getAllExercises, getPlanWithOverrides: getPlanWithOverrides, getLocalDateStr: getLocalDateStr, getWeekdayIndex: getWeekdayIndex, openModal: openModal, closeModal: closeModal, showToast: showToast, renderApp: renderApp }; }
-      function buildLpCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, POSTURE_PROBLEMS: POSTURE_PROBLEMS, FoodPhotoAI: FoodPhotoAI, getLocalDateStr: getLocalDateStr, downloadTextFile: downloadTextFile, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, isDarkActive: function () { return THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark'; } }; } function buildPaCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, POSTURE_PROBLEMS: POSTURE_PROBLEMS, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, downloadTextFile: downloadTextFile, showToast: showToast, renderApp: renderApp, persistState: persistState, openExerciseModal: openExerciseModal, VOICE_GUIDE: VG }; }
+      function buildLpCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, POSTURE_PROBLEMS: POSTURE_PROBLEMS, FoodPhotoAI: FoodPhotoAI, getLocalDateStr: getLocalDateStr, downloadTextFile: downloadTextFile, openModal: openModal, closeModal: closeModal, openPhotoFoodModal: openPhotoFoodModal, persistState: persistState, renderApp: renderApp, showToast: showToast, isDarkActive: function () { return THEMES.isDarkActive ? THEMES.isDarkActive(buildThemeCtx()) : appState.theme === 'dark'; } }; } function buildPaCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, POSTURE_PROBLEMS: POSTURE_PROBLEMS, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, downloadTextFile: downloadTextFile, showToast: showToast, renderApp: renderApp, persistState: persistState, openExerciseModal: openExerciseModal, VOICE_GUIDE: VG }; } function buildAvCtx() { return { appState: appState, uiState: uiState, EXERCISE_MAP: EXERCISE_MAP, INSIGHTS: INSIGHTS, PA: PA, FoodPhotoAI: FoodPhotoAI, VOICE_GUIDE: VG, getLocalDateStr: getLocalDateStr, addDaysStr: addDaysStr, getWeekdayIndex: getWeekdayIndex, getPlanWithOverrides: getPlanWithOverrides, buildInsightsContext: buildInsightsContext, startWorkoutFromPlan: startWorkoutFromPlan, downloadTextFile: downloadTextFile, showToast: showToast, renderApp: renderApp, persistState: persistState }; }
       let _chartsInst = null;
       function CH() {
         if (!_chartsInst) {
@@ -289,7 +289,7 @@
       }
       (function () {
         const _ens = SUITE.ensureSuiteState;
-        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); if (THEMES.ensureThemeState) THEMES.ensureThemeState(st); if (CULT.ensureCultivationState) CULT.ensureCultivationState(st); };
+        SUITE.ensureSuiteState = function (st) { if (_ens) _ens(st); if (FP.ensureFpState) FP.ensureFpState(st); if (WATCH.ensureWatchState) WATCH.ensureWatchState(st); if (THEMES.ensureThemeState) THEMES.ensureThemeState(st); if (CULT.ensureCultivationState) CULT.ensureCultivationState(st); if (AV.ensureAvState) AV.ensureAvState(st); };
       })();
 
       // =========================================================
@@ -4519,7 +4519,7 @@
 
         return (
           '<div class="space-y-4">' +
-            (CULT.renderDashboardBannerHtml ? CULT.renderDashboardBannerHtml(appState) : '') +
+            (CULT.renderDashboardBannerHtml ? CULT.renderDashboardBannerHtml(appState) : '') + (AV.renderDashboardWidgetHtml ? AV.renderDashboardWidgetHtml(buildAvCtx()) : '') +
             fpDashboardFocusHtml(today, targets, dayNutr, todayPlanDay, todayWorkouts, readinessInfo, sleepRec) +
             // 4 KPI Cards
             '<div class="grid grid-4">' +
@@ -4880,7 +4880,7 @@
 
         return (
           '<div class="space-y-4">' +
-            fpGuardHtml() +
+            fpGuardHtml() + (AV.renderPlansDualTrackCardHtml ? AV.renderPlansDualTrackCardHtml(buildAvCtx()) : '') +
             // 4-step matcher
             '<div class="card">' +
               '<div class="card-header">' +
@@ -5505,7 +5505,7 @@
         if (!aw) {
           activeSectionHtml =
             '<div class="card">' +
-              '<div class="card-header">' +
+              (AV.renderWorkoutPreMatchBannerHtml ? AV.renderWorkoutPreMatchBannerHtml(buildAvCtx()) : '') + '<div class="card-header">' +
                 '<div><h3 class="card-title">开始一次新的训练记录</h3><p class="card-sub">支持力量训练按组打卡、组间倒计时，以及气排球/球类/跑步等独立有氧打卡</p></div>' +
                 '<div class="flex flex-wrap gap-1"><button type="button" class="btn btn-sm btn-secondary" id="btn-vg-open-today-plan">🎙️ 今日方案语音</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-form-coach-wk" data-open-form-coach="barbell_back_squat">📷 AI动作纠错</button><button type="button" class="btn btn-sm btn-secondary" id="btn-open-barbell-tool">🏋️ 杠铃配片/热身</button></div>' +
               '</div>' +
@@ -5588,7 +5588,7 @@
                 '</div>' +
               '</div>' +
               (WATCH.renderLiveWorkoutStrip ? WATCH.renderLiveWorkoutStrip(buildWatchCtx()) : '') +
-              (VG.renderLiveGuideBarHtml ? VG.renderLiveGuideBarHtml(buildVgCtx()) : '') + (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') + (PA.renderActiveWorkoutSummaryStripHtml ? PA.renderActiveWorkoutSummaryStripHtml(aw, buildPaCtx()) : '') +
+              (VG.renderLiveGuideBarHtml ? VG.renderLiveGuideBarHtml(buildVgCtx()) : '') + (V2.renderWorkoutCompactBannersHtml ? V2.renderWorkoutCompactBannersHtml(assessCtx, mesoStatus, cyclePhase, aw.timeBudgetMin) : '') + (PA.renderActiveWorkoutSummaryStripHtml ? PA.renderActiveWorkoutSummaryStripHtml(aw, buildPaCtx()) : '') + (AV.renderWorkoutPreMatchBannerHtml ? AV.renderWorkoutPreMatchBannerHtml(buildAvCtx()) : '') +
               '<details class="fold-panel mb-3"' + (isMob ? '' : ' open') + '>' +
                 '<summary><span>🧘 练前热身拉伸与术语速查（手机端默认折叠，点此展开）</span></summary>' +
                 '<div class="fold-panel-body space-y-3">' +
@@ -7310,7 +7310,7 @@
         nutrition: '饮食账本',
         sleep: '睡眠恢复',
         posture: '体态评估',
-        body: '维度与备份'
+        body: '维度与备份', air_volleyball: '气排球'
       };
 
       function getRecentFrequentFoods(limit) {
@@ -7497,9 +7497,9 @@
           const mobPill = document.getElementById('mobile-active-page-pill');
           if (mobPill) mobPill.textContent = (THEMES.getTabLabel ? THEMES.getTabLabel(uiState.activeTab, buildThemeCtx()) : (TAB_SHORT_LABELS[uiState.activeTab] || '工作台'));
           const moreBtn = document.getElementById('btn-mobile-more-nav');
-          if (moreBtn) moreBtn.classList.toggle('active', ['calculator', 'plans', 'exercises', 'sleep', 'posture', 'body'].indexOf(uiState.activeTab) !== -1);
+          if (moreBtn) moreBtn.classList.toggle('active', ['calculator', 'plans', 'exercises', 'sleep', 'posture', 'air_volleyball', 'body'].indexOf(uiState.activeTab) !== -1);
           const container = document.getElementById('tab-content');
-          if (uiState.activeTab !== 'posture' && LP.onLeaveTab) LP.onLeaveTab(); if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
+          if (uiState.activeTab !== 'posture' && LP.onLeaveTab) LP.onLeaveTab(); if (uiState.activeTab !== 'air_volleyball' && AV.onLeaveTab) AV.onLeaveTab(); if (uiState.activeTab === 'dashboard') container.innerHTML = renderDashboard();
           else if (uiState.activeTab === 'calculator') {
             container.innerHTML = renderCalculator();
             bindCalculatorLiveHandlers();
@@ -7514,7 +7514,7 @@
             PostureCanvas.bind(); if (LP.bindCanvas) LP.bindCanvas(buildLpCtx());
           }
           else if (uiState.activeTab === 'body') container.innerHTML = renderBody();
-          else if (uiState.activeTab === 'insights') container.innerHTML = INSIGHTS.renderInsightsTab(buildInsightsContext());
+          else if (uiState.activeTab === 'insights') container.innerHTML = INSIGHTS.renderInsightsTab(buildInsightsContext()); else if (uiState.activeTab === 'air_volleyball') { container.innerHTML = AV.renderTabHtml ? AV.renderTabHtml(buildAvCtx()) : ''; if (AV.afterRender) AV.afterRender(buildAvCtx()); }
           if (document.body && document.body.classList) {
             if (appState.activeWorkout && uiState.activeTab === 'workout') document.body.classList.add('has-aw-sticky');
             else document.body.classList.remove('has-aw-sticky');
@@ -7759,7 +7759,7 @@
           return;
         }
         if (WATCH.handleClick && WATCH.handleClick(target, buildWatchCtx())) return;
-        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (LP.handleClick && LP.handleClick(target, buildLpCtx())) return; if (PA.handleClick && PA.handleClick(target, buildPaCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
+        if (V2.handleClick && V2.handleClick(target, buildV2Ctx())) return; if (FC.handleClick && FC.handleClick(target, buildFcCtx())) return; if (VG.handleClick && VG.handleClick(target, buildVgCtx())) return; if (LP.handleClick && LP.handleClick(target, buildLpCtx())) return; if (PA.handleClick && PA.handleClick(target, buildPaCtx())) return; if (AV.handleClick && AV.handleClick(target, buildAvCtx())) return; if (THEMES.handleClick && THEMES.handleClick(target, buildThemeCtx())) return; if (CULT.handleClick && CULT.handleClick(target, buildCultCtx())) return;
         if (target.id === 'btn-dash-photo-food') {
           const hr = new Date().getHours();
           const smartMeal = hr < 10 ? 'breakfast' : (hr < 15 ? 'lunch' : (hr < 21 ? 'dinner' : 'snack'));
@@ -11503,7 +11503,7 @@
           showToast(t.checked ? '已开启全自动双向云同步' : '已暂停自动云同步（仍可手动点击同步）');
           return;
         }
-        if (LP.handleChange && LP.handleChange(t, buildLpCtx())) return;
+        if (LP.handleChange && LP.handleChange(t, buildLpCtx())) return; if (AV.handleChange && AV.handleChange(t, buildAvCtx())) return;
         if (t.id === 'input-posture-photo' && t.files && t.files[0]) {
           const file = t.files[0];
           FoodPhotoAI.compressImageFile(file).then(function (imgData) {
@@ -11727,7 +11727,7 @@
       });
 
       document.addEventListener('input', function (ev) {
-        const t = ev.target; if (WATCH.handleInput && WATCH.handleInput(t, buildWatchCtx())) return; if (LP.handleInput && LP.handleInput(t, buildLpCtx())) return;
+        const t = ev.target; if (WATCH.handleInput && WATCH.handleInput(t, buildWatchCtx())) return; if (LP.handleInput && LP.handleInput(t, buildLpCtx())) return; if (AV.handleInput && AV.handleInput(t, buildAvCtx())) return;
         if (t.id === 'active-workout-note') {
           if (appState.activeWorkout) {
             appState.activeWorkout.note = t.value || '';

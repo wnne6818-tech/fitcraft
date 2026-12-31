@@ -1,4 +1,4 @@
-/* FitCraft Module: Posture-Linked Coaching & 18-Part Anatomical Stats (v20261252)
+/* FitCraft Module: Posture-Linked Coaching & 18-Part Anatomical Stats (v20261253)
    - Unifies global 8-item posture logs/selfChecks + regional standing/seated logs (localPostureLogs)
      into 12 canonical issues with latest-per-(regionId, postureMode) override semantics
    - Links active posture issues (incl. lower_limb_valgus 下肢力线不正/小腿外翻) to tailored
@@ -9,7 +9,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261252';
+  const VERSION = 'v20261253';
 
   const MACRO_GROUP_ORDER = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core'];
   const MACRO_GROUP_LABELS = {
@@ -436,7 +436,7 @@
         addIssueSignal(issueMap, 'possible_scoliosis', 3, srcLbl, true);
       }
 
-      // Structured IDs & subTypes (v20261252+)
+      // Structured IDs & subTypes (v20261253+)
       if (sTypes.indexOf('x_valgus') !== -1) addIssueSignal(issueMap, 'lower_limb_valgus', hasRedFlag ? 3 : baseSev, srcLbl, hasRedFlag);
       if (sTypes.indexOf('o_varus') !== -1) addIssueSignal(issueMap, 'lower_limb_varus', hasRedFlag ? 3 : baseSev, srcLbl, hasRedFlag);
       if (sTypes.indexOf('seated_asym') !== -1) addIssueSignal(issueMap, 'lower_limb_asym', baseSev, srcLbl, false);
