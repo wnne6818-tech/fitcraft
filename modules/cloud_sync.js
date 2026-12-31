@@ -430,9 +430,20 @@
       const avLocalNewer = lAvTs > rAvTs || (lAvTs === rAvTs && preferLocal);
       const newerAv = avLocalNewer ? lAv : rAv;
       const olderAv = avLocalNewer ? rAv : lAv;
+      const lCm = (lAv.cloudMedia && typeof lAv.cloudMedia === 'object') ? lAv.cloudMedia : {};
+      const rCm = (rAv.cloudMedia && typeof rAv.cloudMedia === 'object') ? rAv.cloudMedia : {};
+      const lCmTs = Number(lCm.updatedAt) || lAvTs;
+      const rCmTs = Number(rCm.updatedAt) || rAvTs;
+      const cmLocalNewer = lCmTs > rCmTs || (lCmTs === rCmTs && avLocalNewer);
       merged.airVolleyball = {
         updatedAt: Math.max(lAvTs, rAvTs),
         schedule: Object.assign({ fixedWeekdays: [3, 6], upcomingDates: [], preMatchHours: 24, lastPreMatchSwapDate: '' }, olderAv.schedule || {}, newerAv.schedule || {}),
+        cloudMedia: Object.assign(
+          { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, lastPlayedLessonId: '', updatedAt: 0 },
+          cmLocalNewer ? rCm : lCm,
+          cmLocalNewer ? lCm : rCm,
+          { updatedAt: Math.max(lCmTs, rCmTs) }
+        ),
         lessons: mergeArrayByKey(lAv.lessons, rAv.lessons, byId, deletedIds, lAvTs, rAvTs)
           .sort(function (a, b) { return (Number(a.order) || 0) - (Number(b.order) || 0); }),
         matchLogs: mergeArrayByKey(lAv.matchLogs, rAv.matchLogs, byId, deletedIds, lAvTs, rAvTs)

@@ -1,4 +1,4 @@
-/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261253)
+/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261254)
    - 4 subtabs: courses (24 lessons x 6 categories + hybrid local MP4/dir/IDB + player tools),
      conditioning (3+2+2 dual-track plan + 24h pre-match deload/swap + 5 presets + posture shield),
      compare (dual-screen synced slow-mo compare + MediaPipe 5-mode pose metrics + FoodPhotoAI critique),
@@ -8,10 +8,11 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261253';
+  const VERSION = 'v20261254';
   const IDB_NAME = 'FitCraftAvVideoDB';
   const IDB_VERSION = 1;
-  const IDB_MAX_BYTES = 150 * 1024 * 1024;
+  const IDB_MAX_BYTES = 1024 * 1024 * 1024;
+  const LOCAL_AUTH_KEY = 'fitcraft_av_media_auth_v1';
   const DUAL_PLAN_ID = 'cp_av_dual_3x2';
   const WEEKDAY_NAMES = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
   const SCRIPT_URL = (typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '';
@@ -204,8 +205,13 @@
         keyPoints: it.keyPoints,
         commonErrors: it.commonErrors,
         linkedPresetId: it.linkedPresetId,
+        source: 'standard',
         mastery: 0,
         videoFileName: '',
+        relativePath: '',
+        streamUrl: '',
+        lastPosSec: 0,
+        durationSec: 0,
         cachedInIdb: false,
         notes: [],
         abLoop: { a: null, b: null },
@@ -222,14 +228,28 @@
   let compareRefMount = null;    // { url, name, file }
   let compareSelfMount = null;   // { url, name, file }
   let cachedDirHandle = null;
+  let pendingAutoPlay = false;
+  let lastProgressSaveTs = 0;
+  let resumeAppliedLessonId = '';
   let poseLandmarkerPromise = null;
   let poseLandmarkerInst = null;
 
   const uiMem = {
     selectedLessonId: 'avl_fw_1',
+    viewMode: 'auto',
+    importMode: 'course',
+    showMediaHub: false,
     catFilter: 'all',
     masteryFilter: 'all',
     showAddLesson: false,
+    idbInventory: new Map(),
+    idbScanned: false,
+    storageQuota: { usedBytes: 0, quotaBytes: 0, persisted: false, checked: false },
+    savedDirName: '',
+    dirChecked: false,
+    batchCache: { running: false, cancel: false, done: 0, total: 0, bytes: 0, currentTitle: '' },
+    cloudTestStatus: '',
+    bulkUrlsDraft: '',
     editingLessonId: '',
     playbackRate: 1.0,
     mirrorLesson: false,
@@ -318,7 +338,25 @@
     }
     if (!Array.isArray(av.schedule.fixedWeekdays)) av.schedule.fixedWeekdays = [3, 6];
     if (!Array.isArray(av.schedule.upcomingDates)) av.schedule.upcomingDates = [];
+    if (!av.cloudMedia || typeof av.cloudMedia !== 'object') {
+      av.cloudMedia = { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, lastPlayedLessonId: '', updatedAt: 0 };
+    } else {
+      if (!av.cloudMedia.mode) av.cloudMedia.mode = 'none';
+      if (typeof av.cloudMedia.baseUrl !== 'string') av.cloudMedia.baseUrl = '';
+      if (typeof av.cloudMedia.querySuffix !== 'string') av.cloudMedia.querySuffix = '';
+      if (typeof av.cloudMedia.autoPlayNext !== 'boolean') av.cloudMedia.autoPlayNext = true;
+      if (typeof av.cloudMedia.lastPlayedLessonId !== 'string') av.cloudMedia.lastPlayedLessonId = '';
+      if (!av.cloudMedia.updatedAt) av.cloudMedia.updatedAt = 0;
+    }
     if (!Array.isArray(av.lessons)) av.lessons = buildDefaultLessons();
+    av.lessons.forEach(function (l) {
+      if (!l || typeof l !== 'object') return;
+      if (!l.source) l.source = /^avl_(fw|bm|st|sv|sp|bt)_/.test(String(l.id || '')) ? 'standard' : 'course';
+      if (typeof l.relativePath !== 'string') l.relativePath = '';
+      if (typeof l.streamUrl !== 'string') l.streamUrl = '';
+      if (typeof l.lastPosSec !== 'number' || isNaN(l.lastPosSec)) l.lastPosSec = 0;
+      if (typeof l.durationSec !== 'number' || isNaN(l.durationSec)) l.durationSec = 0;
+    });
     if (!Array.isArray(av.matchLogs)) av.matchLogs = [];
     if (!Array.isArray(av.reviewLogs)) av.reviewLogs = [];
     ensureDeletedMap(appState);
@@ -403,6 +441,258 @@
     });
   }
 
+  async function idbClear(storeName) {
+    const db = await openIdb();
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction(storeName, 'readwrite');
+      tx.objectStore(storeName).clear();
+      tx.oncomplete = function () { db.close(); resolve(true); };
+      tx.onerror = function () { db.close(); reject(tx.error || new Error('清空失败')); };
+    });
+  }
+
+  async function idbListVideoMeta() {
+    const db = await openIdb();
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction('videos', 'readonly');
+      const store = tx.objectStore('videos');
+      const map = new Map();
+      if (typeof store.openCursor === 'function') {
+        const req = store.openCursor();
+        req.onsuccess = function () {
+          const cur = req.result;
+          if (!cur) { db.close(); resolve(map); return; }
+          const v = cur.value || {};
+          map.set(String(cur.key), {
+            size: Number(v.size) || (v.blob && Number(v.blob.size)) || 0,
+            name: String(v.name || ''),
+            savedAt: Number(v.savedAt) || 0
+          });
+          cur.continue();
+        };
+        req.onerror = function () { db.close(); reject(req.error || new Error('读取清单失败')); };
+      } else {
+        db.close(); resolve(map);
+      }
+    });
+  }
+
+  // Device-local WebDAV/Bearer auth (STRICTLY never stored in appState or CloudSync!)
+  function getLocalMediaAuth() {
+    try {
+      if (typeof localStorage === 'undefined') return { user: '', pass: '' };
+      const raw = localStorage.getItem(LOCAL_AUTH_KEY);
+      if (!raw) return { user: '', pass: '' };
+      const parsed = JSON.parse(raw);
+      return { user: String((parsed && parsed.user) || ''), pass: String((parsed && parsed.pass) || '') };
+    } catch (e) {
+      return { user: '', pass: '' };
+    }
+  }
+
+  function saveLocalMediaAuth(user, pass) {
+    try {
+      if (typeof localStorage === 'undefined') return false;
+      const u = String(user || '').trim();
+      const p = String(pass || '');
+      if (!u && !p) localStorage.removeItem(LOCAL_AUTH_KEY);
+      else localStorage.setItem(LOCAL_AUTH_KEY, JSON.stringify({ user: u, pass: p }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function fmtBytes(bytes) {
+    const b = Math.max(0, Number(bytes) || 0);
+    if (b >= 1024 * 1024 * 1024) return (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+
+  function naturalCompare(a, b) {
+    return String(a || '').localeCompare(String(b || ''), 'zh-CN', { numeric: true, sensitivity: 'base' });
+  }
+
+  function inferCategoryFromName(name) {
+    const s = String(name || '');
+    if (/扣球|助跑|起跳|鞭打|挥臂|落地|轻吊|抹手|打手|spike/i.test(s)) return { catId: 'spike', preset: 'av_jump_knee' };
+    if (/垫球|一传|飘球|追身|卸力|接发|bump|pass/i.test(s)) return { catId: 'bump', preset: 'av_agility_footwork' };
+    if (/传球|二传|上手|背传|调整传|指尖|set/i.test(s)) return { catId: 'set', preset: 'av_shoulder_core' };
+    if (/发球|下手发|上手飘|跳飘|serve/i.test(s)) return { catId: 'serve', preset: 'av_shoulder_core' };
+    if (/拦网|防守|防吊|防重扣|轮转|战术|补位|二次球|block|defense/i.test(s)) return { catId: 'block_tactics', preset: 'av_pre_warmup' };
+    return { catId: 'footwork', preset: 'av_agility_footwork' };
+  }
+
+  function appendQuerySuffix(url, suffix) {
+    const u = String(url || '').trim();
+    const sfx = String(suffix || '').trim();
+    if (!u || !sfx) return u;
+    const clean = sfx.replace(/^[?&]+/, '');
+    if (!clean) return u;
+    return u + (u.indexOf('?') === -1 ? '?' : '&') + clean;
+  }
+
+  function resolveCloudStreamUrl(lesson, cloudMedia) {
+    if (!lesson) return '';
+    const cm = cloudMedia || {};
+    const direct = String(lesson.streamUrl || '').trim();
+    if (/^https?:\/\//i.test(direct)) {
+      return appendQuerySuffix(direct, cm.querySuffix);
+    }
+    const base = String(cm.baseUrl || '').trim();
+    if (cm.mode === 'none' || !/^https?:\/\//i.test(base)) return '';
+    const rel = String(lesson.relativePath || lesson.videoFileName || '').trim().replace(/^\/+/, '');
+    if (!rel) return '';
+    const normBase = base.replace(/\/+$/, '') + '/';
+    const encodedPath = rel.split('/').filter(Boolean).map(function (seg) { return encodeURIComponent(seg); }).join('/');
+    return appendQuerySuffix(normBase + encodedPath, cm.querySuffix);
+  }
+
+  function getLessonPlaybackSource(lesson, av) {
+    if (!lesson) return { kind: 'none', url: '', label: '未关联视频' };
+    const m = videoMounts.get(lesson.id);
+    if (m && m.url) {
+      return { kind: m.source === 'idb' ? 'idb' : 'local', url: m.url, label: m.source === 'idb' ? '💾 本机离线库' : '📁 本机已挂载' };
+    }
+    if (uiMem.idbInventory.has(lesson.id)) {
+      return { kind: 'idb', url: '', label: '💾 本机离线库' };
+    }
+    const cloudUrl = resolveCloudStreamUrl(lesson, av && av.cloudMedia);
+    if (cloudUrl) {
+      return { kind: 'cloud', url: cloudUrl, label: '☁️ 云端直链' };
+    }
+    return { kind: 'none', url: '', label: '未关联视频' };
+  }
+
+  function getEffectiveViewMode(av) {
+    if (uiMem.viewMode === 'course' || uiMem.viewMode === 'standard' || uiMem.viewMode === 'all') return uiMem.viewMode;
+    const hasCourse = ((av && av.lessons) || []).some(function (l) { return l.source === 'course'; });
+    return hasCourse ? 'course' : 'standard';
+  }
+
+  function getVisibleLessons(av, viewModeOverride) {
+    const mode = viewModeOverride || getEffectiveViewMode(av);
+    return ((av && av.lessons) || []).filter(function (l) {
+      if (mode === 'course') return l.source === 'course';
+      if (mode === 'standard') return l.source !== 'course';
+      return true;
+    }).sort(function (a, b) {
+      const diff = (Number(a.order) || 0) - (Number(b.order) || 0);
+      return diff !== 0 ? diff : naturalCompare(a.title, b.title);
+    });
+  }
+
+  function getAdjacentLessonId(av, currentId, dir, viewModeOverride) {
+    const list = getVisibleLessons(av, viewModeOverride);
+    const idx = list.findIndex(function (l) { return l.id === currentId; });
+    if (idx === -1) return list[0] ? list[0].id : '';
+    const nextIdx = idx + (Number(dir) || 0);
+    return (nextIdx >= 0 && nextIdx < list.length) ? list[nextIdx].id : '';
+  }
+
+  function parseBulkMediaList(rawText) {
+    const lines = String(rawText || '').split(/\r?\n/);
+    const out = [];
+    let pendingTitle = '';
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      if (/^#EXTINF/i.test(line)) {
+        const comma = line.indexOf(',');
+        pendingTitle = comma >= 0 ? line.slice(comma + 1).trim() : '';
+        continue;
+      }
+      if (line.charAt(0) === '#') continue;
+      const sepMatch = line.match(/^([^|\t]+?)\s*[|\t]\s*(https?:\/\/\S+)$/i);
+      if (sepMatch) {
+        const t = sepMatch[1].trim();
+        const u = sepMatch[2].trim();
+        let fn = t;
+        try { fn = decodeURIComponent(u.split('?')[0].split('/').pop() || t); } catch (e) {}
+        out.push({ title: t, streamUrl: u, videoFileName: fn });
+        pendingTitle = '';
+        continue;
+      }
+      if (/^https?:\/\//i.test(line)) {
+        const baseName = line.split('?')[0].split('/').pop() || ('video_' + (out.length + 1) + '.mp4');
+        let decoded = baseName;
+        try { decoded = decodeURIComponent(baseName); } catch (e) {}
+        const cleanTitle = pendingTitle || decoded.replace(/\.(mp4|webm|mov|m4v|mkv|m3u8)$/i, '').trim() || ('第' + (out.length + 1) + '集');
+        out.push({ title: cleanTitle, streamUrl: line, videoFileName: decoded });
+        pendingTitle = '';
+      }
+    }
+    return out;
+  }
+
+  function importBulkCloudUrls(rawText, ctx) {
+    if (!ctx || !ctx.appState) return { created: 0, updated: 0 };
+    const entries = parseBulkMediaList(rawText);
+    if (!entries.length) {
+      if (ctx.showToast) ctx.showToast('未识别到有效的 http(s) 视频链接（支持 M3U、标题|链接 或每行一条直链）');
+      return { created: 0, updated: 0 };
+    }
+    const av = touchAv(ctx.appState);
+    let created = 0, updated = 0;
+    const maxOrder = av.lessons.reduce(function (mx, l) { return Math.max(mx, Number(l.order) || 0); }, 0);
+    let nextOrder = maxOrder + 1;
+    let firstId = '';
+    entries.forEach(function (item) {
+      const normUrl = item.streamUrl.trim();
+      const normTitle = normalizeName(item.title);
+      const existing = av.lessons.find(function (l) {
+        return l.source === 'course' && (l.streamUrl === normUrl || (normTitle && normalizeName(l.title) === normTitle));
+      });
+      if (existing) {
+        existing.streamUrl = normUrl;
+        if (!existing.videoFileName) existing.videoFileName = item.videoFileName;
+        existing.updatedAt = Date.now();
+        updated += 1;
+        if (!firstId) firstId = existing.id;
+      } else {
+        const inf = inferCategoryFromName(item.title + ' ' + item.videoFileName);
+        const nl = {
+          id: genId('avc'),
+          source: 'course',
+          categoryId: inf.catId,
+          order: nextOrder++,
+          title: item.title,
+          summary: '来自跨端云直链/M3U 课表，手机与电脑均可直接流式播放。',
+          keyPoints: ['结合视频慢放拆解核心动作与发力链', '可随时记录时间戳笔记，双端自动同步'],
+          commonErrors: ['注意对照本板块标准技术要点避免错误定型'],
+          linkedPresetId: inf.preset,
+          mastery: 0,
+          videoFileName: item.videoFileName,
+          relativePath: '',
+          streamUrl: normUrl,
+          lastPosSec: 0,
+          durationSec: 0,
+          cachedInIdb: false,
+          notes: [],
+          abLoop: { a: null, b: null },
+          lastPracticedDate: '',
+          updatedAt: Date.now()
+        };
+        av.lessons.push(nl);
+        created += 1;
+        if (!firstId) firstId = nl.id;
+      }
+    });
+    if (av.cloudMedia.mode === 'none') {
+      av.cloudMedia.mode = 'base_url';
+      av.cloudMedia.updatedAt = Date.now();
+    }
+    uiMem.viewMode = 'course';
+    if (firstId) uiMem.selectedLessonId = firstId;
+    uiMem.bulkUrlsDraft = '';
+    if (ctx.persistState) ctx.persistState();
+    if (ctx.renderApp) ctx.renderApp();
+    if (ctx.showToast) ctx.showToast('已导入云端课程：新建 ' + created + ' 集，更新 ' + updated + ' 集（双端同步）');
+    return { created: created, updated: updated };
+  }
+
   function safeCreateObjectUrl(blob) {
     try {
       if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -469,43 +759,100 @@
     return null;
   }
 
-  function importLocalVideoFiles(fileList, ctx) {
+  function importLocalVideoFiles(fileList, ctx, opts) {
     const av = touchAv(ctx.appState);
-    const files = Array.prototype.slice.call(fileList || []).filter(function (f) {
+    const mode = (opts && opts.mode) ? opts.mode : 'match_standard';
+    const rawFiles = Array.prototype.slice.call(fileList || []).filter(function (f) {
       return f && (f.name || f.type);
     });
-    if (!files.length) return { matched: 0, created: 0 };
+    if (!rawFiles.length) return { matched: 0, created: 0 };
+    rawFiles.sort(function (a, b) {
+      return naturalCompare(a._relPath || a.webkitRelativePath || a.name, b._relPath || b.webkitRelativePath || b.name);
+    });
     let matched = 0;
     let created = 0;
-    files.forEach(function (file) {
+    let firstTargetId = '';
+    const maxCourseOrder = av.lessons.filter(function (l) { return l.source === 'course'; })
+      .reduce(function (mx, l) { return Math.max(mx, Number(l.order) || 0); }, 0);
+    let nextOrder = mode === 'course' ? (maxCourseOrder + 1) : (av.lessons.length + 1);
+
+    rawFiles.forEach(function (file, idx) {
       const fname = String(file.name || 'video.mp4');
-      const hit = matchFilenameToLesson(fname, av.lessons);
+      const relPath = String(file._relPath || file.webkitRelativePath || fname);
       let target = null;
-      if (hit && hit.id) {
-        target = hit;
-        matched += 1;
+      if (mode === 'course') {
+        const normRel = normalizeName(relPath);
+        const normF = normalizeName(fname);
+        target = av.lessons.find(function (l) {
+          if (l.source !== 'course') return false;
+          if (l.relativePath && normalizeName(l.relativePath) === normRel) return true;
+          if (l.videoFileName && normalizeName(l.videoFileName) === normF) return true;
+          return false;
+        }) || null;
+        if (target) {
+          matched += 1;
+        } else {
+          const inf = inferCategoryFromName(relPath);
+          const cleanTitle = fname.replace(/\.(mp4|webm|mov|m4v|mkv)$/i, '').trim() || ('第' + (idx + 1) + '集');
+          target = {
+            id: genId('avc'),
+            source: 'course',
+            categoryId: inf.catId,
+            order: nextOrder++,
+            title: cleanTitle,
+            summary: '原课程导入章节：支持连播、断点续播、A-B 循环与笔记同步。',
+            keyPoints: ['结合视频慢放拆解准备姿势与发力顺序', '标注 1–2 个易错瞬间并反复 A-B 循环'],
+            commonErrors: ['盲目追求发力速度忽略动作框架稳定'],
+            linkedPresetId: inf.preset,
+            mastery: 0,
+            videoFileName: fname,
+            relativePath: relPath,
+            streamUrl: '',
+            lastPosSec: 0,
+            durationSec: 0,
+            cachedInIdb: false,
+            notes: [],
+            abLoop: { a: null, b: null },
+            lastPracticedDate: '',
+            updatedAt: Date.now()
+          };
+          av.lessons.push(target);
+          created += 1;
+        }
+        target.relativePath = relPath;
       } else {
-        const catId = (hit && hit.__suggestedCat) || (uiMem.catFilter !== 'all' ? uiMem.catFilter : 'footwork');
-        const cleanTitle = fname.replace(/\.(mp4|webm|mov|m4v|mkv)$/i, '').trim() || '自定义气排球视频';
-        target = {
-          id: genId('avl'),
-          categoryId: catId,
-          order: av.lessons.length + 1,
-          title: cleanTitle,
-          summary: '由本地教学视频导入自动创建，可编辑要点与时间戳笔记。',
-          keyPoints: ['结合视频慢放拆解准备姿势与发力顺序', '标注 1–2 个最易出错的动作瞬间并反复 A-B 循环'],
-          commonErrors: ['盲目追求发力速度忽略动作框架稳定'],
-          linkedPresetId: catId === 'spike' ? 'av_jump_knee' : (catId === 'set' || catId === 'serve' ? 'av_shoulder_core' : 'av_agility_footwork'),
-          mastery: 0,
-          videoFileName: fname,
-          cachedInIdb: false,
-          notes: [],
-          abLoop: { a: null, b: null },
-          lastPracticedDate: '',
-          updatedAt: Date.now()
-        };
-        av.lessons.push(target);
-        created += 1;
+        const hit = matchFilenameToLesson(fname, av.lessons);
+        if (hit && hit.id) {
+          target = hit;
+          matched += 1;
+        } else {
+          const catId = (hit && hit.__suggestedCat) || (uiMem.catFilter !== 'all' ? uiMem.catFilter : 'footwork');
+          const cleanTitle = fname.replace(/\.(mp4|webm|mov|m4v|mkv)$/i, '').trim() || '自定义气排球视频';
+          target = {
+            id: genId('avl'),
+            source: 'course',
+            categoryId: catId,
+            order: nextOrder++,
+            title: cleanTitle,
+            summary: '由本地教学视频导入自动创建，可编辑要点与时间戳笔记。',
+            keyPoints: ['结合视频慢放拆解准备姿势与发力顺序', '标注 1–2 个最易出错的动作瞬间并反复 A-B 循环'],
+            commonErrors: ['盲目追求发力速度忽略动作框架稳定'],
+            linkedPresetId: catId === 'spike' ? 'av_jump_knee' : (catId === 'set' || catId === 'serve' ? 'av_shoulder_core' : 'av_agility_footwork'),
+            mastery: 0,
+            videoFileName: fname,
+            relativePath: relPath,
+            streamUrl: '',
+            lastPosSec: 0,
+            durationSec: 0,
+            cachedInIdb: false,
+            notes: [],
+            abLoop: { a: null, b: null },
+            lastPracticedDate: '',
+            updatedAt: Date.now()
+          };
+          av.lessons.push(target);
+          created += 1;
+        }
       }
       target.videoFileName = fname;
       target.updatedAt = Date.now();
@@ -516,14 +863,38 @@
         name: fname,
         size: Number(file.size) || 0,
         file: file,
-        source: 'file'
+        source: (opts && opts.sourceTag) || 'file'
       });
-      if (files.length === 1) uiMem.selectedLessonId = target.id;
+      if (!firstTargetId) firstTargetId = target.id;
     });
+    if (mode === 'course' && firstTargetId) {
+      uiMem.viewMode = 'course';
+      const curInCourse = av.lessons.some(function (l) { return l.id === uiMem.selectedLessonId && l.source === 'course'; });
+      if (!curInCourse || rawFiles.length === 1) uiMem.selectedLessonId = firstTargetId;
+    } else if (rawFiles.length === 1 && firstTargetId) {
+      uiMem.selectedLessonId = firstTargetId;
+    }
     if (ctx.persistState) ctx.persistState();
     if (ctx.renderApp) ctx.renderApp();
-    if (ctx.showToast) ctx.showToast('本地视频已关联：匹配 ' + matched + ' 节，新建 ' + created + ' 节自定义章节');
+    if (ctx.showToast) ctx.showToast('已导入本地视频：关联/更新 ' + matched + ' 集，新建 ' + created + ' 集' + (mode === 'course' ? '（已切至整套原课程连播视图）' : ''));
     return { matched: matched, created: created };
+  }
+
+  async function scanDirectoryHandleRecursive(dirHandle, prefix) {
+    const out = [];
+    for await (const entry of dirHandle.values()) {
+      const rel = prefix ? (prefix + '/' + entry.name) : entry.name;
+      if (entry.kind === 'directory') {
+        const sub = await scanDirectoryHandleRecursive(entry, rel);
+        for (let i = 0; i < sub.length; i++) out.push(sub[i]);
+      } else if (entry.kind === 'file' && /\.(mp4|webm|mov|m4v|mkv)$/i.test(entry.name)) {
+        const file = await entry.getFile();
+        try { file._relPath = rel; } catch (e) {}
+        out.push({ file: file, relPath: rel });
+      }
+    }
+    out.sort(function (a, b) { return naturalCompare(a.relPath, b.relPath); });
+    return out;
   }
 
   async function pickLocalVideoDirectory(ctx) {
@@ -531,18 +902,15 @@
       try {
         const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
         cachedDirHandle = dirHandle;
+        uiMem.savedDirName = dirHandle.name || '已授权目录';
         try { await idbPut('handles', 'av_course_dir', dirHandle); } catch (e) {}
-        const files = [];
-        for await (const entry of dirHandle.values()) {
-          if (entry.kind === 'file' && /\.(mp4|webm|mov|m4v)$/i.test(entry.name)) {
-            files.push(await entry.getFile());
-          }
-        }
-        if (files.length) {
-          importLocalVideoFiles(files, ctx);
+        const scanned = await scanDirectoryHandleRecursive(dirHandle, '');
+        if (scanned.length) {
+          const files = scanned.map(function (s) { s.file._relPath = s.relPath; return s.file; });
+          importLocalVideoFiles(files, ctx, { mode: uiMem.importMode || 'course', sourceTag: 'dir' });
           return true;
         }
-        if (ctx.showToast) ctx.showToast('所选文件夹未发现 MP4/WebM/MOV 视频文件');
+        if (ctx.showToast) ctx.showToast('所选文件夹（含子目录）未发现 MP4/WebM/MOV 视频文件');
         return false;
       } catch (e) {
         if (e && e.name === 'AbortError') return false;
@@ -557,42 +925,232 @@
     return false;
   }
 
+  async function restoreSavedDirectory(ctx) {
+    try {
+      const handle = cachedDirHandle || await idbGet('handles', 'av_course_dir');
+      if (!handle) {
+        uiMem.savedDirName = '';
+        if (ctx.showToast) ctx.showToast('未找到已记住的电脑目录，请重新点击导入');
+        if (ctx.renderApp) ctx.renderApp();
+        return false;
+      }
+      if (typeof handle.requestPermission === 'function') {
+        const perm = await handle.requestPermission({ mode: 'read' });
+        if (perm !== 'granted') {
+          if (ctx.showToast) ctx.showToast('目录读取权限未授予');
+          return false;
+        }
+      }
+      cachedDirHandle = handle;
+      const scanned = await scanDirectoryHandleRecursive(handle, '');
+      if (!scanned.length) {
+        if (ctx.showToast) ctx.showToast('目录内未发现视频文件');
+        return false;
+      }
+      const files = scanned.map(function (s) { s.file._relPath = s.relPath; return s.file; });
+      importLocalVideoFiles(files, ctx, { mode: uiMem.importMode || 'course', sourceTag: 'dir' });
+      return true;
+    } catch (e) {
+      if (ctx.showToast) ctx.showToast('恢复目录失败：' + ((e && e.message) || '请重新选目录'));
+      return false;
+    }
+  }
+
+  async function refreshStorageEstimate() {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.storage) {
+        const est = typeof navigator.storage.estimate === 'function' ? await navigator.storage.estimate() : null;
+        const per = typeof navigator.storage.persisted === 'function' ? await navigator.storage.persisted() : false;
+        uiMem.storageQuota = {
+          usedBytes: Number(est && est.usage) || 0,
+          quotaBytes: Number(est && est.quota) || 0,
+          persisted: Boolean(per),
+          checked: true
+        };
+      }
+    } catch (e) {}
+  }
+
+  async function refreshIdbInventory(ctx) {
+    uiMem.idbScanned = true;
+    try {
+      uiMem.idbInventory = await idbListVideoMeta();
+    } catch (e) {
+      uiMem.idbInventory = new Map();
+    }
+    if (!uiMem.dirChecked) {
+      uiMem.dirChecked = true;
+      try {
+        const h = cachedDirHandle || await idbGet('handles', 'av_course_dir');
+        if (h && h.name) uiMem.savedDirName = h.name;
+      } catch (e) {}
+    }
+    await refreshStorageEstimate();
+    if (ctx && ctx.renderApp && ctx.uiState && ctx.uiState.activeTab === 'air_volleyball') {
+      ctx.renderApp();
+    }
+  }
+
+  async function cacheLessonBlob(lesson, av) {
+    const m = videoMounts.get(lesson.id);
+    if (m && m.file) {
+      const sz = Number(m.size) || Number(m.file.size) || 0;
+      if (sz > IDB_MAX_BYTES) throw new Error('单集超过 1GB 浏览器缓存安全阈值');
+      await idbPut('videos', lesson.id, { blob: m.file, name: m.name, size: sz, savedAt: Date.now() });
+      uiMem.idbInventory.set(lesson.id, { size: sz, name: m.name, savedAt: Date.now() });
+      return sz;
+    }
+    const cloudUrl = resolveCloudStreamUrl(lesson, av && av.cloudMedia);
+    if (cloudUrl) {
+      const headers = {};
+      const auth = getLocalMediaAuth();
+      if (av && av.cloudMedia && av.cloudMedia.mode === 'webdav' && (auth.user || auth.pass) && typeof btoa === 'function') {
+        headers.Authorization = 'Basic ' + btoa(unescape(encodeURIComponent(auth.user + ':' + auth.pass)));
+      }
+      const resp = await fetch(cloudUrl, { headers: headers });
+      if (!resp.ok) throw new Error('云端下载失败 HTTP ' + resp.status);
+      const blob = await resp.blob();
+      if (blob.size > IDB_MAX_BYTES) throw new Error('单集超过 1GB 浏览器缓存安全阈值');
+      await idbPut('videos', lesson.id, { blob: blob, name: lesson.videoFileName || lesson.title, size: blob.size, savedAt: Date.now() });
+      uiMem.idbInventory.set(lesson.id, { size: blob.size, name: lesson.videoFileName || lesson.title, savedAt: Date.now() });
+      return blob.size;
+    }
+    throw new Error('请先挂载本地视频或配置云端直链');
+  }
+
   async function toggleLessonIdbCache(lessonId, ctx) {
     const av = ensureAvState(ctx.appState);
     const lesson = av.lessons.find(function (l) { return l.id === lessonId; });
     if (!lesson) return false;
-    if (lesson.cachedInIdb) {
+    if (uiMem.idbInventory.has(lessonId)) {
       try { await idbDelete('videos', lessonId); } catch (e) {}
+      uiMem.idbInventory.delete(lessonId);
+      const m = videoMounts.get(lessonId);
+      if (m && m.source === 'idb') {
+        safeRevokeObjectUrl(m.url);
+        videoMounts.delete(lessonId);
+      }
       lesson.cachedInIdb = false;
       lesson.updatedAt = Date.now();
-      touchAv(ctx.appState);
+      await refreshStorageEstimate();
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
-      if (ctx.showToast) ctx.showToast('已移除离线缓存（原本地视频文件不受影响）');
+      if (ctx.showToast) ctx.showToast('已从本机离线库移除（云直链与笔记不受影响）');
       return true;
-    }
-    const m = videoMounts.get(lessonId);
-    if (!m || !m.file) {
-      if (ctx.showToast) ctx.showToast('请先为本节绑定本地 MP4 视频，再写入离线缓存');
-      return false;
-    }
-    if (Number(m.size) > IDB_MAX_BYTES) {
-      if (ctx.showToast) ctx.showToast('该视频超过 150MB，为防手机空间不足建议保留按需挂载模式');
-      return false;
     }
     try {
-      await idbPut('videos', lessonId, { blob: m.file, name: m.name, size: m.size, savedAt: Date.now() });
+      const sz = await cacheLessonBlob(lesson, av);
       lesson.cachedInIdb = true;
       lesson.updatedAt = Date.now();
-      touchAv(ctx.appState);
+      await refreshStorageEstimate();
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
-      if (ctx.showToast) ctx.showToast('已缓存至浏览器离线库，下次打开免重选视频！');
+      if (ctx.showToast) ctx.showToast('已写入本机离线库（' + fmtBytes(sz) + '），下次打开免重选秒播！');
       return true;
     } catch (e) {
-      if (ctx.showToast) ctx.showToast('离线缓存失败：' + ((e && e.message) || '存储空间可能不足'));
+      const isQuota = e && (e.name === 'QuotaExceededError' || /quota|空间/i.test(String(e.message || '')));
+      if (ctx.showToast) ctx.showToast(isQuota ? '浏览器离线空间不足，请先清理部分已缓存剧集或改用云直链播放' : ('离线缓存失败：' + ((e && e.message) || '未知错误')));
       return false;
     }
+  }
+
+  async function batchCacheAllToIdb(ctx) {
+    if (uiMem.batchCache.running) return false;
+    const av = ensureAvState(ctx.appState);
+    const list = getVisibleLessons(av).filter(function (l) {
+      if (uiMem.idbInventory.has(l.id)) return false;
+      return videoMounts.has(l.id) || Boolean(resolveCloudStreamUrl(l, av.cloudMedia));
+    });
+    if (!list.length) {
+      if (ctx.showToast) ctx.showToast('当前列表没有可批量缓存的新视频（已全部缓存，或尚未挂载/配置云直链）');
+      return false;
+    }
+    uiMem.batchCache = { running: true, cancel: false, done: 0, total: list.length, bytes: 0, currentTitle: '' };
+    if (ctx.renderApp) ctx.renderApp();
+    let okCnt = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (uiMem.batchCache.cancel) break;
+      const l = list[i];
+      uiMem.batchCache.currentTitle = l.title;
+      if (ctx.renderApp) ctx.renderApp();
+      try {
+        const sz = await cacheLessonBlob(l, av);
+        uiMem.batchCache.bytes += sz;
+        l.cachedInIdb = true;
+        okCnt += 1;
+      } catch (e) {
+        const isQuota = e && (e.name === 'QuotaExceededError' || /quota/i.test(String(e.message || '')));
+        if (isQuota) {
+          if (ctx.showToast) ctx.showToast('空间已达上限，已缓存 ' + okCnt + ' 集（剩余集数请改用云端直链观看）');
+          break;
+        }
+      }
+      uiMem.batchCache.done = i + 1;
+    }
+    const totalBytes = uiMem.batchCache.bytes;
+    uiMem.batchCache.running = false;
+    uiMem.batchCache.currentTitle = '';
+    await refreshStorageEstimate();
+    if (ctx.persistState) ctx.persistState();
+    if (ctx.renderApp) ctx.renderApp();
+    if (ctx.showToast) ctx.showToast('批量离线完成：成功 ' + okCnt + '/' + list.length + ' 集（共 ' + fmtBytes(totalBytes) + '）');
+    return true;
+  }
+
+  async function clearAllIdbVideos(ctx) {
+    try { await idbClear('videos'); } catch (e) {}
+    uiMem.idbInventory.clear();
+    Array.from(videoMounts.entries()).forEach(function (pair) {
+      if (pair[1] && pair[1].source === 'idb') {
+        safeRevokeObjectUrl(pair[1].url);
+        videoMounts.delete(pair[0]);
+      }
+    });
+    await refreshStorageEstimate();
+    if (ctx.renderApp) ctx.renderApp();
+    if (ctx.showToast) ctx.showToast('已清空本机离线视频缓存，课表、笔记与进度均已保留！');
+    return true;
+  }
+
+  function exportCourseM3u(ctx) {
+    const av = ensureAvState(ctx.appState);
+    const lines = ['#EXTM3U'];
+    getVisibleLessons(av, 'all').forEach(function (l) {
+      const url = resolveCloudStreamUrl(l, av.cloudMedia);
+      if (url) {
+        lines.push('#EXTINF:-1,' + String(l.title || '').replace(/[\r\n]+/g, ' '));
+        lines.push(url);
+      }
+    });
+    if (lines.length <= 1) {
+      if (ctx.showToast) ctx.showToast('当前没有包含云端直链的剧集可导出 M3U');
+      return false;
+    }
+    const fname = 'fitcraft-air-volleyball-playlist-' + getTodayStr(ctx) + '.m3u';
+    if (ctx.downloadTextFile) ctx.downloadTextFile(fname, '\uFEFF' + lines.join('\n'), 'audio/x-mpegurl;charset=utf-8;');
+    if (ctx.showToast) ctx.showToast('已导出播放清单：' + fname);
+    return true;
+  }
+
+  async function testCloudStreamUrl(ctx) {
+    const av = ensureAvState(ctx.appState);
+    const first = getVisibleLessons(av).find(function (l) { return Boolean(resolveCloudStreamUrl(l, av.cloudMedia)); });
+    const url = first ? resolveCloudStreamUrl(first, av.cloudMedia) : (av.cloudMedia.baseUrl || '');
+    if (!url) {
+      uiMem.cloudTestStatus = '请先填写云端根目录 URL 或导入至少一条直链';
+      if (ctx.renderApp) ctx.renderApp();
+      return false;
+    }
+    uiMem.cloudTestStatus = '正在探测连通性…';
+    if (ctx.renderApp) ctx.renderApp();
+    try {
+      const res = await fetch(url, { method: 'HEAD' });
+      uiMem.cloudTestStatus = res.ok ? ('✅ 连接成功（HTTP ' + res.status + '），可直接跨端播放！') : ('⚠️ 响应 HTTP ' + res.status + '（若为跨域限制，直接点播放仍可能正常）');
+    } catch (e) {
+      uiMem.cloudTestStatus = '⚠️ 浏览器 HEAD 探测受跨域/认证限制；可直接点开剧集试播或检查 CORS 设置';
+    }
+    if (ctx.renderApp) ctx.renderApp();
+    return true;
   }
 
   // ==================================================================
@@ -1437,21 +1995,118 @@
   // UI Renderers
   // ==================================================================
   function renderCoursesSubtabHtml(ctx, av, prof) {
-    const lessons = av.lessons || [];
-    const masteredCnt = lessons.filter(function (l) { return Number(l.mastery) >= 3; }).length;
-    const practicedCnt = lessons.filter(function (l) { return Number(l.mastery) >= 1; }).length;
-    const filtered = lessons.filter(function (l) {
+    const allLessons = av.lessons || [];
+    const courseCnt = allLessons.filter(function (l) { return l.source === 'course'; }).length;
+    const stdCnt = allLessons.filter(function (l) { return l.source !== 'course'; }).length;
+    const effView = getEffectiveViewMode(av);
+    const viewLessons = getVisibleLessons(av, effView);
+    const masteredCnt = viewLessons.filter(function (l) { return Number(l.mastery) >= 3; }).length;
+    const practicedCnt = viewLessons.filter(function (l) { return Number(l.mastery) >= 1; }).length;
+    const filtered = viewLessons.filter(function (l) {
       if (uiMem.catFilter !== 'all' && l.categoryId !== uiMem.catFilter) return false;
       if (uiMem.masteryFilter !== 'all' && String(Number(l.mastery) || 0) !== String(uiMem.masteryFilter)) return false;
       return true;
-    }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    });
 
-    let activeLesson = lessons.find(function (l) { return l.id === uiMem.selectedLessonId; }) || filtered[0] || lessons[0] || null;
+    let activeLesson = viewLessons.find(function (l) { return l.id === uiMem.selectedLessonId; }) || filtered[0] || viewLessons[0] || allLessons[0] || null;
     if (activeLesson) uiMem.selectedLessonId = activeLesson.id;
 
-    const mount = activeLesson ? videoMounts.get(activeLesson.id) : null;
+    const playSrc = getLessonPlaybackSource(activeLesson, av);
+    const hasBoundSrc = playSrc.kind === 'local' || playSrc.kind === 'cloud' || (playSrc.kind === 'idb' && playSrc.url);
+    const isCachedHere = Boolean(activeLesson && uiMem.idbInventory.has(activeLesson.id));
+    const cm = av.cloudMedia || {};
+    const auth = getLocalMediaAuth();
+    const idbCnt = uiMem.idbInventory.size;
+    let idbTotalBytes = 0;
+    uiMem.idbInventory.forEach(function (v) { idbTotalBytes += Number(v && v.size) || 0; });
+    const resumeLesson = cm.lastPlayedLessonId ? allLessons.find(function (l) { return l.id === cm.lastPlayedLessonId && (Number(l.lastPosSec) || 0) > 3; }) : null;
     const hasValgus = Boolean(prof && prof.issueIds && prof.issueIds.indexOf('lower_limb_valgus') !== -1);
     const hasRound = Boolean(prof && prof.issueIds && prof.issueIds.indexOf('rounded_shoulders') !== -1);
+    const prevId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, -1, effView) : '';
+    const nextId = activeLesson ? getAdjacentLessonId(av, activeLesson.id, 1, effView) : '';
+    const stdRef = (activeLesson && activeLesson.source === 'course')
+      ? allLessons.find(function (l) { return l.source !== 'course' && l.categoryId === activeLesson.categoryId; })
+      : null;
+
+    const resumeHtml = (resumeLesson && (!activeLesson || resumeLesson.id !== activeLesson.id))
+      ? '<div class="av-resume-banner" id="av-resume-banner">' +
+          '<span class="fs-12">▶ 上次看到：<strong>' + esc(resumeLesson.title) + '</strong>（' + fmtSec(resumeLesson.lastPosSec) + (resumeLesson.durationSec ? (' / ' + fmtSec(resumeLesson.durationSec)) : '') + '）</span>' +
+          '<button type="button" class="btn btn-xs btn-primary" data-av-jump-lesson="' + esc(resumeLesson.id) + '">接着继续看</button>' +
+        '</div>'
+      : '';
+
+    const dirRestoreHtml = (uiMem.savedDirName && videoMounts.size === 0)
+      ? '<div class="av-dir-restore-banner" id="av-dir-restore-banner">' +
+          '<span class="fs-12">📁 检测到上次授权的电脑视频目录「<strong>' + esc(uiMem.savedDirName) + '</strong>」，一键免复制瞬间恢复全部视频！</span>' +
+          '<button type="button" class="btn btn-xs btn-primary" id="btn-av-restore-dir">⚡ 一键恢复目录</button>' +
+        '</div>'
+      : '';
+
+    const qUsed = uiMem.storageQuota.usedBytes || idbTotalBytes;
+    const qMax = uiMem.storageQuota.quotaBytes || 0;
+    const qPct = qMax > 0 ? Math.min(100, Math.round((qUsed / qMax) * 100)) : 0;
+    const bc = uiMem.batchCache;
+    const mediaHubHtml = uiMem.showMediaHub
+      ? '<div class="av-media-hub" id="av-media-hub-panel">' +
+          '<div class="grid grid-2" style="gap:10px;">' +
+            '<div class="card" style="padding:10px 12px;">' +
+              '<div class="fw-700 fs-13 mb-1">💾 本机离线视频库与空间管理</div>' +
+              '<div class="fs-12 text-muted mb-1 tabular">已缓存 <strong>' + idbCnt + '</strong> 集（' + fmtBytes(idbTotalBytes) + '）' + (qMax > 0 ? (' · 浏览器可用配额 ' + fmtBytes(qMax)) : '') + (uiMem.storageQuota.persisted ? ' · 🔒 已防清理' : '') + '</div>' +
+              (qMax > 0 ? '<div class="av-quota-bar mb-2"><div class="av-quota-fill" style="width:' + qPct + '%;"></div></div>' : '') +
+              '<div class="fs-11 text-muted mb-2">默认导入模式：</div>' +
+              '<div class="pill-row mb-2">' +
+                '<button type="button" class="pill' + (uiMem.importMode === 'course' ? ' active' : '') + '" data-av-import-mode="course">整套原课程连播模式</button>' +
+                '<button type="button" class="pill' + (uiMem.importMode === 'match_standard' ? ' active' : '') + '" data-av-import-mode="match_standard">匹配归入标准6板块</button>' +
+              '</div>' +
+              (bc.running
+                ? '<div class="fs-12 mb-2">正在批量缓存：' + bc.done + '/' + bc.total + ' 集（' + esc(bc.currentTitle) + '）</div>'
+                : '') +
+              '<div class="flex flex-wrap gap-1">' +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-av-cache-all-idb"' + (bc.running ? ' disabled' : '') + '>📥 一键全部存本机离线库</button>' +
+                (bc.running ? '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-cancel-batch-cache">⏹ 取消</button>' : '') +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-request-persist">🔒 申请防清理持久化</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-all-idb">🗑️ 清空离线视频</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="card" style="padding:10px 12px;">' +
+              '<div class="fw-700 fs-13 mb-1">☁️ 跨端云直链 / WebDAV（2GB+ 手机电脑同看）</div>' +
+              '<div class="grid grid-2" style="gap:6px;">' +
+                '<select id="av-cloud-mode" class="input input-sm"><option value="none"' + (cm.mode === 'none' ? ' selected' : '') + '>仅本机模式</option><option value="base_url"' + (cm.mode === 'base_url' ? ' selected' : '') + '>直链根目录（R2/OSS/Alist）</option><option value="webdav"' + (cm.mode === 'webdav' ? ' selected' : '') + '>WebDAV 私人盘</option></select>' +
+                '<input id="av-cloud-suffix" type="text" class="input input-sm" placeholder="可选查询后缀如 sign=xxx" value="' + esc(cm.querySuffix || '') + '"/>' +
+              '</div>' +
+              '<input id="av-cloud-baseurl" type="url" class="input input-sm mt-1" placeholder="根目录URL，如 https://cdn.xxx.com/volleyball/" value="' + esc(cm.baseUrl || '') + '"/>' +
+              '<div class="grid grid-2 mt-1" style="gap:6px;">' +
+                '<input id="av-webdav-user" type="text" class="input input-sm" placeholder="WebDAV账号（仅存本机）" value="' + esc(auth.user || '') + '"/>' +
+                '<input id="av-webdav-pass" type="password" class="input input-sm" placeholder="密码（绝不上云）" value="' + esc(auth.pass || '') + '"/>' +
+              '</div>' +
+              '<div class="flex flex-wrap gap-1 mt-2">' +
+                '<button type="button" class="btn btn-xs btn-primary" id="btn-av-save-cloud-media">保存云源配置</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-test-cloud-url">测试连通</button>' +
+                '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-export-m3u">导出 M3U 清单</button>' +
+              '</div>' +
+              (uiMem.cloudTestStatus ? '<div class="fs-11 mt-1 text-muted">' + esc(uiMem.cloudTestStatus) + '</div>' : '') +
+            '</div>' +
+          '</div>' +
+
+          '<div class="card mt-2" style="padding:10px 12px;">' +
+            '<div class="fw-600 fs-12 mb-1">📋 批量粘贴云端视频直链 / M3U 课表（支持 #EXTINF、标题 | https://… 或纯直链）</div>' +
+            '<textarea id="av-bulk-urls-input" class="input av-bulk-textarea" rows="3" placeholder="01 准备姿势 | https://example.com/01.mp4&#10;02 垫球手型 | https://example.com/02.mp4">' + esc(uiMem.bulkUrlsDraft || '') + '</textarea>' +
+            '<div class="flex flex-wrap items-center justify-between gap-2 mt-2">' +
+              '<button type="button" class="btn btn-xs btn-primary" id="btn-av-import-bulk-urls">一键导入整套云端课表</button>' +
+              '<span class="fs-11 text-muted">导入后走 CloudSync，手机和电脑打开即看</span>' +
+            '</div>' +
+          '</div>' +
+
+          '<details class="fold-panel mt-2">' +
+            '<summary><span>📖 2GB+ 高清课程如何实现「手机 + 电脑」都能随时看？</span></summary>' +
+            '<div class="fold-panel-body fs-12" style="line-height:1.6;">' +
+              '<div>• <strong>方案 A（推荐 · 一次配置双端秒播）：</strong>将整套视频放在支持直链的 Cloudflare R2（10GB 免费）/ 阿里云 OSS / 家庭 NAS / Alist 挂载网盘，在上方填入根目录 URL 或批量粘贴直链，开启 CloudSync 后手机和电脑即可同步连播与续播。</div>' +
+              '<div>• <strong>方案 B（纯本机免云盘）：</strong>电脑端点击「整套导入本地视频」选文件夹即可零拷贝秒播（下次点「一键恢复目录」）；手机端全选视频后在上方点「一键全部存本机离线库」（建议先用 720P 压制节省手机空间）。</div>' +
+            '</div>' +
+          '</details>' +
+        '</div>'
+      : '';
 
     const addFormHtml = uiMem.showAddLesson
       ? '<div class="av-inline-form mb-3">' +
@@ -1476,39 +2131,54 @@
         '<div class="card av-detail-card">' +
           '<div class="flex flex-wrap items-center justify-between gap-2 mb-2">' +
             '<div style="min-width:0;flex:1;">' +
-              '<div class="fs-11 text-muted">' + esc(getCategoryMeta(activeLesson.categoryId).icon + ' ' + getCategoryMeta(activeLesson.categoryId).name) + (activeLesson.videoFileName ? (' · 📁 ' + esc(activeLesson.videoFileName)) : '') + '</div>' +
+              '<div class="flex flex-wrap items-center gap-1 fs-11 text-muted">' +
+                '<span>' + esc(getCategoryMeta(activeLesson.categoryId).icon + ' ' + getCategoryMeta(activeLesson.categoryId).name) + '</span>' +
+                '<span class="av-src-badge is-' + playSrc.kind + '">' + esc(playSrc.label) + '</span>' +
+                (activeLesson.videoFileName ? ('<span>' + esc(activeLesson.videoFileName) + '</span>') : '') +
+              '</div>' +
               '<h3 class="card-title mt-1">' + esc(activeLesson.title) + '</h3>' +
             '</div>' +
-            '<span class="av-mastery-badge ' + MASTERY_CLASSES[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '">' + MASTERY_LABELS[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '</span>' +
+            '<div class="flex items-center gap-1">' +
+              '<select id="av-lesson-cat-select" class="input input-sm" style="width:auto;" aria-label="归类板块">' +
+                CATEGORIES.map(function (c) { return '<option value="' + c.id + '"' + (activeLesson.categoryId === c.id ? ' selected' : '') + '>' + c.icon + ' ' + esc(c.name) + '</option>'; }).join('') +
+              '</select>' +
+              '<span class="av-mastery-badge ' + MASTERY_CLASSES[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '">' + MASTERY_LABELS[clamp(Number(activeLesson.mastery) || 0, 0, 3)] + '</span>' +
+            '</div>' +
           '</div>' +
-          '<p class="fs-12 text-muted mb-2" style="line-height:1.5;">' + esc(activeLesson.summary || '') + '</p>' +
+          '<p class="fs-12 text-muted mb-2" style="line-height:1.5;">' + esc(activeLesson.summary || '') + ((Number(activeLesson.lastPosSec) || 0) > 2 ? (' · 上次播放 ' + fmtSec(activeLesson.lastPosSec) + (activeLesson.durationSec ? (' / ' + fmtSec(activeLesson.durationSec)) : '')) : '') + '</p>' +
 
           '<div class="av-player-wrap">' +
             '<video id="av-lesson-video" class="av-video' + (uiMem.mirrorLesson ? ' is-mirrored' : '') + '" controls playsinline webkit-playsinline></video>' +
-            (!mount
+            (!hasBoundSrc
               ? '<div class="av-video-placeholder">' +
-                  '<div class="fs-13 fw-600 mb-1">' + (activeLesson.cachedInIdb ? '正在从浏览器离线库唤醒视频…' : '尚未挂载本节本地 MP4 视频') + '</div>' +
-                  '<div class="fs-11 text-muted mb-2">视频仅在本地浏览播放，不占云端空间；支持 MP4 / WebM / MOV</div>' +
+                  '<div class="fs-13 fw-600 mb-1">' + (playSrc.kind === 'idb' ? '正在从本机离线库唤醒视频…' : '本设备尚未挂载此集视频') + '</div>' +
+                  '<div class="fs-11 text-muted mb-2">可单集挂载、一键恢复电脑目录，或在「跨端云源」配置 R2/OSS/Alist 实现手机电脑同看</div>' +
                   '<button type="button" class="btn btn-xs btn-primary" id="btn-av-bind-single">📂 为本节选本地视频</button>' +
                 '</div>'
               : '') +
           '</div>' +
 
           '<div class="av-player-toolbar">' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-prev-ep"' + (prevId ? '' : ' disabled') + '>⏮ 上一集</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-next-ep"' + (nextId ? '' : ' disabled') + '>下一集 ⏭</button>' +
+            '<button type="button" class="btn btn-xs ' + (cm.autoPlayNext ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-autoplay">🔁 连播:' + (cm.autoPlayNext ? '开' : '关') + '</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-bind-single-bar">📂 换视频</button>' +
             [0.25, 0.5, 0.75, 1, 1.5, 2].map(function (spd) {
               return '<button type="button" class="btn btn-xs ' + (Math.abs(uiMem.playbackRate - spd) < 0.01 ? 'btn-primary' : 'btn-secondary') + '" data-av-speed="' + spd + '">' + spd + 'x</button>';
             }).join('') +
-            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="-0.05">⏮ -帧</button>' +
-            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="0.05">+帧 ⏭</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="-0.05">-帧</button>' +
+            '<button type="button" class="btn btn-xs btn-secondary" data-av-step="0.05">+帧</button>' +
             '<button type="button" class="btn btn-xs ' + (activeLesson.abLoop && activeLesson.abLoop.a !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-set-a">设A' + (activeLesson.abLoop && activeLesson.abLoop.a !== null ? (' ' + fmtSec(activeLesson.abLoop.a)) : '') + '</button>' +
             '<button type="button" class="btn btn-xs ' + (activeLesson.abLoop && activeLesson.abLoop.b !== null ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-set-b">设B' + (activeLesson.abLoop && activeLesson.abLoop.b !== null ? (' ' + fmtSec(activeLesson.abLoop.b)) : '') + '</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-clear-ab">清AB</button>' +
             '<button type="button" class="btn btn-xs ' + (uiMem.mirrorLesson ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-mirror">↔ 镜像</button>' +
-            '<button type="button" class="btn btn-xs ' + (activeLesson.cachedInIdb ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cache-idb">' + (activeLesson.cachedInIdb ? '💾 已离线缓存' : '💾 缓存本节') + '</button>' +
+            '<button type="button" class="btn btn-xs ' + (isCachedHere ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-cache-idb">' + (isCachedHere ? '💾 已存本机' : '💾 存本机离线') + '</button>' +
           '</div>' +
+          (stdRef
+            ? '<details class="fold-panel mt-2"><summary><span>📖 对照「' + esc(getCategoryMeta(activeLesson.categoryId).name) + '」标准动作要点</span></summary><div class="fold-panel-body fs-12"><div class="fw-600 mb-1">' + esc(stdRef.title) + '</div><ul class="av-ul">' + (stdRef.keyPoints || []).map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div></details>'
+            : '') +
 
-          '<div class="mt-3">' +
+                    '<div class="mt-3">' +
             '<div class="fs-12 fw-600 mb-1">4 阶熟练度自评：</div>' +
             '<div class="pill-row">' +
               MASTERY_LABELS.map(function (lbl, idx) {
@@ -1558,20 +2228,29 @@
     return (
       '<div class="space-y-3">' +
         '<div class="av-top-bar">' +
-          '<div class="fs-12"><strong>课程进度：</strong>已接触 <b class="tabular">' + practicedCnt + '</b> / ' + lessons.length + ' 节 · 实战稳用 <b class="tabular">' + masteredCnt + '</b> 节</div>' +
+          '<div class="fs-12"><strong>当前视图进度：</strong>已接触 <b class="tabular">' + practicedCnt + '</b> / ' + viewLessons.length + ' · 实战稳用 <b class="tabular">' + masteredCnt + '</b> · 本机离线 <b class="tabular">' + idbCnt + '</b> 集</div>' +
           '<div class="flex flex-wrap gap-1">' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-voice-brief">🎙️ 场前60秒语音提词</button>' +
-            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-pick-dir">📂 导入视频目录/多选MP4</button>' +
+            '<button type="button" class="btn btn-xs btn-primary" id="btn-av-pick-dir">📂 整套导入本地视频</button>' +
+            '<button type="button" class="btn btn-xs ' + (uiMem.showMediaHub ? 'btn-primary' : 'btn-secondary') + '" id="btn-av-toggle-media-hub">⚙️ 跨端云源/离线管理</button>' +
             '<button type="button" class="btn btn-xs btn-secondary" id="btn-av-toggle-add-lesson">+ 新增章节</button>' +
           '</div>' +
           '<input id="av-batch-file-input" type="file" multiple accept="video/*" class="hidden"/>' +
           '<input id="av-single-file-input" type="file" accept="video/*" class="hidden"/>' +
         '</div>' +
+        '<div class="pill-row">' +
+          '<button type="button" class="pill' + (effView === 'course' ? ' active' : '') + '" data-av-view="course">🎬 我的整套原课程 (' + courseCnt + ')</button>' +
+          '<button type="button" class="pill' + (effView === 'standard' ? ' active' : '') + '" data-av-view="standard">📚 标准6板块技术树 (' + stdCnt + ')</button>' +
+          '<button type="button" class="pill' + (effView === 'all' ? ' active' : '') + '" data-av-view="all">📋 全部 (' + allLessons.length + ')</button>' +
+        '</div>' +
+        resumeHtml +
+        dirRestoreHtml +
+        mediaHubHtml +
         addFormHtml +
         '<div class="pill-row">' +
-          '<button type="button" class="pill' + (uiMem.catFilter === 'all' ? ' active' : '') + '" data-av-cat="all">全部板块 (' + lessons.length + ')</button>' +
+          '<button type="button" class="pill' + (uiMem.catFilter === 'all' ? ' active' : '') + '" data-av-cat="all">全部板块 (' + viewLessons.length + ')</button>' +
           CATEGORIES.map(function (c) {
-            const cnt = lessons.filter(function (l) { return l.categoryId === c.id; }).length;
+            const cnt = viewLessons.filter(function (l) { return l.categoryId === c.id; }).length;
             return '<button type="button" class="pill' + (uiMem.catFilter === c.id ? ' active' : '') + '" data-av-cat="' + c.id + '">' + c.icon + ' ' + esc(c.name) + ' ' + cnt + '</button>';
           }).join('') +
         '</div>' +
@@ -1587,15 +2266,18 @@
               ? filtered.map(function (l, idx) {
                   const isAct = activeLesson && activeLesson.id === l.id;
                   const mCls = MASTERY_CLASSES[clamp(Number(l.mastery) || 0, 0, 3)];
-                  const hasVid = videoMounts.has(l.id) || l.cachedInIdb;
+                  const srcInfo = getLessonPlaybackSource(l, av);
+                  const pct = (l.durationSec > 0 && l.lastPosSec > 0) ? Math.min(100, Math.round((l.lastPosSec / l.durationSec) * 100)) : 0;
+                  const srcDot = srcInfo.kind === 'local' ? ' · 📁' : (srcInfo.kind === 'idb' ? ' · 💾' : (srcInfo.kind === 'cloud' ? ' · ☁️' : ''));
                   return (
                     '<div class="av-lesson-item' + (isAct ? ' is-active' : '') + '">' +
                       '<button type="button" class="av-lesson-select" data-av-select-lesson="' + esc(l.id) + '">' +
                         '<div class="flex items-center justify-between gap-2">' +
-                          '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + (hasVid ? ' · 🎬' : '') + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
+                          '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + srcDot + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
                           '<span class="av-mastery-badge ' + mCls + '">' + MASTERY_LABELS[clamp(Number(l.mastery) || 0, 0, 3)] + '</span>' +
                         '</div>' +
                         '<div class="fw-600 fs-13 mt-1" style="text-align:left;">' + esc(l.title) + '</div>' +
+                        (pct > 0 ? '<div class="av-ep-progress mt-1"><div class="av-ep-progress-fill" style="width:' + pct + '%;"></div></div>' : '') +
                       '</button>' +
                       '<div class="av-lesson-ops">' +
                         '<button type="button" class="btn btn-xs btn-ghost" data-av-move-lesson="' + esc(l.id) + ':-1" aria-label="上移">↑</button>' +
@@ -2006,47 +2688,113 @@
   // ==================================================================
   // Lifecycle: Media Binding & Cleanup
   // ==================================================================
-  function bindVideoElement(el, url, rate, loopGetter) {
+  function bindVideoElement(el, url, rate, loopGetter, lessonOpts) {
     if (!el) return;
-    if (url && el.getAttribute('data-av-bound-url') !== url) {
+    const urlChanged = Boolean(url && el.getAttribute('data-av-bound-url') !== url);
+    if (urlChanged) {
       try { el.src = url; el.setAttribute('data-av-bound-url', url); } catch (e) {}
     }
     try { el.playbackRate = rate; } catch (e) {}
+    el.__avLoopGetter = loopGetter;
+    el.__avLessonOpts = lessonOpts || null;
     if (!el.__avLoopBound) {
       el.__avLoopBound = true;
       if (typeof el.addEventListener === 'function') {
+        el.addEventListener('loadedmetadata', function () {
+          const opts = el.__avLessonOpts;
+          if (opts && opts.lesson && opts.lesson.id !== resumeAppliedLessonId) {
+            resumeAppliedLessonId = opts.lesson.id;
+            const dur = Number(el.duration) || 0;
+            if (dur > 0) opts.lesson.durationSec = Math.round(dur * 10) / 10;
+            const lp = Number(opts.lesson.lastPosSec) || 0;
+            if (lp > 2 && (dur === 0 || lp < dur - 3)) {
+              try { el.currentTime = lp; } catch (e) {}
+            }
+          }
+          if (pendingAutoPlay) {
+            pendingAutoPlay = false;
+            if (typeof el.play === 'function') try { const pr = el.play(); if (pr && typeof pr.catch === 'function') pr.catch(function () {}); } catch (e) {}
+          }
+        });
         el.addEventListener('timeupdate', function () {
-          const ab = loopGetter();
+          const ab = el.__avLoopGetter ? el.__avLoopGetter() : null;
           if (ab && ab.a !== null && ab.b !== null && ab.b > ab.a && el.currentTime >= ab.b) {
             try { el.currentTime = ab.a; } catch (e) {}
+            return;
+          }
+          const opts = el.__avLessonOpts;
+          if (opts && opts.lesson && opts.ctx && Date.now() - lastProgressSaveTs > 5000) {
+            lastProgressSaveTs = Date.now();
+            opts.lesson.lastPosSec = round1(el.currentTime || 0);
+            if (Number(el.duration) > 0) opts.lesson.durationSec = round1(el.duration);
+            const avSt = touchAv(opts.ctx.appState);
+            if (avSt && avSt.cloudMedia) avSt.cloudMedia.lastPlayedLessonId = opts.lesson.id;
+            if (opts.ctx.persistState) opts.ctx.persistState();
+          }
+        });
+        el.addEventListener('pause', function () {
+          const opts = el.__avLessonOpts;
+          if (opts && opts.lesson && opts.ctx && (Number(el.currentTime) || 0) > 0.5) {
+            opts.lesson.lastPosSec = round1(el.currentTime || 0);
+            if (Number(el.duration) > 0) opts.lesson.durationSec = round1(el.duration);
+            const avSt = touchAv(opts.ctx.appState);
+            if (avSt && avSt.cloudMedia) avSt.cloudMedia.lastPlayedLessonId = opts.lesson.id;
+            if (opts.ctx.persistState) opts.ctx.persistState();
+          }
+        });
+        el.addEventListener('ended', function () {
+          const opts = el.__avLessonOpts;
+          if (!opts || !opts.lesson || !opts.ctx) return;
+          const ab = el.__avLoopGetter ? el.__avLoopGetter() : null;
+          if (ab && ab.a !== null && ab.b !== null) return;
+          opts.lesson.lastPosSec = 0;
+          const avSt = touchAv(opts.ctx.appState);
+          if (avSt && avSt.cloudMedia && avSt.cloudMedia.autoPlayNext) {
+            const nxt = getAdjacentLessonId(avSt, opts.lesson.id, 1);
+            if (nxt && nxt !== opts.lesson.id) {
+              uiMem.selectedLessonId = nxt;
+              avSt.cloudMedia.lastPlayedLessonId = nxt;
+              pendingAutoPlay = true;
+              resumeAppliedLessonId = '';
+              if (opts.ctx.persistState) opts.ctx.persistState();
+              if (opts.ctx.renderApp) opts.ctx.renderApp();
+            }
           }
         });
       }
+    } else if (urlChanged && pendingAutoPlay && typeof el.play === 'function') {
+      pendingAutoPlay = false;
+      try { const pr = el.play(); if (pr && typeof pr.catch === 'function') pr.catch(function () {}); } catch (e) {}
     }
   }
 
   function afterRender(ctx) {
     if (typeof document === 'undefined' || !ctx || !ctx.appState) return;
     const av = ensureAvState(ctx.appState);
+    if (!uiMem.idbScanned) refreshIdbInventory(ctx);
     const sub = (ctx.uiState && ctx.uiState.avSubTab) || 'courses';
     if (sub === 'courses') {
       const lesson = av.lessons.find(function (l) { return l.id === uiMem.selectedLessonId; });
       const vid = document.getElementById('av-lesson-video');
       if (lesson && vid) {
+        const lOpts = { lesson: lesson, ctx: ctx };
         const m = videoMounts.get(lesson.id);
+        const cloudUrl = resolveCloudStreamUrl(lesson, av.cloudMedia);
         if (m && m.url) {
-          bindVideoElement(vid, m.url, uiMem.playbackRate, function () { return lesson.abLoop; });
-        } else if (lesson.cachedInIdb) {
+          bindVideoElement(vid, m.url, uiMem.playbackRate, function () { return lesson.abLoop; }, lOpts);
+        } else if (uiMem.idbInventory.has(lesson.id)) {
           idbGet('videos', lesson.id).then(function (rec) {
             if (rec && rec.blob && !videoMounts.has(lesson.id)) {
               const url = safeCreateObjectUrl(rec.blob);
               videoMounts.set(lesson.id, { url: url, name: rec.name || lesson.videoFileName, size: rec.size || 0, file: rec.blob, source: 'idb' });
               const v2 = document.getElementById('av-lesson-video');
               if (v2 && uiMem.selectedLessonId === lesson.id) {
-                bindVideoElement(v2, url, uiMem.playbackRate, function () { return lesson.abLoop; });
+                bindVideoElement(v2, url, uiMem.playbackRate, function () { return lesson.abLoop; }, lOpts);
               }
             }
           }).catch(function () {});
+        } else if (cloudUrl) {
+          bindVideoElement(vid, cloudUrl, uiMem.playbackRate, function () { return lesson.abLoop; }, lOpts);
         }
       }
     } else if (sub === 'compare') {
@@ -2101,12 +2849,17 @@
     const selBtn = target.closest('[data-av-select-lesson]');
     if (selBtn) {
       uiMem.selectedLessonId = selBtn.getAttribute('data-av-select-lesson');
+      resumeAppliedLessonId = '';
       if (ctx.renderApp) ctx.renderApp();
       return true;
     }
     const jumpBtn = target.closest('[data-av-jump-lesson]');
     if (jumpBtn) {
-      uiMem.selectedLessonId = jumpBtn.getAttribute('data-av-jump-lesson');
+      const jid = jumpBtn.getAttribute('data-av-jump-lesson');
+      uiMem.selectedLessonId = jid;
+      const jl = av.lessons.find(function (l) { return l.id === jid; });
+      if (jl) uiMem.viewMode = jl.source === 'course' ? 'course' : 'standard';
+      resumeAppliedLessonId = '';
       uiMem.catFilter = 'all';
       uiMem.masteryFilter = 'all';
       if (!ctx.uiState) ctx.uiState = {};
@@ -2182,12 +2935,111 @@
       const m = videoMounts.get(lid);
       if (m && m.url) safeRevokeObjectUrl(m.url);
       videoMounts.delete(lid);
+      uiMem.idbInventory.delete(lid);
       idbDelete('videos', lid).catch(function () {});
       if (uiMem.selectedLessonId === lid) uiMem.selectedLessonId = (av.lessons[0] && av.lessons[0].id) || '';
       touchAv(ctx.appState);
       if (ctx.persistState) ctx.persistState();
       if (ctx.renderApp) ctx.renderApp();
       if (ctx.showToast) ctx.showToast('已删除该章节');
+      return true;
+    }
+    const viewBtn = target.closest('[data-av-view]');
+    if (viewBtn) {
+      uiMem.viewMode = viewBtn.getAttribute('data-av-view') || 'course';
+      const vis = getVisibleLessons(av, uiMem.viewMode);
+      if (vis.length && !vis.some(function (l) { return l.id === uiMem.selectedLessonId; })) {
+        uiMem.selectedLessonId = vis[0].id;
+      }
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    const impModeBtn = target.closest('[data-av-import-mode]');
+    if (impModeBtn) {
+      uiMem.importMode = impModeBtn.getAttribute('data-av-import-mode') || 'course';
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-toggle-media-hub')) {
+      uiMem.showMediaHub = !uiMem.showMediaHub;
+      if (uiMem.showMediaHub) refreshIdbInventory(ctx);
+      if (ctx.renderApp) ctx.renderApp();
+      return true;
+    }
+    if (target.closest('#btn-av-restore-dir')) {
+      restoreSavedDirectory(ctx);
+      return true;
+    }
+    if (target.closest('#btn-av-cache-all-idb')) {
+      batchCacheAllToIdb(ctx);
+      return true;
+    }
+    if (target.closest('#btn-av-cancel-batch-cache')) {
+      uiMem.batchCache.cancel = true;
+      return true;
+    }
+    if (target.closest('#btn-av-clear-all-idb')) {
+      clearAllIdbVideos(ctx);
+      return true;
+    }
+    if (target.closest('#btn-av-request-persist')) {
+      if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().then(function (ok) {
+          refreshStorageEstimate().then(function () {
+            if (ctx.showToast) ctx.showToast(ok ? '已获批持久化存储，浏览器不会轻易清理离线视频！' : '浏览器未授予永久锁（仍可正常缓存，建议同时备一份云直链）');
+            if (ctx.renderApp) ctx.renderApp();
+          });
+        }).catch(function () {});
+      } else if (ctx.showToast) ctx.showToast('当前环境不支持持久化锁');
+      return true;
+    }
+    if (target.closest('#btn-av-save-cloud-media')) {
+      const mEl = typeof document !== 'undefined' ? document.getElementById('av-cloud-mode') : null;
+      const bEl = typeof document !== 'undefined' ? document.getElementById('av-cloud-baseurl') : null;
+      const sEl = typeof document !== 'undefined' ? document.getElementById('av-cloud-suffix') : null;
+      const uEl = typeof document !== 'undefined' ? document.getElementById('av-webdav-user') : null;
+      const pEl = typeof document !== 'undefined' ? document.getElementById('av-webdav-pass') : null;
+      av.cloudMedia.mode = (mEl && mEl.value) || 'none';
+      av.cloudMedia.baseUrl = String((bEl && bEl.value) || '').trim();
+      av.cloudMedia.querySuffix = String((sEl && sEl.value) || '').trim();
+      av.cloudMedia.updatedAt = Date.now();
+      saveLocalMediaAuth(uEl && uEl.value, pEl && pEl.value);
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
+      if (ctx.showToast) ctx.showToast('已保存云端视频源配置（账号密码仅存本机，绝不上传云同步）');
+      return true;
+    }
+    if (target.closest('#btn-av-test-cloud-url')) {
+      testCloudStreamUrl(ctx);
+      return true;
+    }
+    if (target.closest('#btn-av-export-m3u')) {
+      return exportCourseM3u(ctx);
+    }
+    if (target.closest('#btn-av-import-bulk-urls')) {
+      const tEl = typeof document !== 'undefined' ? document.getElementById('av-bulk-urls-input') : null;
+      const raw = (tEl && tEl.value) || uiMem.bulkUrlsDraft || '';
+      importBulkCloudUrls(raw, ctx);
+      return true;
+    }
+    if (target.closest('#btn-av-prev-ep') || target.closest('#btn-av-next-ep')) {
+      const dir = target.closest('#btn-av-prev-ep') ? -1 : 1;
+      const nextId = getAdjacentLessonId(av, uiMem.selectedLessonId, dir);
+      if (nextId) {
+        uiMem.selectedLessonId = nextId;
+        av.cloudMedia.lastPlayedLessonId = nextId;
+        resumeAppliedLessonId = '';
+        if (ctx.renderApp) ctx.renderApp();
+      }
+      return true;
+    }
+    if (target.closest('#btn-av-toggle-autoplay')) {
+      av.cloudMedia.autoPlayNext = !av.cloudMedia.autoPlayNext;
+      av.cloudMedia.updatedAt = Date.now();
+      touchAv(ctx.appState);
+      if (ctx.persistState) ctx.persistState();
+      if (ctx.renderApp) ctx.renderApp();
       return true;
     }
     if (target.closest('#btn-av-pick-dir')) {
@@ -2479,8 +3331,19 @@
   function handleChange(target, ctx) {
     if (!target || !ctx || !ctx.appState) return false;
     if (target.id === 'av-batch-file-input' && target.files && target.files.length) {
-      importLocalVideoFiles(target.files, ctx);
+      importLocalVideoFiles(target.files, ctx, { mode: uiMem.importMode || 'course', sourceTag: 'file' });
       try { target.value = ''; } catch (e) {}
+      return true;
+    }
+    if (target.id === 'av-lesson-cat-select') {
+      const av = touchAv(ctx.appState);
+      const l = av.lessons.find(function (x) { return x.id === uiMem.selectedLessonId; });
+      if (l) {
+        l.categoryId = target.value || 'footwork';
+        l.updatedAt = Date.now();
+        if (ctx.persistState) ctx.persistState();
+        if (ctx.renderApp) ctx.renderApp();
+      }
       return true;
     }
     if (target.id === 'av-single-file-input' && target.files && target.files[0]) {
@@ -2533,6 +3396,7 @@
     if (target.id === 'av-match-wins') { uiMem.matchDraft.wins = Number(target.value) || 0; return true; }
     if (target.id === 'av-match-losses') { uiMem.matchDraft.losses = Number(target.value) || 0; return true; }
     if (target.id === 'av-match-note') { uiMem.matchDraft.note = target.value; return true; }
+    if (target.id === 'av-bulk-urls-input') { uiMem.bulkUrlsDraft = target.value; return true; }
     return false;
   }
 
@@ -2546,6 +3410,15 @@
     COMPARE_MODES: COMPARE_MODES,
     buildDefaultLessons: buildDefaultLessons,
     ensureAvState: ensureAvState,
+    naturalCompare: naturalCompare,
+    parseBulkMediaList: parseBulkMediaList,
+    resolveCloudStreamUrl: resolveCloudStreamUrl,
+    getLessonPlaybackSource: getLessonPlaybackSource,
+    getVisibleLessons: getVisibleLessons,
+    getAdjacentLessonId: getAdjacentLessonId,
+    importBulkCloudUrls: importBulkCloudUrls,
+    getLocalMediaAuth: getLocalMediaAuth,
+    saveLocalMediaAuth: saveLocalMediaAuth,
     importLocalVideoFiles: importLocalVideoFiles,
     buildDualTrackPlanObj: buildDualTrackPlanObj,
     installDualTrackPlan: installDualTrackPlan,

@@ -1,33 +1,33 @@
-const CACHE_NAME = 'fitcraft-v20261253';
+const CACHE_NAME = 'fitcraft-v20261254';
 const ML_CACHE_NAME = 'fitcraft-ml-v1';
 const AUDIO_CACHE_NAME = 'fitcraft-audio-v1';
 const PRECACHE_URLS = [
   './',
   './index.html',
-  './styles.css?v=20261253',
+  './styles.css?v=20261254',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/exercises.js?v=20261253',
-  './data/plans.js?v=20261253',
-  './data/foods.js?v=20261253',
-  './modules/insights.js?v=20261253',
-  './modules/pro_features.js?v=20261253',
-  './modules/cloud_sync.js?v=20261253',
-  './modules/photo_ai.js?v=20261253',
-  './modules/suite_upgrades.js?v=20261253',
-  './modules/charts.js?v=20261253',
-  './modules/first_principles.js?v=20261253',
-  './modules/watch_bridge.js?v=20261253',
-  './modules/training_diet_v2.js?v=20261253',
-  './modules/form_coach.js?v=20261253',
-  './modules/voice_guide.js?v=20261253',
-  './modules/themes.js?v=20261253',
-  './modules/cultivation.js?v=20261253',
-  './modules/local_posture.js?v=20261253',
-  './modules/posture_anatomy.js?v=20261253',
-  './modules/air_volleyball.js?v=20261253',
-  './app.js?v=20261253'
+  './data/exercises.js?v=20261254',
+  './data/plans.js?v=20261254',
+  './data/foods.js?v=20261254',
+  './modules/insights.js?v=20261254',
+  './modules/pro_features.js?v=20261254',
+  './modules/cloud_sync.js?v=20261254',
+  './modules/photo_ai.js?v=20261254',
+  './modules/suite_upgrades.js?v=20261254',
+  './modules/charts.js?v=20261254',
+  './modules/first_principles.js?v=20261254',
+  './modules/watch_bridge.js?v=20261254',
+  './modules/training_diet_v2.js?v=20261254',
+  './modules/form_coach.js?v=20261254',
+  './modules/voice_guide.js?v=20261254',
+  './modules/themes.js?v=20261254',
+  './modules/cultivation.js?v=20261254',
+  './modules/local_posture.js?v=20261254',
+  './modules/posture_anatomy.js?v=20261254',
+  './modules/air_volleyball.js?v=20261254',
+  './app.js?v=20261254'
 ];
 
 const SCHEDULED_WATCH_ALERTS = Object.create(null);

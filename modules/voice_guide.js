@@ -1,4 +1,4 @@
-/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261253)
+/* FitCraft Module: Scientific Plan-Linked Voice Guide (v20261254)
    - Bespoke 6-dimension anatomical & biomechanical cue database for ALL 87 exercises
    - Dual-engine playback: pre-synthesized neural Chinese HTML5 <audio> MP3 library (audio/vg/)
      for true ColorOS/Android lock-screen MediaSession playback + Android-safe SpeechSynthesis fallback
@@ -9,7 +9,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261253';
+  const VERSION = 'v20261254';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
@@ -570,7 +570,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261253';
+  const VERSION = 'v20261254';
   const VG_PREFS_KEY = 'fitcraft_vg_prefs_v1';
   const MAX_CHUNK_CHARS = 85;
 
