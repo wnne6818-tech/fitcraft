@@ -439,7 +439,7 @@
         updatedAt: Math.max(lAvTs, rAvTs),
         schedule: Object.assign({ fixedWeekdays: [3, 6], upcomingDates: [], preMatchHours: 24, lastPreMatchSwapDate: '' }, olderAv.schedule || {}, newerAv.schedule || {}),
         cloudMedia: Object.assign(
-          { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, lastPlayedLessonId: '', updatedAt: 0 },
+          { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, sortMode: 'filename_num', lastPlayedLessonId: '', updatedAt: 0 },
           cmLocalNewer ? rCm : lCm,
           cmLocalNewer ? lCm : rCm,
           { updatedAt: Math.max(lCmTs, rCmTs) }

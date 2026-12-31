@@ -1,4 +1,4 @@
-/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261254)
+/* FitCraft Module: Air Volleyball Technical Studio & Dual-Track Conditioning (v20261255)
    - 4 subtabs: courses (24 lessons x 6 categories + hybrid local MP4/dir/IDB + player tools),
      conditioning (3+2+2 dual-track plan + 24h pre-match deload/swap + 5 presets + posture shield),
      compare (dual-screen synced slow-mo compare + MediaPipe 5-mode pose metrics + FoodPhotoAI critique),
@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const VERSION = 'v20261254';
+  const VERSION = 'v20261255';
   const IDB_NAME = 'FitCraftAvVideoDB';
   const IDB_VERSION = 1;
   const IDB_MAX_BYTES = 1024 * 1024 * 1024;
@@ -339,12 +339,13 @@
     if (!Array.isArray(av.schedule.fixedWeekdays)) av.schedule.fixedWeekdays = [3, 6];
     if (!Array.isArray(av.schedule.upcomingDates)) av.schedule.upcomingDates = [];
     if (!av.cloudMedia || typeof av.cloudMedia !== 'object') {
-      av.cloudMedia = { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, lastPlayedLessonId: '', updatedAt: 0 };
+      av.cloudMedia = { mode: 'none', baseUrl: '', querySuffix: '', autoPlayNext: true, sortMode: 'filename_num', lastPlayedLessonId: '', updatedAt: 0 };
     } else {
       if (!av.cloudMedia.mode) av.cloudMedia.mode = 'none';
       if (typeof av.cloudMedia.baseUrl !== 'string') av.cloudMedia.baseUrl = '';
       if (typeof av.cloudMedia.querySuffix !== 'string') av.cloudMedia.querySuffix = '';
       if (typeof av.cloudMedia.autoPlayNext !== 'boolean') av.cloudMedia.autoPlayNext = true;
+      if (['filename_num', 'progression', 'manual'].indexOf(av.cloudMedia.sortMode) === -1) av.cloudMedia.sortMode = 'filename_num';
       if (typeof av.cloudMedia.lastPlayedLessonId !== 'string') av.cloudMedia.lastPlayedLessonId = '';
       if (!av.cloudMedia.updatedAt) av.cloudMedia.updatedAt = 0;
     }
@@ -515,6 +516,139 @@
     return String(a || '').localeCompare(String(b || ''), 'zh-CN', { numeric: true, sensitivity: 'base' });
   }
 
+  const CN_DIGITS = { '零': 0, '〇': 0, '一': 1, '二': 2, '两': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+  const STAGE_ORDER_MAP = { footwork: 0, bump: 1, set: 2, serve: 3, spike: 4, block_tactics: 5 };
+  const TIER_LABELS = ['入门', '筑基', '巩固', '进阶', '实战'];
+
+  function chineseNumToInt(cn) {
+    const s = String(cn || '').trim();
+    if (!s) return NaN;
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    let total = 0;
+    let current = 0;
+    let seen = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (CN_DIGITS[ch] !== undefined) {
+        current = CN_DIGITS[ch];
+        seen = true;
+      } else if (ch === '十') {
+        total += (current === 0 ? 1 : current) * 10;
+        current = 0;
+        seen = true;
+      } else if (ch === '百') {
+        total += (current === 0 ? 1 : current) * 100;
+        current = 0;
+        seen = true;
+      } else {
+        return NaN;
+      }
+    }
+    return seen ? (total + current) : NaN;
+  }
+
+  function extractFilenameSeqKey(lessonOrText) {
+    const raw = typeof lessonOrText === 'string'
+      ? lessonOrText
+      : String((lessonOrText && (lessonOrText.relativePath || lessonOrText.videoFileName || lessonOrText.title)) || '');
+    const segs = raw.replace(/\\/g, '/').split('/').filter(Boolean);
+    const nums = [];
+    let stageHint = 0;
+    let partRank = 0;
+
+    segs.forEach(function (seg, segIdx) {
+      const isLast = segIdx === segs.length - 1;
+      let clean = isLast ? seg.replace(/\.(mp4|webm|mov|m4v|mkv|m3u8)$/i, '') : seg;
+      if (stageHint === 0) {
+        if (/入门|零基础|先导|导学/.test(clean)) stageHint = 1;
+        else if (/基础|初级/.test(clean)) stageHint = 2;
+        else if (/巩固|强化|提升|中级/.test(clean)) stageHint = 3;
+        else if (/进阶|提高|高级/.test(clean)) stageHint = 4;
+        else if (/实战|战术|对抗|大师/.test(clean)) stageHint = 5;
+      }
+      if (isLast) {
+        if (/[（(\[]\s*上\s*[）)\]]|上[集篇部]|part\s*1\b/i.test(clean)) partRank = 1;
+        else if (/[（(\[]\s*中\s*[）)\]]|中[集篇部]|part\s*2\b/i.test(clean)) partRank = 2;
+        else if (/[（(\[]\s*下\s*[）)\]]|下[集篇部]|part\s*3\b/i.test(clean)) partRank = 3;
+      }
+      clean = clean
+        .replace(/第([零〇一二两三四五六七八九十百]+)[集课讲节章回篇部]?/g, function (_, cn) {
+          const n = chineseNumToInt(cn);
+          return isNaN(n) ? _ : (' ' + n + ' ');
+        })
+        .replace(/^([（(\[【]?)([零〇一二两三四五六七八九十百]+)([）)\]】、.\s\-_])/, function (_, p1, cn, p3) {
+          const n = chineseNumToInt(cn);
+          return isNaN(n) ? _ : (p1 + ' ' + n + ' ' + p3);
+        })
+        .replace(/([卷篇章部节讲课集])([零〇一二两三四五六七八九十百]+)/g, function (_, p1, cn) {
+          const n = chineseNumToInt(cn);
+          return isNaN(n) ? _ : (p1 + ' ' + n + ' ');
+        });
+      const matches = clean.match(/\d+/g);
+      if (matches) {
+        for (let m = 0; m < matches.length; m++) {
+          nums.push(parseInt(matches[m], 10));
+        }
+      }
+    });
+
+    return { nums: nums, hasNum: nums.length > 0, stageHint: stageHint, partRank: partRank, raw: raw };
+  }
+
+  function compareByFilenameSeq(a, b) {
+    const ka = extractFilenameSeqKey(a);
+    const kb = extractFilenameSeqKey(b);
+    if (ka.hasNum !== kb.hasNum) return ka.hasNum ? -1 : 1;
+    if (ka.hasNum && kb.hasNum) {
+      const minLen = Math.min(ka.nums.length, kb.nums.length);
+      for (let i = 0; i < minLen; i++) {
+        if (ka.nums[i] !== kb.nums[i]) return ka.nums[i] - kb.nums[i];
+      }
+      if (ka.nums.length !== kb.nums.length) return ka.nums.length - kb.nums.length;
+    }
+    if (ka.stageHint > 0 && kb.stageHint > 0 && ka.stageHint !== kb.stageHint) {
+      return ka.stageHint - kb.stageHint;
+    }
+    if (ka.partRank > 0 && kb.partRank > 0 && ka.partRank !== kb.partRank) {
+      return ka.partRank - kb.partRank;
+    }
+    if (!ka.hasNum && !kb.hasNum) {
+      const oa = Number(a && a.order) || 0;
+      const ob = Number(b && b.order) || 0;
+      if (oa !== ob) return oa - ob;
+    }
+    return naturalCompare(ka.raw, kb.raw);
+  }
+
+  function computeProgressionRank(lesson) {
+    const l = lesson || {};
+    const txt = [l.title, l.relativePath, l.videoFileName].filter(Boolean).join(' ');
+    let stage = STAGE_ORDER_MAP[l.categoryId] !== undefined ? STAGE_ORDER_MAP[l.categoryId] : 0;
+    if (/热身|球感|规则|介绍|导学|先导|综述|概览|序言/.test(txt)) stage = -1;
+    else if (/全场战术|比赛复盘|实战综合|大赛/.test(txt)) stage = 6;
+    else if (l.categoryId === undefined || !STAGE_ORDER_MAP.hasOwnProperty(l.categoryId)) {
+      stage = STAGE_ORDER_MAP[inferCategoryFromName(txt).catId] || 0;
+    }
+
+    let tier = 1;
+    if (/实战|战术|轮转|阵型|比赛|对抗|配合|抗压|关键分|高级|大师/.test(txt)) tier = 4;
+    else if (/进阶|提高|跳飘|背传|拉弓|鞭打|轻吊|抹手|打手|变线|找人|找区|假动作|二次球|防吊|防重扣/.test(txt)) tier = 3;
+    else if (/飘球|追身|侧面|缓冲|落地|护膝|衔接|交叉步|后撤|调整|连击|纠正|易错|避坑|稳定/.test(txt)) tier = 2;
+    else if (/入门|零基础|基础|新手|准备|站位|手型|原理|概念|认识|分解|下手/.test(txt)) tier = 0;
+    else if (/标准|蹬地|送臂|发力|抛球|助跑|起跳|并步|滑步|上手|常规/.test(txt)) tier = 1;
+
+    return { stage: stage, tier: tier, tierLabel: stage === -1 ? '导学' : (TIER_LABELS[tier] || '筑基') };
+  }
+
+  function compareByProgression(a, b) {
+    const ra = computeProgressionRank(a);
+    const rb = computeProgressionRank(b);
+    if (ra.stage !== rb.stage) return ra.stage - rb.stage;
+    if (ra.tier !== rb.tier) return ra.tier - rb.tier;
+    return compareByFilenameSeq(a, b);
+  }
+
+
   function inferCategoryFromName(name) {
     const s = String(name || '');
     if (/扣球|助跑|起跳|鞭打|挥臂|落地|轻吊|抹手|打手|spike/i.test(s)) return { catId: 'spike', preset: 'av_jump_knee' };
@@ -572,16 +706,22 @@
     return hasCourse ? 'course' : 'standard';
   }
 
-  function getVisibleLessons(av, viewModeOverride) {
+  function getVisibleLessons(av, viewModeOverride, sortModeOverride) {
     const mode = viewModeOverride || getEffectiveViewMode(av);
-    return ((av && av.lessons) || []).filter(function (l) {
+    const sortMode = sortModeOverride || (av && av.cloudMedia && av.cloudMedia.sortMode) || 'filename_num';
+    const filtered = ((av && av.lessons) || []).filter(function (l) {
       if (mode === 'course') return l.source === 'course';
       if (mode === 'standard') return l.source !== 'course';
       return true;
-    }).sort(function (a, b) {
-      const diff = (Number(a.order) || 0) - (Number(b.order) || 0);
-      return diff !== 0 ? diff : naturalCompare(a.title, b.title);
     });
+    if (sortMode === 'progression') return filtered.sort(compareByProgression);
+    if (sortMode === 'manual') {
+      return filtered.sort(function (a, b) {
+        const diff = (Number(a.order) || 0) - (Number(b.order) || 0);
+        return diff !== 0 ? diff : naturalCompare(a.title, b.title);
+      });
+    }
+    return filtered.sort(compareByFilenameSeq);
   }
 
   function getAdjacentLessonId(av, currentId, dir, viewModeOverride) {
@@ -767,7 +907,7 @@
     });
     if (!rawFiles.length) return { matched: 0, created: 0 };
     rawFiles.sort(function (a, b) {
-      return naturalCompare(a._relPath || a.webkitRelativePath || a.name, b._relPath || b.webkitRelativePath || b.name);
+      return compareByFilenameSeq(a._relPath || a.webkitRelativePath || a.name, b._relPath || b.webkitRelativePath || b.name);
     });
     let matched = 0;
     let created = 0;
@@ -867,6 +1007,12 @@
       });
       if (!firstTargetId) firstTargetId = target.id;
     });
+    if (mode === 'course') {
+      const sortFn = (av.cloudMedia && av.cloudMedia.sortMode === 'progression') ? compareByProgression : compareByFilenameSeq;
+      const orderedCourse = av.lessons.filter(function (l) { return l.source === 'course'; }).sort(sortFn);
+      orderedCourse.forEach(function (l, i) { l.order = i + 1; });
+      if (orderedCourse[0]) firstTargetId = orderedCourse[0].id;
+    }
     if (mode === 'course' && firstTargetId) {
       uiMem.viewMode = 'course';
       const curInCourse = av.lessons.some(function (l) { return l.id === uiMem.selectedLessonId && l.source === 'course'; });
@@ -2243,6 +2389,11 @@
           '<button type="button" class="pill' + (effView === 'standard' ? ' active' : '') + '" data-av-view="standard">📚 标准6板块技术树 (' + stdCnt + ')</button>' +
           '<button type="button" class="pill' + (effView === 'all' ? ' active' : '') + '" data-av-view="all">📋 全部 (' + allLessons.length + ')</button>' +
         '</div>' +
+        '<div class="pill-row">' +
+          '<button type="button" class="pill' + ((cm.sortMode || 'filename_num') === 'filename_num' ? ' active' : '') + '" data-av-sort="filename_num">🔢 按文件名序号</button>' +
+          '<button type="button" class="pill' + (cm.sortMode === 'progression' ? ' active' : '') + '" data-av-sort="progression">📈 按技术进阶</button>' +
+          '<button type="button" class="pill' + (cm.sortMode === 'manual' ? ' active' : '') + '" data-av-sort="manual">✋ 手动排序</button>' +
+        '</div>' +
         resumeHtml +
         dirRestoreHtml +
         mediaHubHtml +
@@ -2269,11 +2420,12 @@
                   const srcInfo = getLessonPlaybackSource(l, av);
                   const pct = (l.durationSec > 0 && l.lastPosSec > 0) ? Math.min(100, Math.round((l.lastPosSec / l.durationSec) * 100)) : 0;
                   const srcDot = srcInfo.kind === 'local' ? ' · 📁' : (srcInfo.kind === 'idb' ? ' · 💾' : (srcInfo.kind === 'cloud' ? ' · ☁️' : ''));
+                  const tierTag = cm.sortMode === 'progression' ? (' · ' + computeProgressionRank(l).tierLabel) : '';
                   return (
                     '<div class="av-lesson-item' + (isAct ? ' is-active' : '') + '">' +
                       '<button type="button" class="av-lesson-select" data-av-select-lesson="' + esc(l.id) + '">' +
                         '<div class="flex items-center justify-between gap-2">' +
-                          '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + srcDot + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
+                          '<span class="fs-11 text-muted">' + esc(getCategoryMeta(l.categoryId).icon + ' ' + (idx + 1)) + tierTag + srcDot + (l.notes && l.notes.length ? (' · 📝' + l.notes.length) : '') + '</span>' +
                           '<span class="av-mastery-badge ' + mCls + '">' + MASTERY_LABELS[clamp(Number(l.mastery) || 0, 0, 3)] + '</span>' +
                         '</div>' +
                         '<div class="fw-600 fs-13 mt-1" style="text-align:left;">' + esc(l.title) + '</div>' +
@@ -2910,17 +3062,37 @@
       if (ctx.showToast) ctx.showToast('已新增章节：' + title);
       return true;
     }
+    const sortBtn = target.closest('[data-av-sort]');
+    if (sortBtn) {
+      const sm = sortBtn.getAttribute('data-av-sort') || 'filename_num';
+      if (['filename_num', 'progression', 'manual'].indexOf(sm) !== -1) {
+        av.cloudMedia.sortMode = sm;
+        av.cloudMedia.updatedAt = Date.now();
+        touchAv(ctx.appState);
+        if (ctx.persistState) ctx.persistState();
+        if (ctx.renderApp) ctx.renderApp();
+        if (ctx.showToast) {
+          const lblMap = { filename_num: '按文件名序号', progression: '按技术进阶顺序', manual: '手动排序' };
+          ctx.showToast('已切换排序：' + lblMap[sm]);
+        }
+      }
+      return true;
+    }
     const mvBtn = target.closest('[data-av-move-lesson]');
     if (mvBtn) {
       const parts = mvBtn.getAttribute('data-av-move-lesson').split(':');
       const lid = parts[0], dir = Number(parts[1]) || 0;
-      const sorted = av.lessons.slice().sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
-      const idx = sorted.findIndex(function (l) { return l.id === lid; });
+      const vis = getVisibleLessons(av);
+      const rest = av.lessons.filter(function (l) { return vis.indexOf(l) === -1; });
+      const idx = vis.findIndex(function (l) { return l.id === lid; });
       const swapIdx = idx + dir;
-      if (idx >= 0 && swapIdx >= 0 && swapIdx < sorted.length) {
-        const tmp = sorted[idx]; sorted[idx] = sorted[swapIdx]; sorted[swapIdx] = tmp;
-        sorted.forEach(function (l, i) { l.order = i + 1; l.updatedAt = Date.now(); });
-        av.lessons = sorted;
+      if (idx >= 0 && swapIdx >= 0 && swapIdx < vis.length) {
+        const tmp = vis[idx]; vis[idx] = vis[swapIdx]; vis[swapIdx] = tmp;
+        const mergedOrder = vis.concat(rest);
+        mergedOrder.forEach(function (l, i) { l.order = i + 1; l.updatedAt = Date.now(); });
+        av.lessons = mergedOrder;
+        av.cloudMedia.sortMode = 'manual';
+        av.cloudMedia.updatedAt = Date.now();
         touchAv(ctx.appState);
         if (ctx.persistState) ctx.persistState();
         if (ctx.renderApp) ctx.renderApp();
@@ -3411,6 +3583,11 @@
     buildDefaultLessons: buildDefaultLessons,
     ensureAvState: ensureAvState,
     naturalCompare: naturalCompare,
+    chineseNumToInt: chineseNumToInt,
+    extractFilenameSeqKey: extractFilenameSeqKey,
+    compareByFilenameSeq: compareByFilenameSeq,
+    computeProgressionRank: computeProgressionRank,
+    compareByProgression: compareByProgression,
     parseBulkMediaList: parseBulkMediaList,
     resolveCloudStreamUrl: resolveCloudStreamUrl,
     getLessonPlaybackSource: getLessonPlaybackSource,
